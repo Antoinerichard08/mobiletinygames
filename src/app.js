@@ -14,6 +14,7 @@ import { modeDev, definirModeDev, lireModeDevDansAdresse, ETOILES_DEV, DEV_TOUJO
 import { ecouter } from './core/evenements.js';
 import { definirNavigation } from './core/navigation.js';
 import { animer, apparaitre, mouvementReduit, pop } from './core/mouvement.js';
+import { ICONES } from './core/icones.js';
 import './progression/branchement.js';
 import carte from './progression/carte.js';
 import { niveau, etat as etatAventure, niveauCourant, statut } from './progression/niveaux.js';
@@ -194,12 +195,13 @@ function afficherAccueil() {
 
 // ---------- Écrans : jeu, carte, île ----------
 
-function enveloppe(id, titre, retour, avecPaysage, banniere) {
+function enveloppe(id, titre, retour, avecPaysage, banniere, surMenu = null) {
   app.innerHTML = `
     <section class="screen game" id="${id}" ${avecPaysage ? 'data-paysage' : ''}>
       <header class="bar">
-        <button class="btn" id="back">${retour}</button>
-        <h2></h2>
+        <button class="btn ${surMenu ? 'retour-court' : ''}" id="back">${retour}</button>
+        ${surMenu ? `<div class="titre-jeu"><h2></h2><span class="sous-titre" id="sous-titre"></span></div>
+        <button class="btn bouton-menu" id="menu-jeu" aria-label="Menu et réglages">${ICONES.menu}</button>` : '<h2></h2>'}
       </header>
       ${banniere ? '<p class="defi-banner"></p>' : ''}
       <div class="game-body"></div>
@@ -208,6 +210,7 @@ function enveloppe(id, titre, retour, avecPaysage, banniere) {
   if (banniere) $('.defi-banner', app).textContent = banniere;
   const id2 = idDepuisAdresse();
   $('#back', app).addEventListener('click', () => revenirA(parent(id2)));
+  $('#menu-jeu', app)?.addEventListener('click', surMenu);
   return $('.game-body', app);
 }
 
@@ -218,7 +221,7 @@ function enveloppe(id, titre, retour, avecPaysage, banniere) {
 function afficherJeu(jeu, options = {}) {
   document.title = `${jeu.nom} · Mom's games`;
   const corps = enveloppe(jeu.id, jeu.nom, options.defi ? '← Carte' : parent(jeu.id) === 'ile' ? '← Mon île' : '← Accueil', jeu.paysage,
-    options.defi ? `Niveau ${options.defi.numero} : ${options.defi.objectif}` : '');
+    options.defi ? `Niveau ${options.defi.numero} : ${options.defi.objectif}` : '', jeu.menu ? () => jeu.menu() : null);
   actif = jeu;
   jeu.monter(corps, options);
 }

@@ -1,28 +1,32 @@
 // Solitaire (Klondike) : affichage, animations et commandes. Les règles sont dans moteur.js.
-// Tout se joue en touchant : une carte, puis l'endroit où la poser. Toucher deux fois la même carte la range seule.
+// Trois façons de jouer : glisser une carte ; la toucher puis toucher l'endroit où la poser ; la toucher deux fois
+// pour qu'elle se range seule (ou une seule fois, au choix dans le menu).
 // Les cartes glissent d'un endroit à l'autre (rien ne se téléporte) ; le jeu se joue aussi téléphone à l'horizontale.
 import { $, chargerStyle, pluriel } from '../../core/outils.js';
 import { lire, ecrire } from '../../core/stockage.js';
-import { demander } from '../../core/dialogue.js';
+import { confirmer, demander } from '../../core/dialogue.js';
 import { finirPartie } from '../../core/partie.js';
 import { revenir } from '../../core/navigation.js';
 import { creerTravailleur } from '../../core/travail.js';
 import { noterPositions, animerDepuis, animer, secouer, attendre, mouvementReduit, COURBE_REBOND } from '../../core/mouvement.js';
+import { ICONES } from '../../core/icones.js';
+import { son, vibrer } from '../../core/ambiance.js';
+import { ouvrirMenu, rubriqueAmbiance } from '../../core/menu.js';
+import { creerChrono, noterRecord, dureeTexte } from '../../core/chrono.js';
+import { etincelles } from '../../core/fete.js';
 import {
   SYMBOLES, RANGS, NIVEAUX, estRouge, nomCarte, nomCarteAvecArticle, cloner, pile, estPermis, deplacer,
-  piocher, destinationAuto, monterCartes, estGagne, indice, fondationPour, peutFinirSeul,
+  piocher, destinationAuto, estGagne, indice, fondationPour, peutFinirSeul,
 } from './moteur.js';
 import { preparerDonne } from './donne.js';
-import { APPARENCES, apparence, positionCss } from './apparences.js';
+import { APPARENCES, TAPIS, apparence, positionCss } from './apparences.js';
+import { FIGURES, figure, dosCss } from './dessins.js';
+import { cascade } from './cascade.js';
 
 chargerStyle(new URL('./solitaire.css', import.meta.url));
 
 const NOMS = { facile: 'Facile', moyen: 'Moyen', difficile: 'Difficile' };
-const DESCRIPTIONS = {
-  facile: 'Une carte à la fois. La partie peut toujours être gagnée.',
-  moyen: 'Trois cartes à la fois. La partie peut toujours être gagnée.',
-  difficile: 'Trois cartes à la fois, cartes mélangées au hasard.',
-};
+const DESCRIPTIONS = { facile: '1 carte, toujours gagnable', moyen: '3 cartes, toujours gagnable', difficile: '3 cartes, au hasard' };
 const MAX_HISTORIQUE = 200;
 const HISTORIQUE_SAUVE = 30;
 
@@ -38,7 +42,12 @@ let prochaine = null; // { niveau, promesse } : donne préparée à l'avance
 let observateur = null;
 let skin = apparence(lire('solitaire.apparence', 'classique')); // l'apparence des cartes (voir apparences.js)
 const urlPlanche = (a) => new URL(`../../../${a.planche}`, import.meta.url).href;
-const varPlanche = (a) => (a.planche ? `--planche: url('${urlPlanche(a)}')` : '');
+const imageSkin = (a) => (a.planche ? ['--planche', `url("${urlPlanche(a)}")`] : ['--dos', dosCss(a.dos)]);
+const tapis = () => lire('solitaire.tapis', 'vert');
+let unToucher = false; // un seul toucher range la carte
+let glisse = null; // carte(s) sous le doigt
+let finGlisse = 0; // le navigateur envoie un « click » après un glissement : on l'ignore
+const chrono = creerChrono();
 let surveillance = null; // la hauteur des commandes change (message, « Tout ranger ») : le tapis se recale
 
 const cleSauvegarde = () => (options.defi ? `solitaire.defi.${options.defi.id}` : 'solitaire');
@@ -53,16 +62,23 @@ function charger() {
     E.jeu.tirage ||= 1;
     E.indices ||= 0;
     E.annulations ||= 0;
+    E.duree ||= 0;
   }
 }
 function sauver() {
+  if (E && !E.gagne && racine) E.duree = chrono.valeur();
   if (E) ecrire(cleSauvegarde(), { ...E, historique: E.historique.slice(-HISTORIQUE_SAUVE) });
 }
 const partieCommencee = () => Boolean(E) && !E.gagne && E.jeu.moves > 0;
 
-function dire(texte) {
+/** Écrit dans la bulle de conseil ; `bouton` = [texte, action] pour proposer quelque chose. */
+function dire(texte, bouton = null) {
+  if (!racine) return;
   const el = $('#sol-status', racine);
-  if (el) el.textContent = texte || '';
+  if (!el) return;
+  el.classList.toggle('actif', Boolean(bouton));
+  el.innerHTML = `<span>${texte || ''}</span>${bouton ? `<button class="btn primary">${bouton[0]}</button>` : ''}`;
+  if (bouton) el.querySelector('button').addEventListener('click', bouton[1]);
 }
 
 // ---------- Préparation des donnes ----------
@@ -79,14 +95,16 @@ async function nouvelle(niveau = E?.niveau || options.defi?.niveau || 'facile') 
   dire('Je mélange les cartes…');
   const etat = await commanderDonne(niveau).promesse;
   prochaine = null;
-  E = { jeu: etat, niveau, gagne: false, historique: [], indices: 0, annulations: 0 };
+  E = { jeu: etat, niveau, gagne: false, historique: [], indices: 0, annulations: 0, duree: 0 };
+  chrono.demarrer(0);
   sel = null;
   conseil = null;
   sauver();
   if (!racine) { occupe = false; return; }
   await distribuer();
   occupe = false;
-  dire(E.jeu.tirage === 3 ? 'Touchez la pioche pour retourner trois cartes.' : 'Touchez la pioche (en haut à gauche) pour retourner une carte.');
+  if (!racine) return; // on a quitté l'écran pendant la distribution
+  dire(`Glissez une carte, ou touchez la pioche pour en retourner ${E.jeu.tirage === 3 ? 'trois' : 'une'}.`);
   commanderDonne(niveau); // la suivante se prépare pendant que l'on joue
 }
 
@@ -107,7 +125,8 @@ async function distribuer() {
       ordre.set(cleCarte(c), n++);
     }
   }
-  await animerDepuis(table, avant, { duree: 260, decalage: 28, ordre: (k) => ordre.get(k) ?? 99 });
+  for (let k = 0; k < n; k += 2) setTimeout(() => racine && son.carte(), k * 34);
+  await animerDepuis(table, avant, { duree: 280, decalage: 34, rotation: -28, ordre: (k) => ordre.get(k) ?? 99 });
 }
 
 // ---------- Affichage ----------
@@ -119,9 +138,9 @@ function carteHtml(c, attrs, style, classes = '', a = skin) {
     return `<div class="card img ${c.up ? '' : 'back'} ${classes}" ${cle} ${attrs} style="${style};background-position:${positionCss(c)}"${c.up ? ` aria-label="${nomCarte(c)}"` : ''}></div>`;
   }
   if (!c.up) return `<div class="card back ${classes}" ${cle} ${attrs} style="${style}"></div>`;
-  const figure = c.r > 10 ? `<span class="fig">${RANGS[c.r]}</span>` : '';
-  return `<div class="card ${estRouge(c) ? 'red' : ''} ${c.r > 10 ? 'face' : ''} ${classes}" ${cle} ${attrs} style="${style}" aria-label="${nomCarte(c)}">`
-    + `<span class="idx"><b>${RANGS[c.r]}</b><span>${SYMBOLES[c.s]}</span></span>${figure}<span class="big">${SYMBOLES[c.s]}</span></div>`;
+  const noble = c.r > 10;
+  return `<div class="card ${estRouge(c) ? 'red' : ''} ${noble ? 'face' : ''} ${c.r === 10 ? 'dix' : ''} ${classes}" ${cle} ${attrs} style="${style}" aria-label="${nomCarte(c)}">`
+    + `<span class="idx"><b>${RANGS[c.r]}</b><i>${SYMBOLES[c.s]}\uFE0E</i></span>${noble ? figure(c.r) : `<span class="big">${SYMBOLES[c.s]}\uFE0E</span>`}</div>`;
 }
 
 const memeOrigine = (a, b) => a && b && a.loc === b.loc && (a.loc === 'waste' || a.i === b.i);
@@ -130,8 +149,8 @@ const paysage = () => matchMedia('(orientation: landscape) and (max-height: 560p
 // Taille des cartes et écartement des colonnes, selon la place disponible (portrait ou paysage).
 function mesures() {
   const table = $('#sol-table', racine);
-  const gap = 5;
-  const largeur = (racine.clientWidth || 360) - 16;
+  const gap = 4;
+  const largeur = (racine.clientWidth || 360) + 22; // le tapis va presque d'un bord à l'autre (marges négatives en CSS)
   let cw = (largeur - 6 * gap) / 7;
   let hauteurDispo;
   if (paysage()) {
@@ -151,36 +170,35 @@ function mesures() {
     hauteurDispo = Math.max(cw * 6, window.innerHeight - haut - dessous - marge - 2);
   }
   cw = Math.max(34, Math.floor(cw));
-  const ch = Math.round(cw * 1.4);
+  const ch = Math.round(cw * 1.42);
   const colonneMax = hauteurDispo - ch - Math.round(cw * 0.3) - 34;
   return { cw, ch, gap, colonneMax, hauteurDispo, paysage: paysage() };
 }
 
 function decalages(col, m) {
-  const pasCache = 0.22 * m.cw, pasVisible = 0.5 * m.cw;
+  const pasCache = 0.24 * m.cw, pasVisible = 0.6 * m.cw;
   let brut = 0;
   col.forEach((c, k) => { if (k < col.length - 1) brut += c.up ? pasVisible : pasCache; });
   const reste = m.colonneMax - m.ch;
-  const f = brut > reste && brut > 0 ? Math.max(reste / brut, 0.5) : 1;
+  const f = brut > reste && brut > 0 ? Math.max(reste / brut, 0.4) : 1;
   const out = [];
   let y = 0;
-  col.forEach((c) => { out.push(y); y += (c.up ? Math.max(pasVisible * f, 0.3 * m.cw) : Math.max(pasCache * f, 0.1 * m.cw)); });
+  col.forEach((c) => { out.push(y); y += (c.up ? Math.max(pasVisible * f, 0.38 * m.cw) : Math.max(pasCache * f, 0.1 * m.cw)); });
   return { tops: out, hauteur: out.length ? out[out.length - 1] + m.ch : m.ch };
 }
 
 function dessiner() {
   if (!racine || !E) return;
   const J = E.jeu;
-  $('#sol-finish', racine).hidden = !(peutFinirSeul(J) && !E.gagne);
-  $('#sol-info', racine).textContent = `${NOMS[E.niveau]} · ${J.tirage === 3 ? '3 cartes' : '1 carte'} à la fois · ${pluriel(J.moves, 'coup')}`;
+  const sous = document.getElementById('sous-titre');
+  if (sous) sous.textContent = E.gagne ? 'Gagnée !' : `${NOMS[E.niveau]} · ${pluriel(J.moves, 'coup')}`;
   const m = mesures();
   const table = $('#sol-table', racine);
   table.style.minHeight = `${Math.round(m.hauteurDispo)}px`; // le tapis va jusqu'en bas de l'écran
   table.style.setProperty('--cw', `${m.cw}px`);
-  if (skin.planche) table.style.setProperty('--planche', `url('${urlPlanche(skin)}')`);
-  else table.style.removeProperty('--planche');
+  table.style.setProperty(...imageSkin(skin));
   table.style.setProperty('--gap', `${m.gap}px`);
-  table.style.width = paysage() ? `${7 * m.cw + 6 * m.gap + 20}px` : '';
+  table.style.width = paysage() ? `${7 * m.cw + 6 * m.gap + 12}px` : '';
 
   const surbrillance = (o, k) => {
     let cls = '';
@@ -236,8 +254,26 @@ function dessiner() {
   h += '</div></div>';
   table.innerHTML = h;
 
+  if (sel) montrerCibles(sel);
+
   $('#sol-undo', racine).disabled = !E.historique.length || occupe || E.gagne; // une partie gagnée ne se rejoue pas
 }
+
+/** Les destinations permises pour l'origine o (une seule fondation suffit). */
+function ciblesPour(o) {
+  const out = [];
+  // changer un As de fondation est permis mais ne sert à rien : on ne le montre pas
+  for (let i = 0; i < 4 && !out.length && o.loc !== 'found'; i++) if (estPermis(E.jeu, o, { loc: 'found', i })) out.push({ loc: 'found', i });
+  for (let i = 0; i < 7; i++) if (estPermis(E.jeu, o, { loc: 'tab', i })) out.push({ loc: 'tab', i });
+  return out;
+}
+
+/** L'élément sur lequel on poserait la carte : dernière carte de la colonne, ou emplacement vide. */
+function elementCible({ loc, i }) {
+  const zone = $(`#sol-table .${loc === 'found' ? 'found' : 'col'}[data-i="${i}"]`, racine);
+  return [...zone.querySelectorAll('.card:not(.glisse)')].pop() || zone.querySelector('.slot') || zone;
+}
+const montrerCibles = (o) => ciblesPour(o).forEach((d) => elementCible(d).classList.add('cible'));
 
 // ---------- Animations des coups ----------
 
@@ -269,7 +305,10 @@ async function avecAnimation(action, { decalage = 0, duree = 300 } = {}) {
   if (!mouvementReduit()) {
     for (const el of table.querySelectorAll('.card:not(.back)')) {
       if (!etaientVisibles.has(el.dataset.cle)) {
-        el.querySelectorAll('span').forEach((s) => animer(s, [{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: 360 }));
+        const dos = document.createElement('i');
+        dos.className = 'verso';
+        el.append(dos);
+        animer(dos, [{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0, offset: 0.46 }, { opacity: 0 }], { duration: 360, easing: 'linear' }).then(() => dos.remove());
         animer(el, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0.05)', offset: 0.45 }, { transform: 'scaleX(1)' }], { duration: 360, composite: 'add' });
       }
     }
@@ -283,66 +322,194 @@ function memoriser() {
   if (E.historique.length > MAX_HISTORIQUE) E.historique.shift();
 }
 
+/** Après une suite de coups automatiques : on range l'affichage et on regarde si c'est gagné. */
 async function apresCoup() {
   sel = null;
   conseil = null;
   sauver();
   dessiner();
   if (!E.gagne && estGagne(E.jeu)) await victoire();
+  else proposerDeFinir();
+}
+
+function proposerDeFinir() {
+  if (!E.gagne && peutFinirSeul(E.jeu)) dire('<strong>C’est gagné !</strong> Il ne reste qu’à ranger.', ['Tout ranger', toutRanger]);
 }
 
 async function victoire() {
+  E.duree = chrono.fin();
   E.gagne = true;
   sauver();
-  dire('Partie gagnée !');
+  dessiner();
+  dire('<strong>Partie gagnée, bravo !</strong>');
   occupe = true;
-  // les quatre Rois sautent de joie
-  const rois = [...$('#sol-table', racine).querySelectorAll('.found .card:not(.under)')];
-  for (const r of rois) {
-    animer(r, [{ transform: 'translateY(0) rotate(0)' }, { transform: 'translateY(-30%) rotate(-8deg)' }, { transform: 'translateY(0) rotate(0)' }],
-      { duration: 520, easing: COURBE_REBOND });
-    await attendre(140);
-  }
-  await attendre(450);
+  son.victoire();
+  vibrer('fete');
+  const piles = [...$('#sol-table', racine).querySelectorAll('.found')].map((el, i) => ({ carte: E.jeu.found[i].at(-1), rect: el.getBoundingClientRect() }));
+  await attendre(350);
+  await cascade(piles);
   occupe = false;
+  if (!racine) return;
+  const record = noterRecord(`solitaire.${E.niveau}`, E.jeu.moves);
   const choix = await finirPartie({
     jeu: 'solitaire',
     gagne: true,
     difficulte: E.niveau,
     defi: options.defi,
     details: { coups: E.jeu.moves, indices: E.indices, annulations: E.annulations },
-    texte: `Vous avez gagné en ${pluriel(E.jeu.moves, 'coup')}.`,
+    texte: 'Toutes les cartes sont rangées.',
+    bilan: [
+      { nom: record.nouveau ? 'Record battu !' : 'Coups', valeur: E.jeu.moves, record: record.nouveau },
+      { nom: 'Votre temps', valeur: dureeTexte(E.duree) },
+      ...(record.meilleur < E.jeu.moves ? [{ nom: 'Votre record', valeur: record.meilleur }] : []),
+    ],
   });
   if (choix === 'rejouer') nouvelle(E.niveau);
   else if (choix === 'carte') revenir('niveaux');
 }
 
+/** Joue un coup. L'état change tout de suite : on peut enchaîner sans attendre la fin de l'animation. */
 async function jouer(o, dest) {
+  const carte = pile(E.jeu, o)[0];
   memoriser();
-  occupe = true;
-  await avecAnimation(() => deplacer(E.jeu, o, dest));
-  occupe = false;
+  sel = null;
+  conseil = null;
   dire('');
-  await apresCoup();
+  const animation = avecAnimation(() => deplacer(E.jeu, o, dest), { duree: 240 });
+  sauver();
+  vibrer('pose');
+  if (dest.loc === 'found') {
+    son.montee(carte.r);
+    setTimeout(() => racine && etincelles($(`#sol-table .found[data-i="${dest.i}"]`, racine), { n: 8, taille: 11, portee: 110 }), 200);
+  } else son.pose();
+  if (estGagne(E.jeu)) {
+    occupe = true;
+    await animation;
+    return victoire();
+  }
+  proposerDeFinir();
+}
+
+function toucherPioche() {
+  sel = null;
+  memoriser();
+  avecAnimation(() => {
+    const r = piocher(E.jeu);
+    if (r === 'vide') {
+      E.historique.pop();
+      dire('Il n’y a plus de cartes à piocher.');
+      son.refus();
+    } else {
+      dire(r === 'retour' ? 'Les cartes sont revenues dans la pioche.' : '');
+      son.carte();
+      vibrer();
+    }
+  }, { decalage: 50, duree: 220 });
+  sauver();
+}
+
+// ---------- Glisser une carte ----------
+
+function origineDe(el) {
+  const loc = el.dataset.loc;
+  return { loc, i: loc === 'waste' ? 0 : Number(el.dataset.i), k: loc === 'tab' ? Number(el.dataset.k) : 0 };
+}
+
+function doigtPose(e) {
+  if (occupe || glisse || E?.gagne || e.button > 0) return;
+  const el = e.target.closest('.card:not(.back):not(.under)');
+  if (!el || !['waste', 'found', 'tab'].includes(el.dataset.loc)) return;
+  const o = origineDe(el);
+  if (!pile(E.jeu, o)) return;
+  glisse = { o, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, el, cartes: null, penche: 0 };
+  window.addEventListener('pointermove', doigtBouge);
+  window.addEventListener('pointerup', doigtLeve);
+  window.addEventListener('pointercancel', doigtLeve);
+}
+
+function doigtBouge(e) {
+  const g = glisse;
+  if (!g || e.pointerId !== g.id) return;
+  const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+  if (!g.cartes) {
+    if (Math.hypot(dx, dy) < 9) return; // simple toucher, doigt un peu tremblant
+    if (sel || conseil) {
+      sel = null;
+      conseil = null;
+      dessiner();
+    }
+    const { loc, i, k } = g.o;
+    g.cartes = [...$('#sol-table', racine).querySelectorAll(loc === 'tab' ? `.card[data-loc="tab"][data-i="${i}"]` : `.card[data-loc="${loc}"]${loc === 'found' ? `[data-i="${i}"]` : ''}`)]
+      .filter((c) => loc !== 'tab' || Number(c.dataset.k) >= k);
+    g.cartes.forEach((c) => c.classList.add('glisse'));
+    montrerCibles(g.o);
+    dire('');
+    son.carte();
+    vibrer();
+  }
+  // la carte penche dans le sens du mouvement
+  g.penche += (Math.max(-9, Math.min(9, (e.clientX - g.x) * 1.4)) - g.penche) * 0.25;
+  g.x = e.clientX;
+  g.cartes.forEach((c, n) => { c.style.transform = `translate(${dx}px, ${dy}px) rotate(${g.penche.toFixed(1)}deg) scale(${n ? 1.04 : 1.06})`; });
+}
+
+/** La destination permise la mieux recouverte par la carte (large tolérance), ou null. */
+function destinationSous(o, carte) {
+  const a = carte.getBoundingClientRect(), marge = a.width * 0.45;
+  let choix = null, mieux = 0;
+  for (const d of ciblesPour(o)) {
+    // les quatre fondations n'en font qu'une : inutile de viser la bonne
+    const els = d.loc === 'found' ? [...$('#sol-table', racine).querySelectorAll('.found')] : [elementCible(d)];
+    const rs = els.map((x) => x.getBoundingClientRect());
+    const g = Math.min(...rs.map((x) => x.left)) - marge, dr = Math.max(...rs.map((x) => x.right)) + marge;
+    const h = Math.min(...rs.map((x) => x.top)) - marge, b = Math.max(...rs.map((x) => x.bottom)) + marge;
+    const surface = Math.max(0, Math.min(a.right, dr) - Math.max(a.left, g)) * Math.max(0, Math.min(a.bottom, b) - Math.max(a.top, h));
+    if (surface > mieux && surface > a.width * a.height * 0.25) {
+      mieux = surface;
+      choix = d;
+    }
+  }
+  return choix;
+}
+
+function lacherGlisse() {
+  window.removeEventListener('pointermove', doigtBouge);
+  window.removeEventListener('pointerup', doigtLeve);
+  window.removeEventListener('pointercancel', doigtLeve);
+  const g = glisse;
+  glisse = null;
+  return g;
+}
+
+function doigtLeve(e) {
+  if (!glisse || e.pointerId !== glisse.id) return;
+  const g = lacherGlisse();
+  if (!g.cartes || !racine) return;
+  finGlisse = performance.now();
+  // on redresse les cartes avant de mesurer d'où elles repartent
+  g.cartes.forEach((c) => { c.style.transform = c.style.transform.replace(/ rotate.*$/, ''); });
+  const dest = e.type === 'pointerup' ? destinationSous(g.o, g.cartes[0]) : null;
+  if (dest) return jouer(g.o, dest);
+  avecAnimation(() => {}, { duree: 260 }); // retour à la place de départ
+  son.pose();
+  dire('Cette carte ne va pas ici. Les places possibles brillent quand vous la tenez.');
+}
+
+// ---------- Toucher ----------
+
+/** Secoue la carte (retrouvée par sa clé : l'affichage vient peut-être d'être refait). */
+function refuser(el) {
+  secouer($(`#sol-table [data-cle="${el.dataset.cle}"]`, racine) || el);
+  son.refus();
+  vibrer('refus');
 }
 
 async function toucher(loc, i, k, el) {
   if (occupe) return;
-  if (E.gagne) return dire('La partie est gagnée. Touchez « Nouvelle partie » pour rejouer.');
+  if (E.gagne) return dire('La partie est gagnée.', ['Nouvelle partie', () => nouvelle()]);
   conseil = null;
   if (loc === 'stock') {
-    sel = null;
-    memoriser();
-    occupe = true;
-    const r = await avecAnimation(() => piocher(E.jeu), { decalage: 60, duree: 260 });
-    occupe = false;
-    if (r === 'vide') {
-      E.historique.pop();
-      dire('Il n’y a plus de cartes à piocher.');
-    } else dire(r === 'retour' ? 'Les cartes sont revenues dans la pioche.' : '');
-    sauver();
-    dessiner();
-    return;
+    return toucherPioche();
   }
   if (sel) {
     // 1) la sélection va-t-elle là où l'on vient de toucher ?
@@ -353,7 +520,7 @@ async function toucher(loc, i, k, el) {
       if (dest) return jouer(sel, dest);
       sel = null;
       dessiner();
-      secouer(el);
+      refuser(el);
       return dire('Cette carte ne peut aller nulle part pour l’instant.');
     }
   }
@@ -361,11 +528,18 @@ async function toucher(loc, i, k, el) {
   const o = loc === 'waste' ? { loc, i: 0, k: 0 } : loc === 'found' ? { loc, i, k: 0 } : { loc, i, k };
   const avait = sel;
   sel = pile(E.jeu, o) && (loc !== 'tab' || k >= 0) ? o : null;
+  if (sel && unToucher && loc !== 'found') {
+    const dest = destinationAuto(E.jeu, sel);
+    if (dest) return jouer(sel, dest);
+  }
   dessiner();
-  if (sel) dire('Touchez l’endroit où poser la carte, ou touchez-la encore pour la ranger.');
-  else if (avait) {
+  if (sel) {
+    son.carte();
+    vibrer();
+    dire(ciblesPour(sel).length ? 'Touchez une place qui brille, ou touchez la carte encore une fois.' : 'Cette carte n’a pas de place pour l’instant.');
+  } else if (avait) {
     dire('Impossible de poser cette carte ici.');
-    secouer(el);
+    refuser(el);
   } else dire('');
 }
 
@@ -378,22 +552,21 @@ function montrerIndice() {
   if (!c) dire('Aucun coup possible. Vous pouvez commencer une nouvelle partie.');
   else if (c.pioche) dire('Touchez la pioche, entourée en jaune.');
   else dire(`Déplacez ${nomCarteAvecArticle(pile(E.jeu, c.o)[0])} vers l’endroit entouré en jaune.`);
+  son.indice();
   sauver();
   dessiner();
 }
 
-async function annuler() {
+function annuler() {
   if (occupe || E.gagne || !E.historique.length) return;
-  const precedent = E.historique.pop();
   E.annulations++;
-  occupe = true;
-  await avecAnimation(() => { E.jeu = precedent; E.gagne = false; });
-  occupe = false;
-  dire('Dernier coup annulé.');
   sel = null;
   conseil = null;
+  avecAnimation(() => { E.jeu = E.historique.pop(); }, { duree: 240 });
+  son.carte();
+  vibrer();
   sauver();
-  dessiner();
+  dire('Dernier coup annulé.');
 }
 
 async function monter() {
@@ -405,6 +578,7 @@ async function monter() {
   for (;;) {
     const avant = cloner(E.jeu);
     const fait = await avecAnimation(() => monterUne(E.jeu), { duree: 240 });
+    if (!racine) return; // on a quitté l'écran pendant l'animation
     if (!fait) { E.jeu = avant; break; }
     n++;
   }
@@ -417,6 +591,7 @@ async function monter() {
     return dire('Aucune carte ne peut monter pour l’instant.');
   }
   dire(`${pluriel(n, 'carte rangée', 'cartes rangées')}.`);
+  vibrer('pose');
   await apresCoup();
 }
 
@@ -428,7 +603,10 @@ function monterUne(J) {
   origines.sort((a, b) => pile(J, a)[0].r - pile(J, b)[0].r);
   for (const o of origines) {
     const f = fondationPour(J, pile(J, o)[0]);
-    if (f >= 0) return deplacer(J, o, { loc: 'found', i: f });
+    if (f >= 0) {
+      son.montee(pile(J, o)[0].r);
+      return deplacer(J, o, { loc: 'found', i: f });
+    }
   }
   return false;
 }
@@ -437,59 +615,47 @@ async function toutRanger() {
   if (occupe) return;
   memoriser();
   occupe = true;
-  while (await avecAnimation(() => monterUne(E.jeu), { duree: 200 })) await attendre(20);
+  dire('');
+  while (racine && await avecAnimation(() => monterUne(E.jeu), { duree: 130 }));
   occupe = false;
+  if (!racine) return;
   await apresCoup();
 }
 
-async function demanderNouvelle() {
+async function demanderNouvelle(niveau) {
   if (occupe) return;
-  if (options.defi) {
-    if (partieCommencee() && !(await demander({ titre: 'Recommencer ?', texte: 'La partie en cours sera abandonnée.', oui: 'Oui, recommencer', non: 'Non, continuer' }))) return;
-    return nouvelle(options.defi.niveau);
+  if (partieCommencee()) {
+    const ok = options.defi
+      ? await demander({ titre: 'Recommencer ?', texte: 'La partie en cours sera abandonnée.', oui: 'Oui, recommencer', non: 'Non, continuer' })
+      : await confirmer('La partie en cours sera abandonnée.', 'Oui, nouvelle partie');
+    if (!ok) return;
   }
-  const niveau = await choisirNiveau();
-  if (niveau) nouvelle(niveau);
+  nouvelle(options.defi?.niveau || niveau);
 }
 
-// Fenêtre de choix du niveau (avec la confirmation si une partie est en cours).
-function choisirNiveau() {
-  return new Promise((resoudre) => {
-    const fond = document.createElement('div');
-    fond.className = 'sheet temp';
-    fond.innerHTML = `
-      <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="sol-choix">
-        <h3 id="sol-choix">Nouvelle partie</h3>
-        ${partieCommencee() ? '<p>La partie en cours sera abandonnée.</p>' : ''}
-        <div class="choix-niveaux">
-          ${Object.keys(NIVEAUX).map((n) => `<button class="btn choix ${n === E?.niveau ? 'actuel' : ''}" data-n="${n}"><b>${NOMS[n]}</b><small>${DESCRIPTIONS[n]}</small></button>`).join('')}
-        </div>
-        <p class="sol-label">Les cartes</p>
-        <div class="choix-apparences">
-          ${APPARENCES.map((a) => `<button class="btn apparence ${a.id === skin.id ? 'actuel' : ''}" data-apparence="${a.id}" aria-pressed="${a.id === skin.id}">
-            <span class="mini" style="${varPlanche(a)}">${carteHtml({ s: 1, r: 1, up: true }, '', 'left:0', '', a)}${carteHtml({ s: 0, r: 13, up: false }, '', 'left:calc(var(--cw) * .62)', '', a)}</span>
-            <span>${a.nom}</span></button>`).join('')}
-        </div>
-        <button class="btn" data-n="">Annuler</button>
-      </div>`;
-    document.body.append(fond);
-    animer(fond.firstElementChild, [{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300 });
-    fond.addEventListener('click', (e) => {
-      const ap = e.target.closest('[data-apparence]');
-      if (ap) {
-        // on change d'apparence tout de suite (la fenêtre reste ouverte)
-        fond.querySelectorAll('[data-apparence]').forEach((x) => { x.classList.toggle('actuel', x === ap); x.setAttribute('aria-pressed', String(x === ap)); });
-        choisirApparence(ap.dataset.apparence);
-        return;
-      }
-      const b = e.target.closest('button[data-n]');
-      if (!b && e.target !== fond) return;
-      fond.remove();
-      resoudre(b ? b.dataset.n || null : null);
-    });
-    fond.querySelector('.choix').focus();
-  });
+function menu() {
+  const mini = (a) => `<span class="mini" style='${imageSkin(a).join(':')}'>${carteHtml({ s: 0, r: 13, up: false }, '', 'left:0', '', a)}${carteHtml({ s: 1, r: 1, up: true }, '', 'left:14px;top:8px', '', a)}</span>`;
+  ouvrirMenu('Solitaire', [
+    options.defi
+      ? { type: 'action', nom: 'Recommencer', icone: 'recommencer', principal: true, surClic: () => demanderNouvelle() }
+      : { type: 'choix', titre: 'Commencer une nouvelle partie', valeur: '', ferme: true, surChoix: demanderNouvelle,
+        options: Object.keys(NIVEAUX).map((n) => ({ id: n, nom: NOMS[n], detail: DESCRIPTIONS[n] })) },
+    { type: 'choix', titre: 'Les cartes', apercus: true, valeur: skin.id, surChoix: choisirApparence,
+      options: APPARENCES.map((a) => ({ id: a.id, nom: a.nom, apercu: mini(a) })) },
+    { type: 'choix', titre: 'Le tapis', apercus: true, valeur: tapis(), surChoix: (id) => { ecrire('solitaire.tapis', id); poserTapis(); },
+      options: TAPIS.map((x) => ({ id: x.id, nom: x.nom, apercu: `<i class="pastille-tapis" data-tapis="${x.id}"></i>` })) },
+    { type: 'bascule', nom: 'Un seul toucher suffit', detail: 'La carte touchée va seule à sa place.', valeur: unToucher,
+      surChoix: (v) => { unToucher = v; ecrire('solitaire.unToucher', v); } },
+    ...rubriqueAmbiance(),
+    { type: 'regles', titre: 'Comment jouer ?', texte: `<ul>
+      <li>Le but : ranger les quatre familles en haut à droite, de l’As au Roi.</li>
+      <li>Dans les colonnes, on pose une carte sur la suivante de l’autre couleur : un 7 rouge sur un 8 noir.</li>
+      <li>Une colonne vide n’accepte qu’un Roi.</li>
+      <li>Glissez une carte, ou touchez-la puis touchez sa place. Deux touchers la rangent toute seule.</li></ul>` },
+  ]);
 }
+
+const poserTapis = () => { document.body.dataset.tapis = tapis(); };
 
 /** Change l'apparence des cartes (l'image est chargée avant, pour ne rien voir clignoter). */
 async function choisirApparence(id) {
@@ -501,27 +667,25 @@ async function choisirApparence(id) {
   }
   skin = a;
   ecrire('solitaire.apparence', a.id);
-  if (!occupe) dessiner();
+  if (racine && !occupe) dessiner();
 }
 
 function construire() {
-  racine.innerHTML = `
+  racine.innerHTML = `${FIGURES}
     <div class="sol-body">
       <div class="table" id="sol-table"></div>
       <div class="sol-side">
-        <p class="status" id="sol-status" aria-live="polite"></p>
-        <p class="sol-info" id="sol-info"></p>
-        <button class="btn primary" id="sol-finish" hidden>Tout ranger</button>
-        <div class="tools">
-          <button class="btn" id="sol-undo">Annuler</button>
-          <button class="btn" id="sol-hint">Indice</button>
-          <button class="btn" id="sol-collect">Monter</button>
-          <button class="btn" id="sol-new">${options.defi ? 'Recommencer' : 'Nouvelle partie'}</button>
+        <div class="coach" id="sol-status" aria-live="polite"></div>
+        <div class="outils">
+          <button class="outil" id="sol-undo">${ICONES.annuler}Annuler</button>
+          <button class="outil" id="sol-hint">${ICONES.indice}Indice</button>
+          <button class="outil" id="sol-collect">${ICONES.monter}Monter</button>
         </div>
-        <p class="tip">Touchez une carte, puis l’endroit où la poser. Touchez-la deux fois pour qu’elle se range toute seule.</p>
       </div>
     </div>`;
+  $('#sol-table', racine).addEventListener('pointerdown', doigtPose);
   $('#sol-table', racine).addEventListener('click', (e) => {
+    if (performance.now() - finGlisse < 350) return;
     const t = e.target.closest('[data-loc]');
     if (!t) return;
     const carte = e.target.closest('.card') || t;
@@ -530,16 +694,14 @@ function construire() {
   $('#sol-undo', racine).addEventListener('click', annuler);
   $('#sol-hint', racine).addEventListener('click', montrerIndice);
   $('#sol-collect', racine).addEventListener('click', monter);
-  $('#sol-finish', racine).addEventListener('click', toutRanger);
-  $('#sol-new', racine).addEventListener('click', demanderNouvelle);
-  observateur = () => { if (!occupe) dessiner(); };
+  observateur = () => { if (!occupe && !glisse) dessiner(); };
   window.addEventListener('resize', observateur);
   let hauteurCommandes = 0;
   surveillance = new ResizeObserver(([e]) => {
     const h = Math.round(e.contentRect.height);
     if (h === hauteurCommandes) return;
     hauteurCommandes = h;
-    if (!occupe && E) dessiner();
+    if (!occupe && !glisse && E) dessiner();
   });
   surveillance.observe($('.sol-side', racine));
 }
@@ -549,9 +711,10 @@ function construire() {
 export default {
   id: 'solitaire',
   nom: 'Solitaire',
-  description: 'Le classique, une ou trois cartes à la fois',
+  description: 'Le classique, à glisser du doigt',
   paysage: true,
-  icone: `<svg viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(-9 24 36)"><rect class="ic-back" x="8" y="12" width="32" height="44" rx="5"/></g><g transform="rotate(8 40 36)"><rect class="ic-card" x="26" y="10" width="32" height="44" rx="5"/><text class="ic-red" x="42" y="30">A</text><text class="ic-red" x="42" y="48">♥</text></g></svg>`,
+  menu,
+  icone: `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="13" fill="#1F6B52"/><g transform="rotate(-13 26 36)"><rect x="11" y="13" width="28" height="40" rx="4.5" fill="#fff"/><rect x="13.5" y="15.5" width="23" height="35" rx="3" fill="#2F4F9E"/><circle cx="25" cy="33" r="7" fill="none" stroke="#fff" stroke-width="1.8"/></g><g transform="rotate(9 40 36)"><rect x="25" y="12" width="29" height="41" rx="4.5" fill="#fff" stroke="#0002"/><text x="33" y="27" fill="#C0262D" font-size="15" font-weight="700" text-anchor="middle" font-family="Atkinson Hyperlegible, sans-serif">A</text><path d="M41 49c-7-5-9-8-9-11.5 0-5.5 7-6.5 9-1.5 2-5 9-4 9 1.5 0 3.5-2 6.5-9 11.5z" fill="#C0262D"/></g></svg>`,
 
   resume() {
     options = {};
@@ -568,16 +731,26 @@ export default {
     sel = null;
     conseil = null;
     occupe = false;
+    unToucher = lire('solitaire.unToucher', false);
+    poserTapis();
     construire();
     if (!E || (options.defi && E.gagne)) nouvelle(options.defi?.niveau || 'facile');
     else {
       dessiner();
-      dire(E.gagne ? 'Partie gagnée. Touchez « Nouvelle partie » pour rejouer.' : '');
+      if (E.gagne) dire('Partie gagnée.', ['Nouvelle partie', () => nouvelle()]);
+      else {
+        chrono.demarrer(E.duree);
+        dire('Votre partie a été retrouvée.');
+        proposerDeFinir();
+      }
       commanderDonne(E.niveau);
     }
   },
 
   demonter() {
+    lacherGlisse();
+    sauver();
+    chrono.fin();
     window.removeEventListener('resize', observateur);
     surveillance?.disconnect();
     racine = null;

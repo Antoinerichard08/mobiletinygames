@@ -1,0 +1,25 @@
+/* Style de base des cartes pour les planches d'images (planche.html). Figé ici : le jeu a depuis ses propres cartes
+   dessinées par le code, et les apparences en images déjà livrées ne doivent pas changer. */
+.card {
+  position: absolute; left: 0; width: var(--cw); height: var(--ch); border-radius: calc(var(--cw) * .14);
+  background: linear-gradient(160deg, #fff, var(--card-bg) 60%, #EEF0F2); color: var(--card-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 2px 6px rgba(0, 0, 0, .15); overflow: hidden;
+  font-size: calc(var(--cw) * .4); transform-origin: 50% 50%; will-change: transform;
+  border: 1px solid rgba(0, 0, 0, .12);
+}
+.card.red { color: var(--card-red); }
+.card.back {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .22) 0 18%, transparent 19%),
+    repeating-linear-gradient(45deg, var(--back-a) 0 5px, var(--back-b) 5px 10px);
+  border: calc(var(--cw) * .07) solid var(--card-bg);
+}
+.card .idx { position: absolute; top: calc(var(--cw) * .04); left: calc(var(--cw) * .06); display: flex; flex-direction: column; align-items: center; line-height: .95; }
+.card .idx b { font-weight: 700; letter-spacing: -.04em; }
+.card .idx span { font-size: .85em; }
+.card .big { position: absolute; right: calc(var(--cw) * .07); bottom: calc(var(--cw) * .03); font-size: calc(var(--cw) * .62); line-height: 1; }
+.card.face .big { font-size: calc(var(--cw) * .42); }
+.card .fig {
+  position: absolute; left: 50%; top: 50%; transform: translate(-30%, -46%);
+  font-family: var(--font-display); font-size: calc(var(--cw) * .62); opacity: .9;
+}

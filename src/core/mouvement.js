@@ -28,9 +28,9 @@ export function noterPositions(conteneur, selecteur = '[data-cle]') {
 /**
  * Anime les éléments redessinés depuis leurs anciennes positions.
  * @param {Map} avant  résultat de noterPositions() avant le nouveau rendu
- * @param {object} o   { duree, decalage (ms entre deux éléments), ordre: (cle) => rang, auDebut: Set de clés nouvelles }
+ * @param {object} o   { duree, decalage (ms entre deux éléments), ordre: (cle) => rang, rotation (degrés au départ) }
  */
-export function animerDepuis(conteneur, avant, { duree = 320, decalage = 0, ordre = null, selecteur = '[data-cle]' } = {}) {
+export function animerDepuis(conteneur, avant, { duree = 320, decalage = 0, ordre = null, rotation = 0, selecteur = '[data-cle]' } = {}) {
   if (!conteneur || mouvementReduit()) return Promise.resolve();
   const promesses = [];
   const bouges = [];
@@ -47,8 +47,8 @@ export function animerDepuis(conteneur, avant, { duree = 320, decalage = 0, ordr
     el.style.zIndex = String(50 + n); // ce qui bouge passe au-dessus du reste pendant le trajet
     const distance = Math.hypot(dx, dy);
     const p = animer(el, [
-      { transform: `translate(${dx}px, ${dy}px)` },
-      { transform: 'translate(0, 0)' },
+      { transform: `translate(${dx}px, ${dy}px) rotate(${rotation}deg)` },
+      { transform: 'translate(0, 0) rotate(0deg)' },
     ], { duration: Math.min(duree + distance * 0.25, duree * 1.8), delay: n * decalage, fill: 'backwards' })
       .then(() => { el.style.zIndex = ''; });
     promesses.push(p);

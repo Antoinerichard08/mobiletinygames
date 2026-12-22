@@ -513,6 +513,7 @@ async function lancerDeDepart() {
   occupe = true;
   let moi, lui;
   do {
+    if (!racine || !B) return; // on a quitté l'écran pendant le lancer
     moi = tirer();
     lui = tirer();
     B.des = null;

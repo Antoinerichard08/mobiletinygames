@@ -44,7 +44,7 @@ export function recompenser(r) {
 
 /**
  * À appeler par un jeu quand la partie se termine. Affiche l'écran de résultat.
- * @param {object} r { jeu, gagne, difficulte, defi?, details?, titre?, texte? }
+ * @param {object} r { jeu, gagne, difficulte, defi?, details?, titre?, texte?, bilan?: [{ nom, valeur, record? }] }
  * @returns {Promise<string>} l'action choisie : 'rejouer', 'carte', 'fermer'
  */
 export async function finirPartie(r) {
@@ -68,6 +68,7 @@ export async function finirPartie(r) {
     etoilesNiveau: niveau ? niveau.etoilesNiveau : null,
     gagne: r.gagne,
     bonus,
+    bilan: r.bilan,
     boutons,
   });
 }

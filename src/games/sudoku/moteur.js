@@ -129,3 +129,45 @@ export function conflits(g) {
 export function estValide(g) {
   return g.length === 81 && g.every((v) => v >= 1 && v <= 9) && conflits(g).size === 0;
 }
+
+/** Les 27 rangées à compléter : 9 lignes, 9 colonnes, 9 carrés. */
+export const UNITES = (() => {
+  const u = [];
+  for (let k = 0; k < 9; k++) {
+    u.push({ genre: 'ligne', cases: Array.from({ length: 9 }, (_, j) => k * 9 + j) });
+    u.push({ genre: 'colonne', cases: Array.from({ length: 9 }, (_, j) => j * 9 + k) });
+    const r0 = Math.floor(k / 3) * 3, c0 = (k % 3) * 3;
+    u.push({ genre: 'carre', cases: Array.from({ length: 9 }, (_, j) => (r0 + Math.floor(j / 3)) * 9 + c0 + (j % 3)) });
+  }
+  return u;
+})();
+
+/** Les unités complètes et sans doublon qui contiennent la case i. */
+export function unitesFinies(g, i) {
+  return UNITES.filter((u) => u.cases.includes(i) && new Set(u.cases.map((j) => g[j])).size === 9 && u.cases.every((j) => g[j]));
+}
+
+/**
+ * Trouve un chiffre que l'on peut placer par un raisonnement simple, et dit lequel. La grille ne doit pas contenir d'erreur.
+ * genre : 'carre' | 'ligne' | 'colonne' (le chiffre n'a qu'une place dans cette unité) ou 'seul' (seul chiffre possible ici).
+ * @param {number} prefere case à expliquer en priorité si c'est possible
+ * @returns {{ i: number, d: number, genre: string, cases: number[] } | null}
+ */
+export function expliquer(g, prefere = -1) {
+  const possibles = g.map((v, i) => (v ? 0 : candidats(g, i)));
+  const trouves = [];
+  // du plus facile à voir au plus difficile : dans un carré, puis dans une ligne ou une colonne, puis par élimination
+  for (const genres of [['carre'], ['ligne', 'colonne']]) {
+    for (const u of UNITES) {
+      if (!genres.includes(u.genre)) continue;
+      for (let d = 1; d <= 9; d++) {
+        const places = u.cases.filter((i) => possibles[i] & (1 << d));
+        if (places.length === 1) trouves.push({ i: places[0], d, genre: u.genre, cases: u.cases });
+      }
+    }
+  }
+  possibles.forEach((m, i) => {
+    if (m && compterBits(m) === 1) trouves.push({ i, d: Math.log2(m), genre: 'seul', cases: VOISINS[i].filter((j) => g[j]) });
+  });
+  return trouves.find((t) => t.i === prefere) || trouves[0] || null;
+}

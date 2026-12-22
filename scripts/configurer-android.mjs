@@ -47,3 +47,8 @@ console.log('icônes et écran de démarrage copiés');
   const t = readFileSync(chemin, 'utf8');
   writeFileSync(chemin, t.replace(/(<string[^>]*>)([^<]*)(<\/string>)/g, (_, a, texte, b) => a + texte.replace(/(?<!\\)'/g, "\\'") + b));
 }
+
+// 5. Vibrations légères des jeux : navigator.vibrate() exige cette permission dans une WebView.
+modifier('app/src/main/AndroidManifest.xml', (t) =>
+  t.replace('</manifest>', '    <uses-permission android:name="android.permission.VIBRATE" />\n</manifest>'),
+);

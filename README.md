@@ -37,6 +37,12 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
 - Vos parties sont **enregistrées automatiquement**. Vous pouvez fermer l'application, vous reprendrez où vous en étiez.
 - Le bouton **« Annuler »** défait le dernier coup. Le bouton **« Indice »** vous aide quand vous êtes bloquée.
 - Le bouton **Retour** du téléphone ramène à l'écran précédent.
+- Le bouton **≡** en haut à droite ouvre le menu du jeu : nouvelle partie, difficulté, sons, vibrations, règles.
+- **Sudoku** : touchez une case puis un chiffre, ou touchez d'abord un chiffre puis toutes les cases où le poser.
+  L'**indice** explique où regarder et pourquoi ; vous posez le chiffre vous-même, ou il se pose pour vous.
+- **Solitaire** : **glissez** les cartes du doigt (les places possibles brillent), ou touchez-les comme avant.
+  Dans le menu : quatre jeux de cartes, quatre tapis, et « Un seul toucher suffit ».
+- **Dames** : glissez le pion, ou touchez-le puis touchez la case qui brille. Un trait doré montre ce que l'ordinateur vient de jouer.
 - Chaque partie gagnée rapporte des **étoiles** ★ (1 en facile, 2 en moyen, 3 en difficile ; 1 d'encouragement si l'on perd).
 - **Aventure** : une carte en mer, d'escale en escale. **3 nouveaux niveaux s'ouvrent chaque jour** ; les niveaux
   déjà réussis se rejouent quand on veut pour gagner plus d'étoiles. Les **missions du jour** donnent des étoiles en plus.
@@ -98,6 +104,9 @@ src/app.js                                accueil, navigation (#/jeu, #/niveaux,
 src/registre.js                           LA liste des jeux : l'accueil est généré depuis elle
 src/core/                                 outils, stockage, dialogues, animations (mouvement.js), étoiles,
                                           fin de partie commune (partie.js), calculs en arrière-plan (travail.js)
+                                          jeux de table : ambiance.js (sons, vibrations), fete.js (particules), menu.js,
+                                          icones.js, chrono.js (temps de jeu, records)
+src/styles/                               base.css (toute l'appli), jeu.css (Sudoku, Solitaire, Dames)
 src/progression/                          Aventure : niveaux.js (carte, rythme quotidien), missions.js, carte.js (écran)
 src/ile/                                  Mon île (plein écran) : regles.js (règles, temps réel ; testé), conseil.js (le guide),
                                           plan.js (l'archipel), camera.js, gestes.js, monde.js (rendu canvas),
@@ -125,12 +134,12 @@ tout de suite ; ajoutez `?sw=1` à l'adresse pour tester le mode hors ligne.
 
 ### Apparences des cartes du Solitaire (skins)
 
-Le Solitaire propose plusieurs apparences, à choisir dans la fenêtre « Nouvelle partie » (rubrique « Les cartes ») ;
-le choix est mémorisé sur le téléphone. « Classique » est dessinée par le code ; les autres sont des **planches
-d'images** dans `assets/cartes/`.
+Le Solitaire propose plusieurs apparences, à choisir dans son menu (rubrique « Les cartes ») ; le choix est mémorisé
+sur le téléphone. « Bleu », « Rubis » et « Jardin » sont dessinées par le code (`src/games/solitaire/dessins.js` : figures
+et dos en SVG) ; les autres sont des **planches d'images** dans `assets/cartes/`.
 
 - **Le gabarit** est dans `design/cartes/` : `gabarit-reperes.png` (les zones à respecter et le mode d'emploi),
-  `gabarit-vierge.png` (prêt à peindre) et `classique.png` (l'apparence actuelle en images, comme base à retoucher).
+  `gabarit-vierge.png` (prêt à peindre) et `classique.png` (des cartes simples en images, comme base à retoucher).
 - **La grille** : 13 colonnes (As → Roi) × 5 rangées (♠ ♥ ♦ ♣, puis le dos dans la première case de la 5e rangée),
   des cases de 5 × 7 sans marge (300 × 420 px dans le gabarit ; toute taille marche si la grille est gardée).
 - **À respecter** : la valeur dans le coin en haut à gauche (30 % de la largeur, 21 % de la hauteur), car c'est tout ce
@@ -172,6 +181,7 @@ et la cohérence de la PWA (manifeste, liste du cache, versions, fichiers utilis
    - `index.js` qui exporte par défaut `{ id, nom, description, icone, monter(conteneur, options), demonter() }`
      et, en option, `resume()` (texte court comme « Partie en cours ») et `paysage: true` si le jeu a une mise en
      page horizontale ;
+   - en option, `menu()` : le jeu a alors un en-tête avec sous-titre (`#sous-titre`) et un bouton ≡ (voir `src/core/menu.js`) ;
    - en fin de partie, appeler `finirPartie({ jeu, gagne, difficulte, defi: options.defi, details })`
      (`src/core/partie.js`) : étoiles, victoires, missions et écran de résultat sont gérés pour vous ;
    - `<jeu>.css`, chargé par `index.js` avec `chargerStyle(new URL('./<jeu>.css', import.meta.url))`.

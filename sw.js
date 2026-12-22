@@ -2,7 +2,7 @@
 // À chaque nouvelle version, « npm run nouvelle-version -- X.Y.Z » change VERSION (et la liste des fichiers) :
 // le navigateur voit que ce fichier a changé, télécharge la nouvelle version et efface l'ancienne.
 
-const VERSION = '1.11.0';
+const VERSION = '1.12.0';
 const CACHE = `salon-de-jeux-${VERSION}`;
 
 // FICHIERS-DEBUT (liste générée par scripts/nouvelle-version.mjs, vérifiée par les tests)
@@ -23,10 +23,15 @@ const FICHIERS = [
   'assets/ile/tuiles.png',
   'data/catalogue-puzzles.json',
   'src/app.js',
+  'src/core/ambiance.js',
+  'src/core/chrono.js',
   'src/core/config.js',
   'src/core/dialogue.js',
   'src/core/etoiles.js',
   'src/core/evenements.js',
+  'src/core/fete.js',
+  'src/core/icones.js',
+  'src/core/menu.js',
   'src/core/mouvement.js',
   'src/core/navigation.js',
   'src/core/outils.js',
@@ -49,6 +54,7 @@ const FICHIERS = [
   'src/games/bulles/moteur.js',
   'src/games/bulles/rendu.js',
   'src/games/bulles/sons.js',
+  'src/games/dames/bois.js',
   'src/games/dames/dames.css',
   'src/games/dames/ia-worker.js',
   'src/games/dames/ia.js',
@@ -59,6 +65,8 @@ const FICHIERS = [
   'src/games/puzzle/moteur.js',
   'src/games/puzzle/puzzle.css',
   'src/games/solitaire/apparences.js',
+  'src/games/solitaire/cascade.js',
+  'src/games/solitaire/dessins.js',
   'src/games/solitaire/donne-worker.js',
   'src/games/solitaire/donne.js',
   'src/games/solitaire/index.js',
@@ -87,6 +95,7 @@ const FICHIERS = [
   'src/progression/niveaux.js',
   'src/registre.js',
   'src/styles/base.css',
+  'src/styles/jeu.css',
   'src/version.js',
 ];
 // FICHIERS-FIN

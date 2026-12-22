@@ -9,7 +9,7 @@
 <head>
 <meta charset="utf-8">
 <link rel="stylesheet" href="../../src/styles/base.css">
-<link rel="stylesheet" href="../../src/games/solitaire/solitaire.css">
+<link rel="stylesheet" href="cartes.css">
 <style>
   html, body { margin: 0; padding: 0; background: transparent; }
   body { width: calc(13 * var(--cw)); height: calc(5 * var(--ch)); overflow: hidden; }
@@ -76,7 +76,7 @@
   const SYMBOLES = ['♠', '♥', '♦', '♣'];
   const RANGS = [null, 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'V', 'D', 'R'];
   const rouge = (s) => s === 1 || s === 2;
-  // la même carte que dans le jeu (carteHtml, src/games/solitaire/index.js)
+  // une carte simple, à retoucher (styles dans cartes.css)
   const carte = (s, r) => `<div class="card ${rouge(s) ? 'red' : ''} ${r > 10 ? 'face' : ''}"><span class="idx"><b>${RANGS[r]}</b><span>${SYMBOLES[s]}</span></span>${r > 10 ? `<span class="fig">${RANGS[r]}</span>` : ''}<span class="big">${SYMBOLES[s]}</span></div>`;
   const reperes = mode === 'reperes'
     ? '<span class="zone defausse"></span><span class="zone colonne"></span><span class="zone valeur"></span><span class="zone coins"></span>' : '';

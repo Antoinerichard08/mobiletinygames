@@ -2,6 +2,7 @@
 import { animer, apparaitre, attendre, COURBE_REBOND, mouvementReduit } from './mouvement.js';
 import { solde } from './etoiles.js';
 import { modeDev } from './config.js';
+import { confettis, etincelles } from './fete.js';
 
 let fond = null;
 
@@ -20,10 +21,10 @@ export function fermerResultat() {
 }
 
 /**
- * @param {object} o { titre, texte, etoiles (gagnées), etoilesNiveau (0-3, mode niveau) | null, gagne, bonus[], boutons[] }
+ * @param {object} o { titre, texte, etoiles (gagnées), etoilesNiveau (0-3, mode niveau) | null, gagne, bonus[], bilan[], boutons[] }
  * @returns {Promise<string>} action du bouton touché
  */
-export function afficherResultat({ titre, texte, etoiles, etoilesNiveau = null, gagne, bonus = [], boutons }) {
+export function afficherResultat({ titre, texte, etoiles, etoilesNiveau = null, gagne, bonus = [], bilan = [], boutons }) {
   fermer();
   fond = document.createElement('div');
   fond.className = 'sheet result-sheet';
@@ -37,6 +38,7 @@ export function afficherResultat({ titre, texte, etoiles, etoilesNiveau = null, 
       </div>
       <h3 id="res-title"></h3>
       <p class="res-text"></p>
+      ${bilan.length ? `<dl class="res-bilan">${bilan.map((b) => `<div class="${b.record ? 'record' : ''}"><dt>${b.nom}</dt><dd>${b.valeur}</dd></div>`).join('')}</dl>` : ''}
       <p class="res-gain">${etoiles > 0 ? `+${etoiles} étoile${etoiles > 1 ? 's' : ''}` : ''}</p>
       <ul class="res-bonus">${bonus.map(() => '<li></li>').join('')}</ul>
       <p class="res-total">Vous avez maintenant <strong>${modeDev() ? "∞" : solde()}</strong> ★</p>
@@ -61,6 +63,7 @@ export function afficherResultat({ titre, texte, etoiles, etoilesNiveau = null, 
   const boite = fond.querySelector('.result-box');
   animer(fond, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
   animer(boite, [{ transform: 'translateY(40px) scale(.96)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380 });
+  if (gagne) confettis();
   (async () => {
     if (mouvementReduit()) return;
     const stars = [...fond.querySelectorAll('.res-star')];
@@ -73,7 +76,9 @@ export function afficherResultat({ titre, texte, etoiles, etoilesNiveau = null, 
         { transform: 'scale(1.3) rotate(8deg)', opacity: 1, offset: 0.7 },
         { transform: 'scale(1) rotate(0)', opacity: 1 },
       ], { duration: 420, easing: COURBE_REBOND });
-      await attendre(s.classList.contains('on') ? 260 : 120);
+      const allumee = s.classList.contains('on');
+      if (allumee) etincelles(s, { n: 9, taille: 11 });
+      await attendre(allumee ? 260 : 120);
     }
     for (const el of fond?.querySelectorAll('.res-gain, .res-bonus li, .res-total') || []) apparaitre(el, { delai: 0 });
   })();
