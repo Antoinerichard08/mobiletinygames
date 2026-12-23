@@ -1,5 +1,6 @@
 // Écran « Aventure » : la route des jours. Un long paysage en pixel art qu'on remonte du doigt, de la plage aux étoiles.
-// Le jour 1 est en bas. Un seul jour est ouvert à la fois ; les suivants sont fermés mais on peut aller voir le décor.
+// Le jour 1 est en bas. Un seul jour est ouvert à la fois. On voit les deux suivants, puis des nuages cachent la suite
+// (brume.js) : chaque paysage se découvre en y arrivant. On peut tirer un peu sur les nuages, la route redescend toute seule.
 // Le paysage est peint par bandes, seulement près de l'écran (paysage.js), et les étapes sont créées de même, dix par
 // dix : la route peut être aussi longue qu'on veut. Ce qui vole est dans ambiance.js, ce qui bouge sur place dans vivants.js.
 import { retourFerme } from '../core/retour.js';
@@ -7,13 +8,16 @@ import { $, chargerStyle } from '../core/outils.js';
 import { animer, attendre, pop, mouvementReduit, COURBE_REBOND } from '../core/mouvement.js';
 import { S, sprite } from '../core/tuiles.js';
 import { niveau, etat, niveauCourant, statut, prendreDerniere, ouvrirDemain, themeDuJour, totalEtoilesCarte, PAR_THEME, JOURS_PREVUS } from './niveaux.js';
+import { limites, bord, joursAvantPaysage, dessinerNuages, teinteNuages, TUILE, DESSUS } from './brume.js';
+import { son } from '../core/ambiance.js';
+import { definirFond, FONDS_ROUTE } from '../core/fonds.js';
 import { liste as listeMissions, coffreOuvert, BONUS_COFFRE } from './missions.js';
 import { solde } from '../core/etoiles.js';
 import { modeDev } from '../core/config.js';
 import { revenir } from '../core/navigation.js';
 import { JEUX } from '../registre.js';
 import { ICONE } from '../ile/icones.js';
-import { PAS, BAS, HAUT, DESSINS, ecart, route, objets, peindre } from './paysage.js';
+import { PAS, BAS, DESSINS, ecart, route, objets, peindre } from './paysage.js';
 import { vivant, animerObjet } from './vivants.js';
 import { creerAmbiance } from './ambiance.js';
 
@@ -23,13 +27,17 @@ const BANDE = 105; // hauteur d'une bande peinte, en pixels d'art
 const ETOILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.9 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z"/></svg>';
 
 let racine = null;
-let M = null; // le monde affiché : { px, l, total, courant, hautMonde, marge, e, bandes: Map, lots: Map }
+let M = null; // le monde affiché : { px, l, total, courant, hautMonde, butee, bord, marge, e, bandes: Map, lots: Map }
 let ambiance = null;
 let images = null;
 let attenteImage = 0; // une mise à jour est déjà prévue
 let avance = false; // une bande sera peinte d'avance
 let dernierHaut = 0;
 let surRedimension = null;
+let doigt = false; // un doigt est posé sur la route
+let attenteButee = 0;
+let reserve = 0; // des nuages en plus au-dessus de l'écran, les jours où ils vont se lever
+const bancs = new Map(); // les nuages déjà peints : clé → image
 
 const charger = (nom) => new Promise((ok, non) => { const i = new Image(); i.onload = () => ok(i); i.onerror = non; i.src = new URL(`../../assets/ile/${nom}.png`, import.meta.url); });
 const toutesImages = () => (images ||= Promise.all(['route', 'sprites', 'batiments'].map(charger)).then(([r, s, b]) => ({ route: r, sprites: s, batiments: b })).catch((e) => { images = null; throw e; }));
@@ -49,15 +57,19 @@ function construireMonde() {
   const px = Math.min(L, H) >= 600 ? 4 : 3;
   const l = Math.ceil(L / px / 2) * 2;
   // la route est dessinée pour l'année entière, puis toujours jusqu'au bout du thème en cours
-  const total = courant < JOURS_PREVUS ? JOURS_PREVUS : Math.ceil((courant + 1) / PAR_THEME) * PAR_THEME;
-  M = { px, l, total, courant, hautMonde: altitude(total) + HAUT, marge: Math.floor((L - l * px) / 2), e, bandes: new Map(), lots: new Map() };
+  const total = courant <= JOURS_PREVUS ? JOURS_PREVUS : Math.ceil((courant + 1) / PAR_THEME) * PAR_THEME;
+  // le monde s'arrête dans les nuages ; butee : le défilement (en pixels d'écran) où il s'arrête au repos
+  const lim = limites(courant, total, H / px);
+  M = { px, l, total, courant, hautMonde: lim.sommet, butee: (lim.sommet - lim.repos) * px, bord: lim.bord, marge: Math.floor((L - l * px) / 2), e, bandes: new Map(), lots: new Map() };
   scene.style.setProperty('--px', `${px}px`);
 
   const monde = $('.rt-monde', racine), anniversaire = total === JOURS_PREVUS;
   monde.style.height = `${(M.hautMonde - BAS) * px}px`;
   monde.innerHTML = `
     <div class="rt-fin" style="top:${yEcran(altitude(total) + 62)}px"><b>${anniversaire ? 'Une année de route !' : 'La route continue…'}</b><small>${anniversaire ? 'Un grand coffre vous attend au jour 365.' : 'Toujours un nouveau jour, demain.'}</small></div>
-    <div class="rt-voyageuse">${voyageuse(courant)}</div>`;
+    <div class="rt-voyageuse">${voyageuse(courant)}</div>
+    ${lim.couvert ? '<div class="rt-nuages" aria-hidden="true"><i class="loin"></i><i class="pres"></i><p></p></div>' : ''}`;
+  if (lim.couvert) poserNuages(courant);
   placerVoyageuse(courant);
   const toile = $('.rt-ambiance', racine);
   ambiance.theme(themeDuJour(courant).id);
@@ -68,11 +80,32 @@ function construireMonde() {
   dessinerHud(e);
 }
 
-/** Les dix étapes d'un thème et sa pancarte. */
+/** Les nuages, du bas de ce qu'on voit jusqu'en haut du monde : deux bancs qui glissent l'un devant l'autre. */
+function poserNuages(courant) {
+  const el = $('.rt-nuages', racine), teinte = teinteNuages(themeDuJour(courant).id), h = M.hautMonde - M.bord, n = joursAvantPaysage(courant);
+  el.style.height = `${h * M.px}px`;
+  // le banc du fond ne dépasse que par le bas : inutile de le peindre en entier
+  for (const [nom, graine, debut, fin] of [['loin', 40, Math.max(0, h - 90), h + 9], ['pres', 12, -reserve, h]]) {
+    const cle = `${nom} ${courant} ${debut} ${fin}`;
+    if (!bancs.has(cle)) {
+      const toile = document.createElement('canvas');
+      dessinerNuages(toile, fin - debut, graine + courant, teinte);
+      if (bancs.size > 5) bancs.clear();
+      bancs.set(cle, toile.toDataURL());
+    }
+    $(`.${nom}`, el).style.cssText = `top:${debut * M.px}px;height:${(fin - debut) * M.px}px;background-image:url(${bancs.get(cle)});background-size:${TUILE * M.px}px auto`;
+  }
+  const mot = $('p', el);
+  mot.textContent = n === 1 ? 'Un nouveau paysage, juste derrière !' : `Un nouveau paysage dans ${n} jours`;
+  mot.style.bottom = `${8 * M.px}px`;
+}
+
+/** Les dix étapes d'un thème et sa pancarte (rien de ce que les nuages cachent). */
 function htmlLot(lot) {
   const { l, px, total, e } = M;
   let html = '';
   for (let n = lot * PAR_THEME + 1; n <= Math.min(total, (lot + 1) * PAR_THEME); n++) {
+    if (altitude(n) > M.bord) break;
     const def = niveau(n), st = statut(n, e), best = st === 'gagne' ? e.etoiles[n] || 0 : 0;
     const genre = st === 'gagne' ? 'gagne' : st === 'ouvert' ? 'ouvert' : 'ferme';
     const pastille = DESSINS.etapes[def.grandDefi ? `grand${genre[0].toUpperCase()}${genre.slice(1)}` : genre];
@@ -186,7 +219,9 @@ function suivre() {
   const v = vue();
   ambiance.defiler((dernierHaut - v.scrollTop) / M.px);
   dernierHaut = v.scrollTop;
-  const n = Math.max(1, Math.min(M.total, Math.round((M.hautMonde - (v.scrollTop + v.clientHeight * 0.5) / M.px) / PAS + 1)));
+  clearTimeout(attenteButee);
+  if (v.scrollTop < M.butee - 1) attenteButee = setTimeout(redescendre, 110);
+  const n = Math.max(1, Math.min(M.courant, Math.round((M.hautMonde - (v.scrollTop + v.clientHeight * 0.5) / M.px) / PAS + 1)));
   const t = themeDuJour(n), plaque = $('.rt-plaque', racine);
   if (plaque.dataset.theme !== t.id) {
     const premiere = !plaque.dataset.theme;
@@ -194,6 +229,7 @@ function suivre() {
     $('b', plaque).textContent = t.nom;
     if (!premiere) pop(plaque, 1.06);
     ambiance.theme(t.id);
+    definirFond(FONDS_ROUTE[t.id]);
   }
   const y = yEcran(altitude(M.courant)) - v.scrollTop, retour = $('#rt-retour', racine);
   retour.hidden = y > 60 && y < v.clientHeight - 90;
@@ -201,11 +237,17 @@ function suivre() {
   monterJours();
   peindreAutour();
 }
+/** On a trop tiré sur les nuages : une fois le doigt levé, la route redescend doucement. */
+function redescendre() {
+  const v = racine && vue();
+  if (!v || !M || doigt || v.scrollTop >= M.butee - 1) return;
+  v.scrollTo({ top: M.butee, behavior: mouvementReduit() ? 'auto' : 'smooth' });
+}
 const demanderSuivi = () => { if (!attenteImage) attenteImage = requestAnimationFrame(suivre); };
 
 function viser(n, comportement = 'auto') {
   const v = vue();
-  v.scrollTo({ top: Math.max(0, yEcran(altitude(n)) - v.clientHeight * 0.52), behavior: mouvementReduit() ? 'auto' : comportement });
+  v.scrollTo({ top: Math.max(M.butee, yEcran(altitude(n)) - v.clientHeight * 0.52), behavior: mouvementReduit() ? 'auto' : comportement });
   monterJours();
 }
 
@@ -234,6 +276,7 @@ async function ouvrirJour(n) {
   const tete = `<p class="rt-theme">${def.nomTheme}</p><h3>Jour ${n}${def.grandDefi ? ' · Grand défi' : ''}</h3>`;
   const cadeaux = [def.cadeau ? `${def.cadeau === 'coffre' ? 'un coffre' : 'un cadeau'} de ${def.etoilesCadeau} ★` : '', def.pieces ? `${def.pieces} pièces de puzzle` : ''].filter(Boolean).join(' et ');
   const promesse = cadeaux && st !== 'gagne' ? `<p class="rt-note">Au bout : ${cadeaux} !</p>` : '';
+  if (st === 'verrouille' || st === 'demain') son.ferme();
   if (st === 'verrouille') {
     const reste = n - M.courant;
     await fenetre(`${tete}<p class="rt-ferme"><i>${ICONE.cadenas}</i>Ce jour est encore fermé.</p>
@@ -276,15 +319,20 @@ async function montrerMissions() {
 // ---------- Arrivée : les étoiles s'allument, puis on marche jusqu'au jour suivant ----------
 
 async function arriver(derniere) {
-  if (!derniere || mouvementReduit()) return viser(M.courant);
-  const jour = (n) => $(`.rt-jour[data-n="${n}"]`, racine), n = derniere.numero, suite = M.courant;
-  const marche = derniere.nouveau && suite === n + 1;
+  const n = derniere?.numero, suite = M.courant, marche = Boolean(derniere?.nouveau) && suite === n + 1;
+  const decouverte = marche && themeDuJour(suite).id !== themeDuJour(n).id; // on entre dans un nouveau paysage
+  if (!derniere || mouvementReduit()) { viser(suite); if (decouverte) annoncerPaysage(suite); return; }
+  const jour = (k) => $(`.rt-jour[data-n="${k}"]`, racine), nuages = $('.rt-nuages', racine);
   viser(n);
   if (marche) { $('.rt-voyageuse', racine).innerHTML = voyageuse(n); placerVoyageuse(n); }
+  // les nuages sont encore là où on les avait laissés
+  const recul = marche && nuages ? (M.bord - bord(n)) * M.px : 0;
+  if (recul) { nuages.style.transform = `translateY(${recul}px)`; $('p', nuages).style.opacity = 0; }
   await attendre(450);
   if (!racine) return;
   const etoiles = jour(n)?.querySelectorAll('.rt-etoiles i.on') || [];
   for (let k = derniere.avant; k < etoiles.length; k++) {
+    son.etoile(k);
     animer(etoiles[k], [{ transform: 'scale(0) rotate(-60deg)' }, { transform: 'scale(1.6)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 420, easing: COURBE_REBOND });
     await attendre(220);
   }
@@ -293,6 +341,13 @@ async function arriver(derniere) {
   if (!racine) return;
   const el = $('.rt-voyageuse', racine), depart = placeVoyageuse(n), but = placeVoyageuse(suite), duree = 2200, t0 = performance.now();
   viser(suite, 'smooth');
+  if (recul) { // ils se lèvent à mesure qu'elle avance
+    nuages.style.transform = $('p', nuages).style.opacity = '';
+    animer($('p', nuages), [{ opacity: 0 }, { opacity: 0, offset: 0.8 }, { opacity: 1 }], { duration: 3000 });
+    animer(nuages, [{ transform: `translateY(${recul}px)` }, { transform: 'none' }], { duration: decouverte ? 2600 : 1900, easing: 'cubic-bezier(.45, 0, .3, 1)' });
+    son.nuages();
+  }
+  if (decouverte) setTimeout(() => { if (racine) annoncerPaysage(suite); }, 1500);
   await new Promise((fini) => {
     let image = -1;
     const pas = (t) => {
@@ -304,7 +359,7 @@ async function arriver(derniere) {
       el.style.left = `${xEcran(x)}px`;
       el.style.top = `${yEcran(a)}px`;
       const i = Math.floor(t / 150) % 2;
-      if (i !== image && f < 1) { image = i; el.innerHTML = voyageuse(f < 0.5 ? n : suite, 1 + i); }
+      if (i !== image && f < 1) { if (!['nuages', 'etoiles'].includes(themeDuJour(suite).id)) son.pas(i); image = i; el.innerHTML = voyageuse(f < 0.5 ? n : suite, 1 + i); }
       if (f < 1) requestAnimationFrame(pas); else fini();
     };
     requestAnimationFrame(pas);
@@ -314,12 +369,28 @@ async function arriver(derniere) {
   pop(jour(suite), 1.2);
 }
 
+/** « Nouveau paysage ! » et son nom, un instant, au milieu de l'écran. */
+function annoncerPaysage(n) {
+  const el = document.createElement('div');
+  el.className = 'rt-decouverte';
+  el.setAttribute('role', 'status');
+  el.innerHTML = `<small>Nouveau paysage</small><b>${themeDuJour(n).nom}</b>`;
+  racine.firstElementChild.append(el);
+  son.nouveau();
+  const vu = 3000;
+  if (!mouvementReduit()) {
+    animer(el, [{ transform: 'translate(-50%, -50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 }], { duration: 480, easing: COURBE_REBOND });
+    setTimeout(() => animer(el, [{ opacity: 1 }, { transform: 'translate(-50%, -80%)', opacity: 0 }], { duration: 420, fill: 'forwards' }), vu);
+  }
+  setTimeout(() => el.remove(), vu + 400);
+}
+
 /** Tout refaire (taille de l'écran changée, jour ouvert) : on revient à son jour, ou on reste où l'on regardait. */
 function redessiner(rester = false) {
   const v = vue(), milieu = rester === true && M ? M.hautMonde - (v.scrollTop + v.clientHeight / 2) / M.px : null;
   construireMonde();
   if (milieu === null) viser(M.courant);
-  else v.scrollTop = Math.max(0, yEcran(milieu) - v.clientHeight / 2);
+  else v.scrollTop = Math.max(M.butee, yEcran(milieu) - v.clientHeight / 2);
   suivre();
 }
 
@@ -349,15 +420,19 @@ export default {
         </div>
       </div>`;
     ambiance = creerAmbiance($('.rt-ambiance', racine));
+    const derniere = prendreDerniere();
+    reserve = derniere?.nouveau ? DESSUS : 0;
     construireMonde();
     const v = vue();
     v.addEventListener('scroll', demanderSuivi, { passive: true });
+    for (const geste of ['touchstart', 'touchend', 'touchcancel']) {
+      v.addEventListener(geste, (e) => { doigt = e.touches.length > 0; if (!doigt) { clearTimeout(attenteButee); attenteButee = setTimeout(redescendre, 110); } }, { passive: true });
+    }
     $('.rt-monde', racine).addEventListener('click', (e) => { const b = e.target.closest('.rt-jour'); if (b) ouvrirJour(Number(b.dataset.n)); });
     $('#rt-accueil', racine).addEventListener('click', () => revenir(''));
     $('#rt-retour', racine).addEventListener('click', () => viser(M.courant, Math.abs(yEcran(altitude(M.courant)) - v.scrollTop) < 5000 ? 'smooth' : 'auto'));
     $('#rt-missions', racine).addEventListener('click', montrerMissions);
     $('#rt-jouer', racine).addEventListener('click', () => ouvrirJour(M.courant));
-    const derniere = prendreDerniere();
     // les styles arrivent parfois après le contenu : on vise une fois la hauteur connue
     const pret = () => { if (!racine || !v.isConnected) return; if (v.clientHeight < 50 || getComputedStyle(v).overflowY === 'visible') return requestAnimationFrame(pret); redessiner(); dernierHaut = v.scrollTop; arriver(derniere); };
     pret();
@@ -370,6 +445,9 @@ export default {
     document.documentElement.classList.remove('rt-ouverte');
     cancelAnimationFrame(attenteImage);
     attenteImage = 0;
+    clearTimeout(attenteButee);
+    doigt = false;
+    definirFond([]);
     ambiance?.arreter();
     ambiance = null;
     racine = null;

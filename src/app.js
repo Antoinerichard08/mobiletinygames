@@ -28,6 +28,9 @@ import { S, sprite } from './core/tuiles.js';
 import { portrait } from './ile/rose.js';
 import { visiter, arreterVisite, visiteVue, noterVisite } from './core/visite.js';
 import { ouvrirMenu, rubriqueAmbiance } from './core/menu.js';
+import { son, eveillerAuToucher } from './core/ambiance.js';
+import { allerEcouter, demarrerMusique } from './core/musique.js';
+import { definirFond, demarrerFonds } from './core/fonds.js';
 import { appliquerTextes, rubriqueTextes } from './core/textes.js';
 import { ouvrirTransfert, transfertPossible } from './transfert.js';
 import { accueillir, demarrerCache, verifierMiseAJour, installer, majZoneInstallation, ouvrirInstallation, ouvrirPartage } from './installation.js';
@@ -50,6 +53,17 @@ ecouter('etoiles', ({ solde: n }) => {
     pop(puce.parentElement, 1.25);
   }
 });
+
+// ---------- Le son : la musique du lieu, la nature en fond, et un petit bruit de bois sous chaque bouton ----------
+
+demarrerMusique();
+demarrerFonds();
+eveillerAuToucher();
+// (les jeux, leurs menus et la pêche ont leurs propres bruits)
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('#home button, .rt-scene button, .rt-fenetre button, .ile-scene button');
+  if (b && !b.disabled && !b.closest('.peche')) son.bouton();
+}, true);
 
 // ---------- Navigation : le bouton Retour d'Android remonte d'un écran ----------
 
@@ -80,6 +94,7 @@ function changerEcran(dessinerEcran, sens, passage = null) {
     dessinerEcran();
   };
   annulerRideau();
+  if (parcours.length > 1) son.passage(passage?.id, sens === 'arriere');
   if (document.getElementById('demarrage')) return surPlace(); // l'écran de démarrage est encore devant
   if (passage && aUnRideau(passage.id)) return passerRideau(passage.id, { ...passage, bref: sens === 'arriere' }, surPlace);
   if (mouvementReduit() || !document.startViewTransition || document.visibilityState !== 'visible') {
@@ -108,7 +123,7 @@ function route() {
   else if (precedent !== id) parcours.push(id);
   const sens = precedent === undefined || profondeur(id) >= profondeur(precedent) ? 'avant' : 'arriere';
 
-  let dessin, passage = null;
+  let dessin, passage = null, lieu = id || 'accueil'; // lieu : ce qu'on y entend
   const versJeu = (jeu, sousTitre = '') => { passage = { id: jeu.id, icone: jeu.icone, nom: jeu.nom, sousTitre }; };
   const versRoute = () => { passage = { id: 'niveaux', icone: ICONE_AVENTURE, nom: 'Aventure', sousTitre: themeDuJour(niveauCourant()).nom }; };
   const m = id.match(/^niveau\/(\d+)$/);
@@ -117,15 +132,18 @@ function route() {
     const jeu = JEUX.find((j) => j.id === def.jeu);
     // un jour pas encore ouvert ramène à la route
     if (!jeu || statut(def.numero) === 'verrouille' || statut(def.numero) === 'demain') { dessin = () => afficherEcran(carte, 'Aventure', ''); versRoute(); }
-    else { versJeu(jeu, `Jour ${def.numero}`); dessin = () => afficherJeu(jeu, { defi: { id: def.id, numero: def.numero, niveau: def.niveau, taille: def.taille, longueur: def.longueur, objectif: def.objectif } }); }
+    else { lieu = jeu.id; versJeu(jeu, `Jour ${def.numero}`); dessin = () => afficherJeu(jeu, { defi: { id: def.id, numero: def.numero, niveau: def.niveau, taille: def.taille, longueur: def.longueur, objectif: def.objectif } }); }
   } else if (ECRANS[id]) {
     dessin = () => afficherEcran(ECRANS[id], id === 'ile' ? 'Mon île' : 'Aventure', '');
     if (id === 'ile') passage = { id: 'ile', icone: ICONE_ILE, nom: 'Mon île' }; else versRoute();
   } else {
     const jeu = JEUX.find((j) => j.id === id);
     if (jeu) versJeu(jeu);
+    if (!jeu) lieu = 'accueil';
     dessin = jeu ? () => afficherJeu(jeu) : afficherAccueil;
   }
+  allerEcouter(lieu);
+  definirFond([]); // la route et l'île poseront le leur
   changerEcran(dessin, sens, passage);
 }
 
@@ -200,7 +218,7 @@ function afficherAccueil() {
       <p class="titre-section">Jeux libres</p>
       <div class="tiles"></div>
       <button class="btn partage" id="partage">${ICONE_QR} Partager ou mettre à jour</button>
-      <p class="foot">Aucune publicité, aucun compte. Vos parties restent sur ce téléphone.<br>Seules les images du jeu Puzzle sont téléchargées, au besoin, depuis le site de l’appli : sans identifiant ni envoi de données.<br>Graphismes de l’île : « Tiny Islands » par Majadroid. Tableaux : The Metropolitan Museum of Art (domaine public, CC0).<br>Version ${VERSION}</p>
+      <p class="foot">Aucune publicité, aucun compte. Vos parties restent sur ce téléphone.<br>Seules les images du jeu Puzzle et les musiques sont téléchargées, au besoin, depuis le site de l’appli : sans identifiant ni envoi de données.<br>Graphismes de l’île : « Tiny Islands » par Majadroid.<br>Version ${VERSION}</p>
     </section>`;
   monIle.peindre($('.miniature', app));
   const tuiles = $('.tiles:not(.grandes)', app), attendus = attentes();

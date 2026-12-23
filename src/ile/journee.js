@@ -2,6 +2,7 @@
 // Comme rose.js et calendrier.js, il ne connaît l'écran que par les outils que index.js lui donne.
 import { $, pluriel, typo } from '../core/outils.js';
 import { modeDev } from '../core/config.js';
+import { son } from '../core/ambiance.js';
 import { S, sprite, bati } from '../core/tuiles.js';
 import { BATIMENTS, trouver, estDebloque } from './regles.js';
 import { VOISINS, MERCIS, TOUS_LES, texteService, butService, avancementService, etoilesService, rendreService, servicesRestants } from './services.js';
@@ -110,6 +111,7 @@ export function creerJournee(o) {
     if (!n) return;
     o.crediter({ etoiles: n });
     o.sauver();
+    son.nouveau();
     o.vibrer(20);
     o.dire(genre === 'voeu' ? `Vous faites un vœu… <b>+${n} ★</b><br><small>${VOEUX[Math.floor(Math.random() * VOEUX.length)]}</small>` : `Au pied de l’arc-en-ciel : un petit chaudron ! <b>+${n} ★</b>`, 6000);
     o.majHud();

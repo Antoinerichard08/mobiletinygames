@@ -40,3 +40,8 @@ export function listerFichiersAppli() {
 export function listerImagesPuzzles() {
   return parcourir('assets/puzzles', (n) => n.endsWith('.jpg')).sort();
 }
+
+/** Les musiques : publiées avec l'appli mais PAS mises en cache d'avance (8 Mo) ; téléchargées une fois, puis gardées (src/core/musique.js). */
+export function listerMusiques() {
+  return parcourir('assets/musiques', (n) => n.endsWith('.mp3')).sort();
+}

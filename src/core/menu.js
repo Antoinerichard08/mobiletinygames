@@ -21,8 +21,9 @@ export function fermerMenu() {
 }
 const clavier = (e) => { if (e.key === 'Escape') fermerMenu(); };
 
-/** Les réglages communs aux jeux de table. */
+/** Les réglages communs à toute l'appli. */
 export const rubriqueAmbiance = () => [
+  { type: 'bascule', nom: 'Musique', valeur: lireAmbiance().musique, surChoix: (v) => reglerAmbiance({ musique: v }) },
   { type: 'bascule', nom: 'Sons', valeur: lireAmbiance().sons, surChoix: (v) => { reglerAmbiance({ sons: v }); son.montee(8); } },
   ...(navigator.vibrate ? [{ type: 'bascule', nom: 'Vibrations', valeur: lireAmbiance().vibrations, surChoix: (v) => { reglerAmbiance({ vibrations: v }); vibrer('pose'); } }] : []),
 ];

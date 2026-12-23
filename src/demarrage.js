@@ -26,7 +26,7 @@ async function peindreDecor() {
   if (!route || !sprites || !batiments || !ecran.isConnected) return;
   const L = window.innerWidth, H = window.innerHeight, px = Math.min(L, H) >= 600 ? 4 : 3, l = Math.ceil(L / px / 2) * 2, h = Math.ceil(H / px) + 34;
   const jour = niveauCourant(), theme = Math.floor((jour - 1) / PAR_THEME), toile = ecran.querySelector('.dm-decor');
-  peindre(toile, theme * PAR_THEME * PAS + 70, h, l, { route, sprites, batiments }, { courant: jour, total: (theme + 2) * PAR_THEME });
+  peindre(toile, theme * PAR_THEME * PAS + 70, h, l, { route, sprites, batiments }, { courant: jour, total: (theme + 1) * PAR_THEME }); // rien du paysage suivant : c'est une surprise
   toile.style.cssText = `width:${l * px}px;height:${h * px}px`;
   if (!calme) toile.animate([{ transform: `translateY(${-34 * px}px)` }, { transform: 'none' }], { duration: 3200, easing: 'ease-out' });
   ecran.classList.add('peint');

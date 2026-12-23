@@ -3,6 +3,7 @@
 import { $, $$, pluriel, typo } from '../core/outils.js';
 import { lire } from '../core/stockage.js';
 import { modeDev } from '../core/config.js';
+import { entrerDans } from '../core/musique.js';
 import { S, sprite } from '../core/tuiles.js';
 import { DECORS, trouver } from './regles.js';
 import { COLLECTIONS, ESPECES, REMERCIEMENTS, especesDe, connu, combien, compteDe, aRecevoir, recevoir, aRegarder, deSaison } from './nature.js';
@@ -36,6 +37,7 @@ export function creerMusee(o) {
     try { catalogue = (await chargerCatalogue()).images; } catch { /* la galerie montrera un mot */ }
     if (!o.scene()) return;
     const tableau = (id) => catalogue.find((t) => t.id === id);
+    const finMusique = entrerDans('musee'); // sa musique, le temps de la visite
 
     const cadre = (id) => {
       const sp = ESPECES[id], vu = connu(E(), id), n = E().nature.vus[id];
@@ -104,6 +106,7 @@ export function creerMusee(o) {
     const p = o.fenetre({ titre: construit ? 'Le musée' : 'Mes collections', large: true, classe: 'boutique musee', corps: '' });
     dessiner();
     await p;
+    finMusique();
     vues();
     o.sauver();
     fond.removeEventListener('click', surClic);

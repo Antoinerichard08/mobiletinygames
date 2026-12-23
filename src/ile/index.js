@@ -10,7 +10,8 @@ import { solde, depenserEtoiles, ajouterEtoiles } from '../core/etoiles.js';
 import { soldePieces, ajouterPieces } from '../core/pieces.js';
 import { revenir } from '../core/navigation.js';
 import { mouvementReduit } from '../core/mouvement.js';
-import { lireAmbiance, reglerAmbiance } from '../core/ambiance.js';
+import { lireAmbiance, reglerAmbiance, son } from '../core/ambiance.js';
+import { definirFond } from '../core/fonds.js';
 import { visiter, arreterVisite, visiteVue, noterVisite } from '../core/visite.js';
 import { demanderBoutique } from '../progression/boutique.js';
 import { T, S, tuile, sprite, bati, ilot } from '../core/tuiles.js';
@@ -366,6 +367,13 @@ function majHeure() {
   if (ui.temps.essai && ui.temps.id === 'etoiles') ui.nuit = 1; // à l'essai (mode développeur) : les étoiles veulent la nuit
   ui.arcVu = E.meteo.arc === E.nature.jour;
   ui.voeuFait = E.meteo.voeu === E.nature.jour;
+  definirFond(bruitsDuMoment());
+}
+/** Ce qu'on entend sur l'île : la mer, les oiseaux ou les grillons selon l'heure et la saison, et le temps qu'il fait. */
+function bruitsDuMoment() {
+  const nuitee = ui.nuit > 0.5, hiver = saison() === 'hiver', ciel = ui.temps.id;
+  if (ciel === 'pluie') return ['mer', 'pluie'];
+  return ['mer', ...(ciel === 'neige' ? ['vent'] : nuitee ? (hiver ? ['chouette'] : ['grillons', 'chouette']) : hiver ? ['mouettes'] : ['oiseaux', 'mouettes']), ...(ciel === 'etoiles' ? ['scintille'] : [])];
 }
 /** Un nouveau matin : des appâts, des papillons, et deux voisins qui passent. Et s'il pleut, le potager est arrosé. Vrai si quelque chose a changé. */
 function nouveauJour() {
@@ -387,7 +395,8 @@ function suivreRose() {
 function celebrer(ev) {
   const ile = E.iles[ev.n], [x, y] = coord(ev.cle), c = centreCase(ile, ev.n, x, y);
   if (ev.genre === 'pousse') {
-    if (ev.n < ouvertes()) rendu.gerbe(c.x, c.y, ev.terrain === 'caillou' ? 'cailloux' : 'feuilles', temps);
+    const quoi = ev.terrain === 'caillou' ? 'cailloux' : 'feuilles';
+    if (ev.n < ouvertes()) { rendu.gerbe(c.x, c.y, quoi, temps); son[quoi](); }
     return;
   }
   if (ev.genre === 'tresor') {
@@ -401,9 +410,12 @@ function celebrer(ev) {
     rendu.texte(c.x, c.y - 0.6, `+${ev.gain} beauté`, temps, '#ffe066');
     const nom = BATIMENTS[ev.type].nom;
     dire(ev.genre === 'construit' ? `${nom} : c’est construit !` : `${nom} : niveau ${ev.niveau} !`);
+    son.fini();
     vibrer(20);
   } else {
-    rendu.gerbe(c.x, c.y, ['casser', 'cailloux'].includes(ev.action) ? 'cailloux' : ev.action === 'creuser' || ev.action === 'combler' ? 'eau' : 'feuilles', temps);
+    const quoi = ['casser', 'cailloux'].includes(ev.action) ? 'cailloux' : ['creuser', 'combler'].includes(ev.action) ? 'eau' : 'feuilles';
+    rendu.gerbe(c.x, c.y, quoi, temps);
+    son[quoi]();
     const gain = Object.entries(ev.gain).map(([r, q]) => `+${q} ${NOMS_RESSOURCES[r]}`).join(' ');
     if (gain) {
       rendu.texte(c.x, c.y - 0.5, gain, temps);
@@ -744,6 +756,7 @@ async function toucher(p) {
   if (ui.selection && ui.selection.n === sous.n && ui.selection.cle === sous.cle) return deselectionner();
   if (sous.n !== E.active) { E.active = sous.n; majRuban(); }
   vibrer(8);
+  son.touche();
   choisir(sous.n, sous.cle);
 }
 
@@ -810,6 +823,7 @@ async function action(id) {
     rendu.pop(n, k, 'pose', temps);
     const c = centreCase(ile, n, x, y);
     rendu.gerbe(c.x, c.y, ['abattre', 'planter', 'debroussailler'].includes(a) ? 'feuilles' : ['casser', 'cailloux'].includes(a) ? 'cailloux' : 'poussiere', temps);
+    son[['abattre', 'planter', 'debroussailler'].includes(a) ? 'feuilles' : ['creuser', 'combler'].includes(a) ? 'eau' : 'cailloux']();
     vibrer(12);
     dire(`${AMENAGEMENTS[a].nom} : c’est parti, prêt dans ${duree(AMENAGEMENTS[a].minutes * MINUTE)}. Les habitants s’en occupent.`);
     vie.peupler(E);
@@ -822,6 +836,7 @@ async function action(id) {
 
 /** Des icônes de ressource volent d'un point du monde vers leur compteur, en haut à droite. */
 function voler(depart, res, q) {
+  if (scene) for (let i = 0; i < Math.min(q, 6); i++) son.recolte(res, i);
   if (reduit() || !scene) return Promise.resolve();
   montrerReserve(res); // elle est rangée : on la montre avant de viser
   const cible = res === 'savoir' ? $('#ile-carnet .rose', scene) : $(`.hud [data-res="${res}"] .capsule-ic`, scene);
@@ -895,6 +910,7 @@ async function ouvrirBouteille() {
   const gain = ramasserTresor(E, maintenant());
   if (gain.etoiles) ajouterEtoiles(gain.etoiles, 'bouteille');
   sauver();
+  son.eau();
   vibrer(25);
   rendu.gerbe(c.x, c.y, 'eau', temps);
   rendu.gerbe(c.x, c.y - 0.3, 'etoiles', temps);
@@ -1052,6 +1068,7 @@ async function confirmerPose() {
     sortirModePose();
     rendu.pop(p.n, p.cle, 'pose', temps);
     rendu.gerbe(c.x, c.y + 0.3, 'poussiere', temps);
+    son.poser();
     if (r.gain) rendu.texte(c.x, c.y - 0.6, `${r.gain > 0 ? '+' : '−'}${Math.abs(r.gain)} beauté`, temps, r.gain > 0 ? '#ffe066' : '#ffffff');
     vibrer(15);
     vie.peupler(E);
@@ -1070,6 +1087,8 @@ async function confirmerPose() {
     return dire(r.manque ? `Il manque ${texteManque(r.manque)}.` : 'Ce n’est pas possible ici.');
   }
   sauver();
+  son.poser();
+  if (p.genre === 'construire') setTimeout(() => { if (scene) son.marteau(); }, 260); else son.montee(8);
   vibrer(18);
   rendu.pop(p.n, p.cle, 'pose', temps);
   rendu.gerbe(c.x, c.y + 0.3, 'poussiere', temps);
@@ -1163,6 +1182,8 @@ async function acheter() {
       : 'Cette case ne peut pas être achetée.');
   }
   sauver();
+  son.eau();
+  son.poser();
   vibrer(25);
   ui.agrandirChoix = null;
   $('#ile-valider', scene).hidden = true;
@@ -1186,6 +1207,7 @@ async function retirerCase(n, k) {
   const rendu2 = retirer(E, n, x, y);
   if (rendu2?.etoiles) ajouterEtoiles(rendu2.etoiles, 'remboursement');
   sauver();
+  son.poser();
   rendu.gerbe(centre.x, centre.y, 'poussiere', temps);
   rendu.pop(n, k, 'pose', temps);
   deselectionner();
@@ -1245,6 +1267,7 @@ function fenetre({ titre, corps, boutons = [], classe = '', large = false, entet
       </div>`;
     const panneau = fond.firstElementChild;
     if (!reduit()) panneau.animate([{ transform: 'scale(.7)', opacity: 0 }, { transform: 'scale(1.03)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'ease-out' });
+    if (/\bnouveau\b/.test(classe)) son.nouveau();
     ouvrirCouche();
     const fermer = (r, { dejaRetire = false, ensuite = null } = {}) => {
       if (dejaRetire) ensuite?.(); else fermerCouche(ensuite);
@@ -1331,6 +1354,7 @@ async function fenetreAmelioration(n, k) {
   const res = ameliorer(E, n, x, y, solde(), payerEtoiles, maintenant());
   if (!res.ok) return res.raison === 'batisseurs' ? fenetreBatisseurs(true) : dire(res.manque ? `Il manque ${texteManque(res.manque)}.` : 'Pas possible pour l’instant.');
   sauver();
+  son.marteau();
   vibrer(18);
   const centre = centreCase(ile, n, x, y);
   rendu.pop(n, k, 'fini', temps);
@@ -1660,6 +1684,8 @@ async function fenetreTeinte(n, k) {
   const centre = centreCase(E.iles[n], n, x, y);
   rendu.pop(n, k, 'fini', temps);
   rendu.gerbe(centre.x, centre.y - 0.2, 'etoiles', temps);
+  son.gomme();
+  son.montee(9);
   vibrer(12);
 }
 
@@ -1752,6 +1778,7 @@ function montrerGuide(texte, cible = null, ms = 9000, humeur = 'calme') {
   $('#ile-guide p', scene).innerHTML = `${typo(texte)}${range ? `<button class="petit-bouton vert" data-vers="${cible.id}">${range}</button>` : ''}`;
   $('#ile-guide .guide-tete', scene).innerHTML = portrait(humeur, 76, true);
   g.hidden = false;
+  son.rose();
   if (!reduit()) g.animate([{ transform: 'translateY(20px) scale(.9)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.34, 1.56, .64, 1)' });
   ui.guide = { cible };
   $$('.hud .appel', scene).forEach((b) => b.classList.remove('appel'));
@@ -1820,13 +1847,15 @@ async function fenetreIles() {
 
 /** Les options de l'île. */
 async function fenetreOptions() {
-  const vib = lireAmbiance().vibrations;
+  const amb = { ...lireAmbiance() }, vib = amb.vibrations;
   const r = await fenetre({
     titre: 'Options', corps: '',
     boutons: [
       { id: 'tutoriel', texte: 'Revoir le tutoriel', classe: 'vert' },
       { id: 'saison', texte: 'Saison et lumière', classe: 'orange' },
       { id: 'fetes', texte: 'Les fêtes de l’année', classe: 'jaune' },
+      { id: 'musique', texte: `Musique : ${amb.musique ? 'oui' : 'non'}`, classe: amb.musique ? 'bleu' : 'gris' },
+      { id: 'sons', texte: `Sons : ${amb.sons ? 'oui' : 'non'}`, classe: amb.sons ? 'bleu' : 'gris' },
       ...(navigator.vibrate ? [{ id: 'vibrations', texte: `Vibrations : ${vib ? 'oui' : 'non'}`, classe: vib ? 'bleu' : 'gris' }] : []),
     ],
     classe: 'options',
@@ -1834,6 +1863,7 @@ async function fenetreOptions() {
   if (r === 'tutoriel') return tutoriel();
   if (r === 'saison') return fenetreSaison();
   if (r === 'fetes') return fetes.ouvrir();
+  if (r === 'musique' || r === 'sons') { reglerAmbiance({ [r]: !amb[r] }); son.montee(8); return fenetreOptions(); }
   if (r === 'vibrations') { reglerAmbiance({ vibrations: !vib }); vibrer(30); return fenetreOptions(); }
 }
 
@@ -2166,10 +2196,10 @@ export default {
       agrandir: commencerAgrandir, troc: fenetreTroc, jouer: fenetreJouer, aller: allerJouer, boutiquePieces, sauver, majHud, imageHtml, devoiler: annoncerIle, etoiles: solde,
       choisir: (n, k) => { choisir(n, k); montrerCase(n, k, Math.max(cam.z, 56)); },
       gagnerEtoiles: (n) => ajouterEtoiles(n, 'chapitre'),
-      feter: () => { for (const dx of [-3, 0, 3]) rendu.gerbe(ROCHER.x + 2 + dx * 0.6, ROCHER.y - 1, 'confettis', temps + 0.7); vibrer(30); },
+      feter: () => { for (const dx of [-3, 0, 3]) rendu.gerbe(ROCHER.x + 2 + dx * 0.6, ROCHER.y - 1, 'confettis', temps + 0.7); son.nouveau(); vibrer(30); },
       journee: () => journee.ouvrir(), musee: () => musee.ouvrir(), pecher: () => activites.pecher(),
       recherche: fenetreRecherche, texteVerrou, trouver: (type) => trouver(E, type),
-      confettis: () => { for (const dx of [-2, 0, 2]) rendu.gerbe(cam.x + dx, cam.y - 1, 'confettis', temps + 0.2); vibrer(30); },
+      confettis: () => { for (const dx of [-2, 0, 2]) rendu.gerbe(cam.x + dx, cam.y - 1, 'confettis', temps + 0.2); son.nouveau(); vibrer(30); },
       decollage: () => { // le dernier chapitre : on regarde la fusée partir
         const f = trouver(E, 'fusee');
         if (!f) return false;
@@ -2177,6 +2207,7 @@ export default {
         volerVers({ x: c.x, y: c.y - 2.2, z: Math.min(60, cam.h / 7) }, 1200);
         rendu.decollage(f.n, f.cle, temps + 1.2);
         for (const s of [4.5, 5.5, 6.5]) rendu.gerbe(c.x + (s - 5.5) * 1.6, c.y - 3, 'confettis', temps + s);
+        setTimeout(() => { if (scene) son.decollage(); }, 1200);
         vibrer(60);
         return true;
       },
@@ -2185,7 +2216,7 @@ export default {
     });
     fetes = creerCalendrier({
       etat: () => E, scene: () => scene, fenetre, fermer: () => ui.fermerFenetre?.(''), guider: montrerGuide, jouer: fenetreJouer, sauver, majHud,
-      confettis: () => { for (const dx of [-2, 0, 2]) rendu.gerbe(cam.x + dx, cam.y - 1, 'confettis', temps + 0.2); vibrer(30); },
+      confettis: () => { for (const dx of [-2, 0, 2]) rendu.gerbe(cam.x + dx, cam.y - 1, 'confettis', temps + 0.2); son.nouveau(); vibrer(30); },
       preparerBoutique: () => { ui.boutique = { onglet: 'decors' }; },
       poser: (type) => commencerPose('decorer', type),
     });
@@ -2193,7 +2224,7 @@ export default {
     const outils = {
       etat: () => E, scene: () => scene, saison, temps: () => ui.temps, nuit: () => ui.nuit, reduit, fenetre, fermer: () => ui.fermerFenetre?.(''), dire, guider: montrerGuide,
       sauver, majHud: () => { majHeure(); majHud(); }, vibrer, crediter, icone, duree, aller: allerJouer,
-      feter: () => { for (const dx of [-2, 0, 2]) rendu.gerbe(cam.x + dx, cam.y - 1, 'confettis', temps + 0.1); },
+      feter: () => { for (const dx of [-2, 0, 2]) rendu.gerbe(cam.x + dx, cam.y - 1, 'confettis', temps + 0.1); son.nouveau(); },
       decorer: decorerPres, poser: (type) => commencerPose('decorer', type),
       batir: (type) => { const b = trouver(E, type); if (b) { choisir(b.n, b.cle); return montrerCase(b.n, b.cle); } return ouvrirBoutique({ onglet: 'batiments', montrer: type }); },
       pecher: (lieu) => activites.pecher(lieu), jardiner: () => activites.jardiner(), musee: (salle) => musee.ouvrir(salle), livre: (id, lieu) => livre.ouvrir(id, lieu), montrerPapillon,
@@ -2225,6 +2256,7 @@ export default {
   },
 
   demonter() {
+    definirFond([]);
     arreterVisite();
     cancelAnimationFrame(animation);
     clearInterval(horloge);

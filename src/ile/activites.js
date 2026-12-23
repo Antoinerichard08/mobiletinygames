@@ -2,6 +2,7 @@
 // Rien ne presse : une plante mûre attend aussi longtemps qu'il faut. Règles : nature.js.
 import { $, $$, pluriel, typo } from '../core/outils.js';
 import { S, sprite } from '../core/tuiles.js';
+import { son } from '../core/ambiance.js';
 import { trouver } from './regles.js';
 import {
   ESPECES, connu, carres, graines, niveauPour, etatCarre, avancee, semer, arroser, cueillir, pluieAuJardin,
@@ -90,15 +91,17 @@ export function creerActivites(o) {
         else { graine = s.dataset.graine; message = `${ESPECES[graine].nom} : touchez un carré de terre pour semer.`; }
       } else if (c) {
         const i = Number(c.dataset.carre), e = etatCarre(j[i], t);
-        if (e === 'vide') { semer(E(), i, graine, t, saison, niveau); o.vibrer(8); }
+        if (e === 'vide') { semer(E(), i, graine, t, saison, niveau); son.pose(); o.vibrer(8); }
         else if (e === 'mur') { const g = cueillirUn(i); if (g) gains.push([i, g]); o.vibrer(15); }
-        else if (arroser(E(), i, t)) { message = 'Arrosé ! Il ne reste plus que la moitié du temps.'; o.vibrer(8); }
+        else if (arroser(E(), i, t)) { message = 'Arrosé ! Il ne reste plus que la moitié du temps.'; son.eau(); o.vibrer(8); }
         else message = `${ESPECES[j[i].id].nom} : encore ${reste(o, j[i].fin - t)}. C’est déjà arrosé.`;
       } else for (let i = 0; i < carres(niveau); i++) {
         if (tout === 'cueillir') { const g = cueillirUn(i); if (g) gains.push([i, g]); }
         else if (tout === 'arroser') arroser(E(), i, t);
         else if (!j[i]) semer(E(), i, graine, t, saison, niveau);
       }
+      if (tout === 'arroser') son.eau(); else if (tout && !gains.length) son.pose();
+      gains.slice(0, 6).forEach((_, i) => setTimeout(son.cueillir, i * 90));
       if (gains.length > 1) { const neufs = gains.filter(([, g]) => g.nouveau).map(([, g]) => ESPECES[g.id].nom); message = `Belle récolte : ${pluriel(gains.length, 'plante')} !${neufs.length ? ` Nouveau : ${neufs.join(', ')}.` : ''}`; }
       o.sauver();
       dessiner();
@@ -122,6 +125,7 @@ export function creerActivites(o) {
   /** Un papillon vient d'être approché : sa petite fiche s'il est nouveau, un mot sinon. */
   async function papillonVu(g) {
     encaisser(g);
+    son.papillon();
     o.vibrer(15);
     const sp = ESPECES[g.id];
     if (!g.nouveau) return o.dire(`${sp.nom} ! ${g.etoiles ? `+${g.etoiles} ★` : `+${g.ble} blé`}`, 3000);

@@ -64,8 +64,10 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
   « Jouer », sur l'île, indiquent les jeux attendus : par Rose, par un voisin ou par une mission.
 - **Aventure** : une longue route à remonter du doigt, de la plage aux étoiles, puis de la Lune à la fête foraine. **Un nouveau
   jour s'ouvre chaque jour** (le lendemain d'une étape réussie ; une absence ne fait rien perdre), et le paysage change
-  tous les 10 jours : **365 jours, 37 paysages**. On peut aller voir la suite, mais les jours suivants sont fermés ; les jours
-  déjà réussis se rejouent quand on veut pour gagner plus d'étoiles. Un cadeau au milieu de chaque paysage, un coffre au bout. Les **missions du jour** donnent des étoiles en plus.
+  tous les 10 jours : **365 jours, 37 paysages**. On voit les deux jours suivants, fermés ; plus haut, des **nuages** cachent la suite
+  (on peut tirer un peu dedans, puis la route redescend) et un nouveau paysage ne se découvre qu'en y arrivant. Les jours déjà réussis se rejouent quand on veut pour gagner plus d'étoiles. Un cadeau au milieu de chaque paysage, un coffre au bout. Les **missions du jour** donnent des étoiles en plus.
+- **Musique et bruits** : une musique à l'accueil, au Sudoku, au Backgammon, au Mahjong et au musée de l'île ; la mer, le vent, les oiseaux ou les
+  grillons sur la route et sur l'île. Dans les **Options**, « Musique » et « Sons » se coupent séparément. Les musiques se téléchargent une seule fois (8 Mo).
 - **Mon île** : c'est le cœur de l'appli. Elle s'ouvre **en plein écran, à l'horizontale** (tournez le téléphone).
   - On se promène en faisant **glisser le doigt** ; on peut zoomer en écartant deux doigts.
   - **Construire** (en bas à droite) : choisissez un bâtiment, il apparaît sur l'île en transparence. Touchez une
@@ -310,6 +312,11 @@ une appli légère, rapide sur un vieux téléphone et sous licence MIT, leurs t
   arrivant ; la ligne de visée ne montre ni la case d'arrivée ni, au-delà d'une certaine longueur, la suite du chemin.
   Les sons sont **synthétisés** (Web Audio, `sons.js`) : aucun fichier audio. Le skin « bonbons » est entièrement **dessiné par le code** (`rendu.js`, mis en
   cache dans des `OffscreenCanvas`) : les visuels de référence étaient payants, aucune image n'en est reprise.
+- **Son** : un seul moteur (`src/core/ambiance.js`) et trois volumes : effets, musique, nature. Rien ne sonne avant le premier toucher ni écran éteint.
+  Les effets et la nature sont **synthétisés** (`src/core/fonds.js` : une liste de couches par paysage, `FONDS_ROUTE`). Les **musiques** du propriétaire de l'appli sont
+  dans `assets/musiques` ; `src/core/musique.js` dit laquelle joue où (`MORCEAUX`, `LIEUX`), les fond l'une dans l'autre, reprend un morceau là où il s'était
+  arrêté et le garde pour le hors-ligne. Pour en changer une : un **nouveau nom de fichier** (`accueil-2.mp3`) dans `MORCEAUX`, vers −16 LUFS, sans étiquettes ID3.
+- **Nuages de la route** (`src/progression/brume.js`) : `limites` dit jusqu'où l'on peut remonter, `peindreNuages` les dessine (différents chaque jour, à la couleur du paysage).
 - **Aventure** : le modèle de la « carte saga » popularisé par Candy Crush, avec un rythme quotidien.
   - Le paysage est **calculé** (bruit et graines fixes) : la même colline est toujours au même endroit, et seules les bandes
     proches de l'écran sont peintes. Après le jour 370, la route repart de la plage, sans fin.

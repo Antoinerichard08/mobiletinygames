@@ -1,0 +1,43 @@
+// Le son : chaque lieu a une musique qui existe, chaque paysage sa nature, et rien ne casse là où il n'y a pas de son.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { MORCEAUX, LIEUX, suivant, allerEcouter, entrerDans, etatMusique } from '../src/core/musique.js';
+import { FONDS_ROUTE, COUCHES, definirFond, fondsEnCours } from '../src/core/fonds.js';
+import { son, moteur, lireAmbiance } from '../src/core/ambiance.js';
+import { THEMES } from '../src/progression/niveaux.js';
+import { RACINE, listerMusiques, listerFichiersAppli } from '../scripts/fichiers-appli.mjs';
+
+test('chaque lieu a des morceaux qui existent, publiés avec le site mais pas téléchargés d’avance', () => {
+  assert.deepEqual(Object.values(MORCEAUX).map((f) => `assets/musiques/${f}`).sort(), listerMusiques());
+  for (const [lieu, liste] of Object.entries(LIEUX)) { assert.ok(liste.length, lieu); for (const id of liste) assert.ok(MORCEAUX[id], `${lieu} : ${id}`); }
+  assert.ok(!listerFichiersAppli().some((f) => f.endsWith('.mp3')));
+  assert.match(readFileSync(join(RACINE, 'scripts/preparer-site.mjs'), 'utf8'), /\.\.\.listerMusiques\(\)/);
+  let poids = 0;
+  for (const f of listerMusiques()) {
+    poids += statSync(join(RACINE, f)).size;
+    assert.doesNotMatch(readFileSync(join(RACINE, f)).subarray(0, 4096).toString('latin1'), /^ID3|suno|TPE1|TIT2/i, `${f} : pas d’étiquette personnelle`);
+  }
+  assert.ok(poids < 9e6, `${poids} octets`);
+});
+
+test('le Sudoku alterne ses deux morceaux ; les autres reprennent le leur', () => {
+  assert.deepEqual([suivant(LIEUX.sudoku), suivant(LIEUX.sudoku, 'accueil'), suivant(LIEUX.sudoku, 'backgammon')], ['accueil', 'backgammon', 'accueil']);
+  assert.equal(suivant(LIEUX.mahjong, 'mahjong'), 'mahjong');
+});
+
+test('chaque paysage de la route a ses bruits', () => {
+  assert.deepEqual(Object.keys(FONDS_ROUTE).sort(), THEMES.map((t) => t.id).sort());
+  for (const [id, liste] of Object.entries(FONDS_ROUTE)) { assert.ok(liste.length <= 3, id); for (const c of liste) assert.ok(COUCHES[c], `${id} : ${c}`); }
+  for (const [nom, c] of Object.entries(COUCHES)) assert.ok(c.fait || (c.parfois[0] > 0 && c.parfois[1] > c.parfois[0]), nom);
+});
+
+test('sans son (ou pas encore permis), tout reste silencieux et rien ne casse', () => {
+  assert.equal(moteur(), null);
+  assert.equal(lireAmbiance().musique, true);
+  for (const [nom, f] of Object.entries(son)) assert.doesNotThrow(() => f(1), nom);
+  definirFond(['mer', 'oiseaux']);
+  assert.deepEqual(fondsEnCours(), []);
+  definirFond([]);
+});
