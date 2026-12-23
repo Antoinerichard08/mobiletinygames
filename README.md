@@ -8,11 +8,18 @@ chaque jour) et **Mon île**, où l'on construit avec les étoiles gagnées en j
 
 ## 1. Pour ma maman 💚
 
-### Installer l'application (la méthode conseillée)
+### Le plus simple : le QR code
+
+<img src="design/qr/carte.png" alt="QR code qui ouvre Mom's games" width="300">
+
+Visez-le avec l'**appareil photo** du téléphone, touchez le lien, puis **« Installer »**. Si l'appli est déjà installée,
+le même code cherche la mise à jour. Il se trouve aussi dans l'appli, en bas de l'accueil : **« Partager ou mettre à jour »**.
+
+### Installer l'application sans le QR code
 
 1. Sur le téléphone, ouvrez **Chrome** et allez à cette adresse :
    **https://antoinerichard08.github.io/mobiletinygames/**
-2. Touchez le gros bouton vert **« Installer sur le téléphone »**, en bas de la liste des jeux.
+2. Touchez le gros bouton vert **« Installer sur le téléphone »**, en haut de la page.
    *(S'il n'apparaît pas : touchez les **trois petits points ⋮** en haut à droite de Chrome, puis **« Installer l'application »**. Selon le téléphone, ce choix s'appelle **« Ajouter à l'écran d'accueil »**.)*
 3. Touchez **« Installer »** pour confirmer.
 4. C'est fini ! L'icône **Mom's games** (une maman souriante entourée de ses jeux) est sur l'écran du téléphone. Elle marche même sans internet.
@@ -20,6 +27,8 @@ chaque jour) et **Mon île**, où l'on construit avec les étoiles gagnées en j
 Les mises à jour arrivent toutes seules : rien à faire.
 
 ### Si l'installation ne marche pas : le fichier APK
+
+*(Ce lien ne marche qu'après la publication d'un premier APK : voir « Publier une nouvelle version ».)*
 
 1. Dans **Chrome**, ouvrez ce lien :
    **https://github.com/Antoinerichard08/mobiletinygames/releases/latest/download/moms-games.apk**
@@ -111,7 +120,8 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
 
 ```
 index.html, manifest.webmanifest, sw.js   l'appli et sa partie PWA
-src/app.js                                accueil, navigation (#/jeu, #/niveaux, #/niveau/N, #/ile), installation, mises à jour
+src/app.js                                accueil, navigation (#/jeu, #/niveaux, #/niveau/N, #/ile)
+src/installation.js                       installation sur le téléphone, mises à jour, partage par QR code
 src/registre.js                           LA liste des jeux : l'accueil est généré depuis elle
 src/core/                                 outils, stockage, dialogues, animations (mouvement.js), étoiles,
                                           fin de partie commune (partie.js), calculs en arrière-plan (travail.js)
@@ -351,6 +361,16 @@ avec un message qui renvoie ici.
 > À noter : Google a annoncé que l'installation d'APK hors Play Store exigera progressivement (2026-2027) un
 > développeur enregistré auprès de Google. Si un jour l'APK ne s'installe plus, la PWA reste la solution
 > recommandée : elle n'est pas concernée.
+
+### QR code
+
+```bash
+npm run qr
+```
+
+Redessine `assets/qr/installer.svg` (montré dans l'appli) et `design/qr/carte.png` (la carte à imprimer) d'après l'adresse
+`homepage` de `package.json`. À relancer seulement si l'adresse du site change : le même code vaut pour toutes les versions.
+Il ouvre l'appli avec `?installer=1` ; la suite est dans `src/installation.js`.
 
 ### Sprites de l'île
 

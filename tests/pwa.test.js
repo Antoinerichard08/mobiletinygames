@@ -61,3 +61,9 @@ test('les images et polices utilisées par les styles sont dans le cache hors li
     }
   }
 });
+
+test('le QR code de l’appli et de la carte ouvre bien le site', () => {
+  const { homepage } = JSON.parse(lireTexte('package.json'));
+  assert.match(lireTexte('assets/qr/installer.svg'), new RegExp(`<!-- ${homepage.replace(/[.?/]/g, '\\$&')}\\?installer=1 -->`), 'lancer « npm run qr »');
+  assert.ok(existsSync(join(RACINE, 'design/qr/carte.png')));
+});

@@ -8,7 +8,7 @@ import { JEUX } from './registre.js';
 import { VERSION } from './version.js';
 import { $ } from './core/outils.js';
 import { victoires } from './core/stockage.js';
-import { fermerDialogue, demander } from './core/dialogue.js';
+import { fermerDialogue } from './core/dialogue.js';
 import { solde } from './core/etoiles.js';
 import { modeDev, definirModeDev, lireModeDevDansAdresse, ETOILES_DEV, DEV_TOUJOURS } from './core/config.js';
 import { ecouter } from './core/evenements.js';
@@ -20,17 +20,15 @@ import carte from './progression/carte.js';
 import { niveau, etat as etatAventure, niveauCourant, statut } from './progression/niveaux.js';
 import { liste as listeMissions } from './progression/missions.js';
 import ile, { apercuIle } from './ile/index.js';
+import { accueillir, demarrerCache, installer, majZoneInstallation, ouvrirInstallation, ouvrirPartage } from './installation.js';
 
 lireModeDevDansAdresse(); // « ?dev=1 » active le mode développeur sur ce téléphone
 const app = $('#app');
 /** Le solde affiché : ∞ en mode développeur. */
 const soldeTexte = () => (modeDev() ? '∞' : String(solde()));
-// Dans l'APK (Capacitor), les fichiers sont déjà dans l'appli : pas de service worker ni d'installation.
-const dansApk = Boolean(window.Capacitor);
 const ECRANS = { niveaux: carte, ile };
 
 let actif = null; // module de l'écran affiché (jeu, carte ou île)
-let installation = null; // événement beforeinstallprompt mis de côté
 let miseAJourEnAttente = false;
 const parcours = []; // écrans visités pendant cette session (pour un retour logique)
 
@@ -119,6 +117,8 @@ function texteTuile(jeu) {
 
 const ICONE_AVENTURE = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect class="ic-mer" x="4" y="4" width="56" height="56" rx="12"/><path d="M14 46c6-10 14 4 20-6s12-14 18-22" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="1 6" stroke-linecap="round"/><circle cx="14" cy="46" r="6" fill="#1D5C48" stroke="#fff" stroke-width="2.5"/><circle cx="52" cy="18" r="7" fill="#F2B705" stroke="#fff" stroke-width="2.5"/><path d="M30 33h12l-2 5H32z" fill="#7A3E1D"/><path d="M36 22v11M36 22l6 8h-6" fill="#fff" stroke="#fff" stroke-width="1.5"/></svg>`;
 
+const ICONE_QR = '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 3h8v8H3zm2 2v4h4V5zM13 3h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4z"/><path d="M13 13h3v3h-3zM18 13h3v3h-3zM16 16h2v2h-2zM13 18h3v3h-3zM18 18h3v3h-3z"/></svg>';
+
 function afficherAccueil() {
   if (miseAJourEnAttente) {
     location.reload();
@@ -172,6 +172,7 @@ function afficherAccueil() {
       </div>
       <p class="titre-section">Jeux libres</p>
       <div class="tiles"></div>
+      <button class="btn partage" id="partage">${ICONE_QR} Partager ou mettre à jour</button>
       <p class="foot">Aucune publicité, aucun compte. Vos parties restent sur ce téléphone.<br>Seules les images du jeu Puzzle sont téléchargées, au besoin, depuis le site de l’appli : sans identifiant ni envoi de données.<br>Graphismes de l’île : « Tiny Islands » par Majadroid, « Tiny Town » par Kenney. Tableaux : The Metropolitan Museum of Art (domaine public, CC0).<br>Version ${VERSION}</p>
     </section>`;
   monIle.peindre($('.miniature', app));
@@ -190,7 +191,8 @@ function afficherAccueil() {
   [...app.querySelectorAll('.ile-heros, .tile, .missions-accueil')].forEach((el, n) => apparaitre(el, { delai: 40 + n * 60 }));
   $('#install', app).addEventListener('click', installer);
   $('#dev-quitter', app)?.addEventListener('click', () => { definirModeDev(false); location.replace(location.pathname); });
-  $('#install-aide', app).addEventListener('click', aideInstallation);
+  $('#install-aide', app).addEventListener('click', ouvrirInstallation);
+  $('#partage', app).addEventListener('click', ouvrirPartage);
   majZoneInstallation();
 }
 
@@ -241,79 +243,15 @@ function afficherEcran(module, titre) {
   module.monter(corps);
 }
 
-// ---------- Installation sur le téléphone (PWA) ----------
+// ---------- Démarrage ----------
 
-// Déjà ouvert comme une appli (icône de l'écran d'accueil, ou APK) : rien à proposer.
-const dejaEnAppli = () => dansApk || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-let installee = false;
-
-/**
- * En haut de l'accueil : le gros bouton « Installer » quand Chrome le permet ; sinon, quand on est dans
- * le navigateur, une aide qui explique où trouver « Installer l'application » dans le menu de Chrome.
- */
-function majZoneInstallation() {
-  const bouton = document.getElementById('install');
-  const aide = document.getElementById('install-aide');
-  const msg = document.getElementById('install-msg');
-  if (!bouton) return;
-  bouton.hidden = !installation || dejaEnAppli();
-  aide.hidden = Boolean(installation) || dejaEnAppli() || installee;
-  msg.hidden = !installee;
-  if (installee) msg.textContent = 'C’est installé ! L’icône « Mom’s games » est sur l’écran du téléphone.';
-}
-
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  installation = e;
-  majZoneInstallation();
+// Nouvelle version disponible : on recharge tout de suite sur l'accueil,
+// sinon au prochain retour à l'accueil (pour ne pas couper une partie).
+demarrerCache(() => {
+  if (!actif) location.reload();
+  else miseAJourEnAttente = true;
 });
-
-window.addEventListener('appinstalled', () => {
-  installation = null;
-  installee = true;
-  majZoneInstallation();
-});
-
-async function installer() {
-  if (!installation) return aideInstallation();
-  const evt = installation;
-  installation = null;
-  majZoneInstallation();
-  // Si la personne refuse, Chrome renverra beforeinstallprompt plus tard et le bouton reviendra.
-  try {
-    await evt.prompt();
-  } catch {
-    /* rien */
-  }
-}
-
-function aideInstallation() {
-  return demander({
-    titre: 'Installer l’appli',
-    texte: '1. Touchez les trois petits points ⋮, en haut à droite de Chrome.\n'
-      + '2. Touchez « Installer l’application » (ou « Ajouter à l’écran d’accueil », puis « Installer »).\n'
-      + '3. L’icône « Mom’s games » apparaît sur l’écran du téléphone.\n\n'
-      + 'Si le menu propose « Ouvrir dans l’application », c’est qu’elle est déjà installée : cherchez l’icône sur l’écran du téléphone.',
-    oui: 'J’ai compris',
-  });
-}
-
-// ---------- Service worker : hors ligne + mises à jour ----------
-
-// En local (npm start), pas de cache pour voir ses modifications tout de suite ; ajouter ?sw=1 pour tester le hors-ligne.
-const enLocal = /^(localhost|127\.0\.0\.1|\[::1\]|192\.168\.)/.test(location.hostname) && !location.search.includes('sw=1');
-
-if (!dansApk && !enLocal && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-  const avaitDejaUnSw = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!avaitDejaUnSw) return; // toute première installation : rien à recharger
-    // Nouvelle version disponible : on recharge tout de suite sur l'accueil,
-    // sinon au prochain retour à l'accueil (pour ne pas couper une partie).
-    if (!actif) location.reload();
-    else miseAJourEnAttente = true;
-  });
-}
 
 window.addEventListener('hashchange', route);
 route();
+accueillir(); // après l'affichage : arrivée par le QR code, ou annonce d'une mise à jour

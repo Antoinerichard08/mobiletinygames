@@ -1,7 +1,8 @@
 {
   "name": "salon-de-jeux",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Jeux classiques sans publicité, pensés pour les seniors : Sudoku, Solitaire, Dames.",
+  "homepage": "https://antoinerichard08.github.io/mobiletinygames/",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -13,7 +14,8 @@
     "sprites": "node scripts/generer-sprites.mjs",
     "site": "node scripts/preparer-site.mjs _site",
     "nouvelle-version": "node scripts/nouvelle-version.mjs",
-    "cartes": "node scripts/generer-cartes.mjs"
+    "cartes": "node scripts/generer-cartes.mjs",
+    "qr": "node scripts/generer-qr.mjs"
   },
   "devDependencies": {
     "@capacitor/android": "^8.5.3",
@@ -21,6 +23,7 @@
     "@capacitor/cli": "^8.5.3",
     "@capacitor/core": "^8.5.3",
     "@fontsource/atkinson-hyperlegible": "^5.3.0",
-    "@fontsource/young-serif": "^5.3.0"
+    "@fontsource/young-serif": "^5.3.0",
+    "qrcode-generator": "^2.0.4"
   }
 }

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Carte QR</title>
+<!-- Carte au format A6 (620 × 874), photographiée par scripts/generer-qr.mjs. -->
+<style>
+  @font-face { font-family: Titre; src: url('../../assets/fonts/young-serif-400.woff2'); }
+  @font-face { font-family: Texte; font-weight: 400; src: url('../../assets/fonts/atkinson-hyperlegible-400.woff2'); }
+  @font-face { font-family: Texte; font-weight: 700; src: url('../../assets/fonts/atkinson-hyperlegible-700.woff2'); }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 620px; height: 874px; padding: 34px 40px 30px; background: #1D5C48; color: #15221D; font: 400 21px/1.35 Texte, sans-serif; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+  header { display: flex; align-items: center; gap: 18px; color: #fff; }
+  header img { width: 92px; height: 92px; border-radius: 22px; }
+  h1 { font: 400 46px/1.05 Titre, serif; }
+  header p { font-size: 21px; margin-top: 4px; }
+  .code { position: relative; width: 462px; height: 462px; background: #fff; border-radius: 26px; overflow: hidden; }
+  .code > img:first-child { width: 100%; height: 100%; display: block; }
+  .code .logo { position: absolute; inset: 0; margin: auto; width: 78px; height: 78px; border-radius: 16px; border: 5px solid #fff; background: #fff; }
+  ol { width: 100%; list-style: none; padding: 18px 22px; background: #FDF7DE; border-radius: 22px; display: grid; gap: 9px; counter-reset: n; }
+  li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: center; counter-increment: n; }
+  li::before { content: counter(n); width: 34px; height: 34px; border-radius: 50%; background: #1D5C48; color: #fff; font-weight: 700; display: grid; place-items: center; }
+  footer { color: #fff; text-align: center; margin-top: auto; }
+</style>
+<header>
+  <img src="../../assets/icons/logo-256.png" alt="">
+  <div><h1>Mom's games</h1><p>Des jeux, une île, zéro publicité.</p></div>
+</header>
+<div class="code"><img src="../../assets/qr/installer.svg" alt=""><img class="logo" src="../../assets/icons/logo-256.png" alt=""></div>
+<ol>
+  <li><span>Ouvrez l’<b>appareil photo</b> du téléphone.</span></li>
+  <li><span>Visez le code, puis touchez le <b>lien</b> qui apparaît.</span></li>
+  <li><span>Touchez <b>« Installer »</b> et suivez les indications.</span></li>
+</ol>
+<footer><b>Déjà installé ?</b> Le même code cherche la mise à jour.</footer>
+</html>
