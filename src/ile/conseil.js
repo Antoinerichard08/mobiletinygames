@@ -57,7 +57,7 @@ export function conseil(e, etoiles, t, n = 0) {
   if (e.tresor) return { texte: 'Une bouteille est arrivée sur la plage ! Touchez-la pour voir ce qu’elle contient.', cible: { genre: 'case', n: e.tresor.n, cle: e.tresor.cle } };
 
   // 1 bis. tout ce que Rose demandait est fait
-  if (e.campagne && pret(e)) return { texte: 'Vous avez fait tout ce que je demandais ! Touchez mon portrait pour la suite de l’histoire.', cible: { genre: 'bouton', id: 'carnet' } };
+  if (e.campagne && pret(e)) return { texte: 'Vous avez fait tout ce que je demandais ! Ouvrez mon carnet pour la suite de l’histoire.', cible: { genre: 'bouton', id: 'carnet' } };
 
   // 2. une récolte à ramasser (la plus pleine)
   let recolte = null;
@@ -82,13 +82,13 @@ export function conseil(e, etoiles, t, n = 0) {
 
   // 3 bis. de quoi donner pour le phare
   const don = e.campagne && buts(e).find((b) => b.t === 'livrer' && !b.ok && (e.ressources[b.res] || 0) >= b.n - b.fait);
-  if (don) return { texte: `Vous avez assez de ${don.res === 'ble' ? 'blé' : don.res} pour ${don.pour || 'le phare'} : touchez mon portrait, puis « Donner ».`, cible: { genre: 'bouton', id: 'carnet' } };
+  if (don) return { texte: `Vous avez assez de ${don.res === 'ble' ? 'blé' : don.res} pour ${don.pour || 'le phare'} : ouvrez mon carnet, puis « Donner ».`, cible: { genre: 'bouton', id: 'carnet' } };
 
   // 3 ter. les savants attendent une idée, ou la ville est prête à changer d'ère
   const savants = trouver(e, 'academie');
   if (savants) {
     const idee = restantes(e, ere(e)).find((id) => !empechement(e, id, true));
-    if (idee) return { texte: `Vous avez assez de savoir pour découvrir « ${DECOUVERTES[idee].nom} ». Touchez la fiole bleue !`, cible: { genre: 'bouton', id: 'science' } };
+    if (idee) return { texte: `Vous avez assez de savoir pour découvrir « ${DECOUVERTES[idee].nom} » !`, cible: { genre: 'bouton', id: 'science' } };
     const vers = savants.c.niveau + 1;
     if (ERES[vers] && !savants.c.chantier && batisseursLibres(e) && !verrouNiveau(e, 'academie', vers) && peutPayer(e, etoiles, BATIMENTS.academie.cout[vers - 1])) return { texte: 'La ville est prête pour une nouvelle ère ! Touchez la Maison des savants, puis « Nouvelle ère ».', cible: { genre: 'case', n: savants.n, cle: savants.cle } };
   }

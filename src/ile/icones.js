@@ -30,5 +30,7 @@ export const ICONE = {
   arcenciel: svg('<g fill="none" stroke-width="2.6"><path d="M3 18a9 9 0 0 1 18 0" stroke="#ff7a6a"/><path d="M5.6 18a6.4 6.4 0 0 1 12.8 0" stroke="#ffd84a"/><path d="M8.2 18a3.8 3.8 0 0 1 7.6 0" stroke="#6fb6ff"/></g>'),
   brume: svg('<path d="M4 8h13M7 12h13M4 16h12" stroke="#e6eefb" stroke-width="2.8" stroke-linecap="round"/>'),
   filante: svg('<path d="m15.5 4 1.6 3.5 3.9.4-2.9 2.6.8 3.8-3.4-1.9-3.4 1.9.9-3.8L10 7.9l3.9-.4z" fill="#ffe066"/><path d="M10.5 13.5 4 20M8 11l-4 4M13 16l-3.5 3.5" stroke="#ffe9a6" stroke-width="2.2" stroke-linecap="round"/>'),
+  bas: svg('<path d="m5 9 7 7 7-7" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>'),
+  question: svg('<path d="M8 8.6a4.1 4.1 0 1 1 6.2 3.5c-1.5.9-2.2 1.7-2.2 3.2" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><circle cx="12" cy="20" r="2" fill="currentColor"/>'),
   personne: svg('<circle cx="12" cy="7" r="4" fill="currentColor"/><path d="M4 21a8 8 0 0 1 16 0z" fill="currentColor"/>'),
 };

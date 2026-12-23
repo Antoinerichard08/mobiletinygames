@@ -25,7 +25,7 @@ const AIDE = [
   ['À quoi servent les maisons de jeux ?', 'Chacun de vos jeux a la sienne : vous les bâtirez au fil du carnet. Gagnez des parties de ce jeu pour l’agrandir : elle vous donnera des étoiles, et le village vivra davantage.', 'maisons', 'Voir les maisons'],
   ['Un jeu ne me plaît pas', 'Dans le carnet, touchez « Un autre jeu » à côté de la demande : vous choisissez celui que vous préférez.', 'carnet', 'Ouvrir le carnet'],
   ['Et si je ne joue pas pendant des semaines ?', 'Rien ne se perd et rien ne s’abîme. L’île vous attend, et les réserves se remplissent toutes seules.', null],
-  ['Que faire quand je n’ai pas envie de jouer ?', 'Touchez le petit ciel, en haut : « Ma journée ». Deux voisins vous y demandent un petit service, et vous pouvez pêcher, jardiner ou chercher les papillons du jour.', 'journee', 'Ma journée'],
+  ['Que faire quand je n’ai pas envie de jouer ?', 'Touchez mon portrait, puis « Ma journée ». Deux voisins vous y demandent un petit service, et vous pouvez pêcher, jardiner ou chercher les papillons du jour.', 'journee', 'Ma journée'],
   ['Où trouver de nouvelles décorations ?', 'À chaque niveau de l’île, une nouvelle décoration se débloque : il y en a trente-huit ! Plus l’île est belle, plus vite elle grandit.', 'decors', 'Les voir'],
   ['À quoi sert le musée ?', 'Il expose vos poissons, vos papillons, les plantes de votre potager et les tableaux finis dans le Puzzle. Quand une salle se remplit, il vous offre un cadeau.', 'musee', 'Mes collections'],
   ['Il n’y a plus de place', 'Touchez « Construire », puis « L’île » et « Agrandir l’île ». On peut aussi abattre une forêt, combler un étang, ou retirer une décoration : son prix vous est rendu.', 'agrandir', 'Agrandir l’île'],
@@ -223,7 +223,7 @@ export function creerRose(o) {
 
   /** Rose a-t-elle quelque chose à dire ? Le bon mot au bon moment (retour sur l'île, chapitre prêt…). */
   function rappeler() {
-    if (pret(E())) o.guider('Vous avez fait tout ce que je demandais ! Touchez mon portrait.', { genre: 'bouton', id: 'carnet' }, 12000, 'rit');
+    if (pret(E())) o.guider('Vous avez fait tout ce que je demandais ! La suite est dans mon carnet.', { genre: 'bouton', id: 'carnet' }, 12000, 'rit');
   }
 
   /** Le premier chapitre se joue pas à pas : la prochaine chose à faire, et où toucher. */
@@ -231,7 +231,7 @@ export function creerRose(o) {
     const e = E();
     if (e.campagne.chapitre !== 1) return null;
     const b = buts(e).find((x) => !x.ok);
-    if (!b) return { texte: 'Tout est fait ! Touchez mon portrait pour terminer le chapitre.', cible: { genre: 'bouton', id: 'carnet' }, humeur: 'rit' };
+    if (!b) return { texte: 'Tout est fait ! Ouvrez mon carnet pour terminer le chapitre.', cible: { genre: 'bouton', id: 'carnet' }, humeur: 'rit' };
     const chantier = b.type && Object.values(e.iles[0].cases).some((c) => c.type === b.type && c.chantier);
     if (chantier) {
       const suivant = buts(e).find((x) => !x.ok && x !== b && !(x.type && Object.values(e.iles[0].cases).some((c) => c.type === x.type && c.chantier)));

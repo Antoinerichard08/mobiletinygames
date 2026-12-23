@@ -73,22 +73,25 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
   - **Touchez un bâtiment** : son nom s'affiche et des boutons ronds apparaissent en bas (Infos, Améliorer,
     Ramasser, Finir, Déplacer, Retirer). Touchez une forêt pour l'abattre, des rochers pour les casser, l'herbe
     pour planter ou creuser un étang.
-  - Les **bâtisseurs** (en haut à gauche) mènent un chantier chacun. Les habitants récoltent tout seuls du
+  - Les **bâtisseurs** (comptés en haut de « Construire ») mènent un chantier chacun. Les habitants récoltent tout seuls du
     **bois**, de la **pierre** et du **blé**, même appli fermée : une bulle apparaît, il suffit de la toucher.
   - De temps en temps, une **bouteille** s'échoue sur la plage : touchez-la, c'est un petit cadeau.
   - Des **buissons** et des **cailloux** repoussent de temps en temps : touchez-les pour les enlever (un peu de bois
-    ou de pierre en plus). Perdue sur la mer ? Touchez le **nom de l'île** en haut : on revient au centre.
+    ou de pierre en plus). Perdue sur la mer ? **« Revenir à l'île »** s'affiche en haut : touchez-le.
   - **Jouer** (en bas à gauche) ouvre les jeux ; après la partie, on revient directement sur l'île.
-  - **Rose**, la voisine, vous guide : touchez son portrait (en bas à gauche) pour savoir quoi faire, ouvrir son
+  - **L'écran reste dégagé** : l'accueil, le niveau, les étoiles, « Jouer », Rose et « Construire ». Touchez les étoiles pour voir le
+    bois, la pierre, le blé… Ils se montrent aussi tout seuls quand ils changent, comme la beauté et le nom de l'île.
+  - **Rose**, la voisine, vous guide : touchez son portrait (en bas à gauche) pour savoir quoi faire. Tout le reste est rangé là :
+    son carnet, votre journée, les découvertes, la fête du moment, vos îles, les questions, les options. On peut y ouvrir son
     **carnet** ou poser une question. Au début, elle montre chaque geste, un par un.
   - **Tutoriel** : à la première visite, Rose montre où tout se trouve (« Passer le tutoriel » à tout moment). Pour le
-    revoir : la **roue des options**, en haut à gauche de l'île, ou **« Options »** à l'accueil.
+    revoir : touchez **Rose**, puis **« Options »**, sur l'île, ou **« Options »** à l'accueil.
   - **L'histoire de l'archipel** : 48 chapitres. D'abord rallumer le Grand Phare du rocher voisin (1 à 26), puis, avec Ada
     l'ingénieure, aller de la vapeur jusqu'aux étoiles (27 à 48). Chaque chapitre demande un peu
     de tout : bâtir, relier des chemins, donner des matériaux, gagner aux autres jeux, avancer dans l'Aventure…
     Un jeu ne plaît pas ? « Un autre jeu » le remplace. En jouant régulièrement, il faut **environ un an** pour tout
     finir ; rien ne se perd si l'on s'absente.
-  - **La science et les ères** : chaque partie donne du **savoir** (la fiole bleue, en haut à gauche). La **Maison des savants**
+  - **La science et les ères** : chaque partie donne du **savoir** (Rose, puis « Découvertes »). La **Maison des savants**
     (chapitre 3) en fait des découvertes : nouveaux bâtiments, décorations, récoltes et chantiers plus rapides. Une partie
     gagnée fait avancer la recherche de 30 minutes. Quand tout est découvert, on agrandit la Maison et la ville **change d'ère** :
     Pionniers, Artisans, Lumières, Vapeur, Électricité, Étoiles. Avec une gare et quatre rails reliés, un petit train roule.
@@ -102,7 +105,7 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
   - **Les fêtes** : Nouvel An, Saint-Valentin, Pâques, 1er mai, fête des mères, fête de la musique, 14 juillet, Halloween et
     Noël. Pendant quelques jours, l'île se pare (neige, cœurs, feux d'artifice…) et chaque partie finie rapproche d'une
     décoration qu'on ne trouve nulle part ailleurs (après 2, 5, 9 et 14 parties). Le calendrier est dans les options de l'île.
-  - **Ma journée** (le petit ciel, en haut à gauche) : le temps qu'il fait, et chaque matin **deux voisins** qui demandent un
+  - **Ma journée** (derrière le portrait de Rose) : le temps qu'il fait, et chaque matin **deux voisins** qui demandent un
     petit service (donner du bois, poser des fleurs près d'une maison, pêcher, cueillir, faire une partie…). Cinq services :
     un paquet de pièces de puzzle. Un jour sans y penser ? Rien n'est perdu, d'autres voisins passeront demain.
   - **La pêche** (touchez le bord de mer, un étang ou le port) : on lance la ligne, et l'on tire quand le bouchon plonge. Un
@@ -329,7 +332,7 @@ une appli légère, rapide sur un vieux téléphone et sous licence MIT, leurs t
   `TABLEAUX` de ce script, le relancer, puis changer de version.
 - **Mon île** : inspiré d'*Islanders* (points selon les voisins), sans malus, sans minuteur, sans échec.
   L'**interface** reprend celle de *Clash of Clans* : monde plein écran qu'on parcourt du doigt (caméra avec élan,
-  zoom à deux doigts), ressources en haut à droite, niveau en haut à gauche, « Jouer » et « Construire » en bas,
+  zoom à deux doigts), étoiles en haut à droite, niveau en haut à gauche, « Jouer », Rose et « Construire » en bas,
   bâtiment touché → étiquette et boutons d'action, construction posée sur la carte (fantôme vert/rouge, ✓ / ✗),
   bâtisseurs limités, boutique en grandes cartes. Tout est dessiné sur un `<canvas>` (monde.js) ; l'interface est
   en HTML par-dessus. À la verticale, la scène est tournée d'un quart de tour : le jeu reste à l'horizontale

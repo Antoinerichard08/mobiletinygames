@@ -103,12 +103,12 @@ export function creerCalendrier(o) {
 
   return {
     enCours, aSaluer, saluer, annoncerCadeau, ouvrir,
-    /** Le petit bouton du haut : l'image du prochain cadeau et où l'on en est ; vide hors des fêtes. */
+    /** La fête du moment, pour le menu de Rose : l'image du prochain cadeau et où l'on en est ; rien hors des fêtes. */
     pastille() {
       const f = enCours();
       if (!f) return null;
       const a = avancement(E(), f);
-      return { html: `${cadeau(a.prochain?.type || f.decors[0], 28)}<b>${a.prochain ? `${a.parties}/${a.prochain.vers}` : '✓'}</b>`, texte: `${f.nom}. ${phraseFete(E(), f)}` };
+      return { image: cadeau(a.prochain?.type || f.decors[0], 36), nom: f.nom, reste: a.prochain ? `Cadeau : ${a.parties}/${a.prochain.vers}` : 'Tout est gagné !' };
     },
   };
 }

@@ -124,9 +124,7 @@ export function creerJournee(o) {
     },
     /** Les voisins qui attendent, pour monde.js. */
     demandes: () => E().services.liste.map((x, i) => ({ rang: i, i, v: VOISINS[x.qui].v, pret: avancementService(E(), x).pret, fait: x.fait })).filter((x) => !x.fait),
-    pastille() {
-      const n = servicesRestants(E()), prets = E().services.liste.filter((x) => avancementService(E(), x).pret).length;
-      return { html: `<span class="ciel-ic">${iconeTemps()}</span>${n ? `<i class="compte ${prets ? 'pret' : ''}">${prets || n}</i>` : ''}`, texte: `Ma journée. ${TEMPS[o.temps().id].nom}. ${n ? `${pluriel(n, 'voisin')} ${n > 1 ? 'ont' : 'a'} besoin de vous` : 'Tous les services sont rendus'}` };
-    },
+    /** Le temps qu'il fait, en petit : l'icône de « Ma journée » dans le menu de Rose. */
+    icone: iconeTemps,
   };
 }

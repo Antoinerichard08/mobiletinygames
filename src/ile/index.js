@@ -1,5 +1,5 @@
 // Écran « Mon île » : le cœur de l'appli. Un monde plein écran, à l'horizontale, qu'on parcourt du doigt.
-// Interface inspirée des grands jeux de construction : ressources en haut à droite, niveau en haut à gauche,
+// Interface légère : au repos, seulement l'accueil, le niveau, les étoiles, « Jouer », Rose et « Construire » ;
 // « Jouer » en bas à gauche, « Construire » en bas à droite ; on touche un bâtiment pour voir ses actions,
 // on pose les constructions directement sur l'île (un fantôme, puis ✓).
 // Règles : regles.js · plan de l'archipel : plan.js · rendu : monde.js · vie : vie.js · gestes : gestes.js.
@@ -118,7 +118,13 @@ function icone(res, taille = 20) {
   if (res === 'etoiles') return sprite(S.etoile, taille);
   if (res === 'pieces') return sprite(S.piece, taille);
   if (res === 'savoir') return sprite(S.fiole, taille);
-  return tuile(ICONES_RES[res], taille);
+  return iconeRes(res, taille);
+}
+/** Bois, pierre et blé : dans leur tuile de 16 pixels, le dessin est calé en bas à droite. On n'en montre que ses 11 pixels, bien centrés. */
+const CENTRER = { bois: '0 -14%', pierre: '-14% 0', ble: '0 -9%' };
+function iconeRes(res, taille) {
+  const [c, r] = ICONES_RES[res], coin = 5 / 16;
+  return `<span class="tuile" style="--tc:${c + coin};--tr:${r + coin};--ts:${(taille * 16) / 11}px;width:${taille}px;height:${taille}px;translate:${CENTRER[res]}" aria-hidden="true"></span>`;
 }
 /** Coût sous forme de pastilles ; ce qui manque est en rouge. */
 function coutHtml(cout, taille = 20) {
@@ -146,7 +152,7 @@ const minuscule = (t) => t[0].toLowerCase() + t.slice(1);
 /** Pourquoi ce n'est pas encore possible, en une phrase. */
 function texteVerrou(v) {
   if (v.jeu) return `Il faut avoir gagné ${pluriel(v.victoires, 'partie')} de ${JEUX_CAMPAGNE[v.jeu]} (${v.faites} pour l’instant).`;
-  if (v.decouvertes) return `Il reste ${pluriel(v.decouvertes, 'découverte')} à faire dans ${minuscule(ERES[v.ere].titre)}. Touchez la fiole bleue !`;
+  if (v.decouvertes) return `Il reste ${pluriel(v.decouvertes, 'découverte')} à faire dans ${minuscule(ERES[v.ere].titre)}. Touchez Rose, puis « Découvertes ».`;
   if (v.ere) return `Ce niveau arrive avec ${minuscule(ERES[v.ere].titre)}. Agrandissez la Maison des savants !`;
   return `Les plans de ce niveau arrivent au chapitre ${v.chapitre} de l’histoire. Suivez le carnet de Rose !`;
 }
@@ -294,6 +300,9 @@ function boucle(t) {
   const centre = versMonde(cam, cam.l / 2, cam.h / 2);
   const proche = ileProche(E, ouvertes(), centre.x, centre.y);
   if (proche !== E.active && ui.mode === 'libre' && !ui.vol) { E.active = proche; majRuban(); }
+  // perdue en mer ? le nom de l'île revient, et le toucher y ramène
+  const r = rectIle(E.iles[E.active], E.active), perdue = !ui.vol && (r.x1 < a.x + 0.7 || r.x0 > b.x - 0.7 || r.y1 < a.y + 0.7 || r.y0 > b.y - 0.7);
+  if (perdue !== ui.perdue) { ui.perdue = perdue; $('.hud-hc', scene).classList.toggle('perdue', perdue); majRuban(); }
 }
 
 /** Le nom au-dessus de la case choisie, et les boutons ✓ ✗ à côté du fantôme : ils suivent la caméra. */
@@ -488,51 +497,36 @@ function dire(html, ms = 4200) {
 let dernieresRessources = null;
 function majHud() {
   if (!scene) return;
-  // ressources (en haut à droite), avec un petit saut quand elles montent
+  // étoiles (en haut à droite) ; les autres réserves ne se montrent que lorsqu'elles changent, ou quand on touche les étoiles
   const valeurs = {
     etoiles: etoilesTexte(), ...Object.fromEntries(RESSOURCES.map((r) => [r, modeDev() ? '∞' : String(E.ressources[r])])),
-    pieces: modeDev() ? '∞' : String(soldePieces()),
+    pieces: modeDev() ? '∞' : String(soldePieces()), habitants: String(habitants(E)),
   };
   for (const [r, v] of Object.entries(valeurs)) {
     const el = $(`.capsule[data-res="${r}"] b`, scene);
     if (!el || el.textContent === v) continue;
     const monte = dernieresRessources && Number(v) > Number(dernieresRessources[r]);
     el.textContent = v;
-    el.closest('.capsule').setAttribute('aria-label', `${v} ${r === 'etoiles' ? 'étoiles' : NOMS_RESSOURCES[r]}`);
+    el.closest('.capsule').setAttribute('aria-label', `${v} ${{ etoiles: 'étoiles', habitants: 'habitants' }[r] || NOMS_RESSOURCES[r]}`);
+    if (dernieresRessources) montrerReserve(r);
     if (monte && !reduit()) el.closest('.capsule').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 320 });
   }
   dernieresRessources = valeurs;
-  const hab = $('.capsule[data-res="habitants"] b', scene);
-  if (hab) hab.textContent = String(habitants(E));
-  // niveau et beauté (en haut à gauche)
-  const p = progressionIle(E);
+  // le niveau de l'île (en haut à gauche) : son bord doré se remplit ; la beauté s'écrit à côté quand elle change
+  const p = progressionIle(E), part = p.vers === null ? 1 : (p.beaute - p.de) / (p.vers - p.de);
   $('#ile-niveau-n', scene).textContent = String(p.niveau);
+  $('.niveau-badge', scene).style.setProperty('--part', part);
   $('#ile-beaute', scene).textContent = `Beauté ${p.beaute}`;
-  $('#ile-jauge', scene).style.width = `${p.vers === null ? 100 : Math.round(((p.beaute - p.de) / (p.vers - p.de)) * 100)}%`;
+  $('#ile-jauge', scene).style.width = `${Math.round(part * 100)}%`;
   const prochain = paliers().find((x) => x.seuil > p.beaute);
   $('#ile-prochain', scene).textContent = prochain ? `${prochain.seuil} : ${prochain.nom}` : p.vers === null ? 'Une merveille !' : `Niveau ${p.niveau + 1} : ${p.vers}`;
-  // la science : le savoir, et la découverte en cours
-  const sc = $('#ile-science', scene), rech = E.science.enCours, t0 = maintenant();
-  $('b', sc).textContent = modeDev() ? '∞' : String(E.science.savoir);
-  $('i', sc).style.width = rech ? `${Math.round(Math.min(1, (t0 - rech.debut) / (rech.fin - rech.debut)) * 100)}%` : '0%';
-  sc.classList.toggle('pret', !rech && Boolean(trouver(E, 'academie')) && decouvertesDe(ere(E)).some((id) => !empechement(E, id, true)));
-  sc.setAttribute('aria-label', `Savoir : ${E.science.savoir}. ${ERES[ere(E)].titre}. Voir les découvertes`);
-  // la fête du moment
-  const fete = fetes.pastille(), bf = $('#ile-fete', scene);
+  $('#ile-niveau', scene).setAttribute('aria-label', `Île de niveau ${p.niveau}, beauté ${p.beaute}. Ce qu’elle débloque`);
+  if (ui.beauteVue !== undefined && ui.beauteVue !== p.beaute) unMoment($('#ile-niveau', scene), 'ouvert', 4500);
+  ui.beauteVue = p.beaute;
   ui.fete = fetes.enCours()?.effet || null;
-  bf.hidden = !fete;
-  if (fete && bf.dataset.html !== fete.html) { bf.dataset.html = fete.html; bf.innerHTML = fete.html; bf.setAttribute('aria-label', fete.texte); }
-  // la journée : le temps qu'il fait, et les voisins qui attendent
   ui.demandes = journee.demandes();
   ui.arcVu = E.meteo.arc === E.nature.jour;
   ui.voeuFait = E.meteo.voeu === E.nature.jour;
-  const jour = journee.pastille(), bj = $('#ile-jour', scene);
-  if (bj.dataset.html !== jour.html) { bj.dataset.html = jour.html; bj.innerHTML = jour.html; bj.setAttribute('aria-label', jour.texte); }
-  // bâtisseurs
-  const libres = batisseursLibres(E), total = batisseurs(E);
-  $('#ile-batisseurs b', scene).textContent = `${libres}/${total}`;
-  $('#ile-batisseurs', scene).classList.toggle('occupes', libres === 0);
-  $('#ile-batisseurs', scene).setAttribute('aria-label', `Bâtisseurs libres : ${libres} sur ${total}`);
   // tout ramasser
   const t = maintenant();
   let q = 0;
@@ -540,36 +534,56 @@ function majHud() {
   const b = $('#ile-ramasser', scene);
   b.hidden = q === 0;
   $('#ile-ramasser .compte', scene).textContent = String(q);
-  // le carnet de Rose : le chapitre et ses demandes
-  const r = rose.resume();
-  ui.chapitrePret = Boolean(r?.pret);
-  const carnet = $('#ile-chapitre', scene);
-  carnet.innerHTML = r ? `${ICONE.livre}<b>Chapitre ${r.chapitre}</b><span>${r.faits}/${r.total}</span>` : `${ICONE.livre}<b>Carnet</b>`;
-  carnet.classList.toggle('pret', Boolean(r?.pret));
-  $('#ile-carnet .alerte-rose', scene).hidden = !r?.pret;
+  // Rose : tout le reste est rangé derrière son portrait ; une pastille dit combien de choses attendent
+  ui.chapitrePret = Boolean(rose.resume()?.pret);
+  const attend = ui.demandes.length + (savoirPret() ? 1 : 0), pr = $('#ile-carnet .compte', scene);
+  pr.hidden = !ui.chapitrePret && !attend;
+  pr.textContent = ui.chapitrePret ? '!' : String(attend);
+  pr.classList.toggle('pret', ui.chapitrePret || ui.demandes.some((x) => x.pret));
+  $('#ile-carnet', scene).setAttribute('aria-label', `Rose : le carnet, votre journée, les découvertes et les options${ui.chapitrePret ? '. Le chapitre est terminé !' : attend ? `. ${pluriel(attend, 'chose')} à voir` : ''}`);
   majRuban();
 }
 
+/** Les savants peuvent faire une découverte tout de suite. */
+const savoirPret = () => !E.science.enCours && Boolean(trouver(E, 'academie')) && decouvertesDe(ere(E)).some((id) => !empechement(E, id, true));
+
+/** Montre un élément discret pendant un moment (la classe s'enlève toute seule). */
+const moments = new WeakMap();
+function unMoment(el, classe, ms) {
+  if (!el) return;
+  el.classList.add(classe);
+  clearTimeout(moments.get(el));
+  moments.set(el, setTimeout(() => el.classList.remove(classe), ms));
+}
+/** Une réserve (bois, pierre…) se montre sous les étoiles, le temps qu'on la voie changer. */
+const montrerReserve = (res) => { if (res !== 'etoiles') unMoment($(`.capsule[data-res="${res}"]`, scene), 'vue', 3800); };
+/** Toutes les réserves, en touchant les étoiles ; toucher l'île les range. */
+function ouvrirReserves(oui) {
+  if (!scene) return;
+  $('#ile-res', scene).classList.toggle('ouvert', oui);
+  $('#ile-etoiles', scene).setAttribute('aria-expanded', String(oui));
+}
+
+/** Le nom de l'île s'affiche en arrivant (et ses flèches, quand il y a plusieurs îles), puis s'efface. */
 function majRuban() {
   if (!scene) return;
   const n = E.active, o = ouvertes();
-  $('#ile-nom', scene).textContent = ILES[n].nom;
+  if (ui.rubanVu !== n) { ui.rubanVu = n; unMoment($('.hud-hc', scene), 'vu', 3600); }
+  $('#ile-nom', scene).textContent = ui.perdue ? `Revenir à ${minuscule(ILES[n].nom)}` : ILES[n].nom;
   $('#ile-prec', scene).hidden = o < 2;
   $('#ile-suiv', scene).hidden = o < 2;
   $('#ile-prec', scene).disabled = n === 0;
   $('#ile-suiv', scene).disabled = n >= o - 1;
 }
 
-/** Les capsules de ressources : l'icône à droite, le nombre en gros, comme dans les jeux de construction. */
+/** Les réserves : l'icône, le nombre en gros. Seules les étoiles restent toujours à l'écran. */
 function capsules() {
-  const capsule = (res, ic, classe = '') => `<button class="capsule ${classe}" data-res="${res}"><b>0</b><span class="capsule-ic">${ic}</span></button>`;
+  const capsule = (res, ic) => `<button class="capsule" data-res="${res}"><b>0</b><span class="capsule-ic">${ic}</span></button>`;
   return [
-    `<button class="capsule capsule-etoiles" data-res="etoiles" id="ile-etoiles" aria-label="Étoiles"><b>0</b><span class="capsule-ic">${icone('etoiles', 36)}</span></button>`,
-    capsule('bois', tuile(ICONES_RES.bois, 46)),
-    capsule('pierre', tuile(ICONES_RES.pierre, 46)),
-    capsule('ble', tuile(ICONES_RES.ble, 46)),
-    capsule('pieces', sprite(S.piece, 36)),
-    capsule('habitants', sprite(S.habitant(4, 0), 34), 'petite'),
+    `<button class="capsule capsule-etoiles" data-res="etoiles" id="ile-etoiles" aria-label="Étoiles" aria-expanded="false" aria-controls="ile-res"><i class="chevron">${ICONE.bas}</i><b>0</b><span class="capsule-ic">${icone('etoiles', 32)}</span></button>`,
+    ...RESSOURCES.map((r) => capsule(r, icone(r, 30))),
+    capsule('pieces', sprite(S.piece, 32)),
+    capsule('habitants', sprite(S.habitant(4, 0), 32)),
   ].join('');
 }
 
@@ -807,7 +821,8 @@ async function action(id) {
 /** Des icônes de ressource volent d'un point du monde vers leur compteur, en haut à droite. */
 function voler(depart, res, q) {
   if (reduit() || !scene) return Promise.resolve();
-  const cible = $(`.hud [data-res="${res}"] .capsule-ic`, scene);
+  montrerReserve(res); // elle est rangée : on la montre avant de viser
+  const cible = res === 'savoir' ? $('#ile-carnet .rose', scene) : $(`.hud [data-res="${res}"] .capsule-ic`, scene);
   if (!cible) return Promise.resolve();
   const a = versEcran(cam, depart.x, depart.y), b = posScene(cible);
   const couche = $('.hud', scene), vols = [];
@@ -826,8 +841,7 @@ function voler(depart, res, q) {
     ], { duration: 820, delay: i * 80, easing: 'cubic-bezier(.5, 0, .75, 0)', fill: 'backwards' }).finished.then(() => el.remove(), () => el.remove()));
   }
   return Promise.all(vols).then(() => {
-    const capsule = cible.closest('[data-res]');
-    capsule?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.2)' }, { transform: 'scale(1)' }], { duration: 260 });
+    cible.closest('button')?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.2)' }, { transform: 'scale(1)' }], { duration: 260 });
   });
 }
 
@@ -865,6 +879,7 @@ async function toutRecolter() {
   sauver();
   vibrer(15);
   dire(`Récolte : ${Object.entries(total).map(([r, q]) => `+${quantite(q, r)}`).join(', ')} !`);
+  Object.keys(total).forEach(montrerReserve); // toutes d'abord : chacune garde sa place pendant le vol
   for (const [c, , q] of envols) rendu.texte(c.x, c.y - 0.6, `+${q}`, temps);
   await Promise.all(envols.slice(0, 8).map(([c, r, q], i) => new Promise((ok) => setTimeout(ok, i * 110)).then(() => voler(c, r, q))));
   majHud();
@@ -1213,7 +1228,7 @@ function surRetour() {
  * Une fenêtre dans la scène (elle tourne avec elle).
  * @returns {Promise<string>} l'identifiant du bouton touché ('' si fermée)
  */
-function fenetre({ titre, corps, boutons = [], classe = '', large = false }) {
+function fenetre({ titre, corps, boutons = [], classe = '', large = false, entete = '' }) {
   const fond = $('#ile-fenetre', scene);
   ui.fermerFenetre?.(''); // jamais deux fenêtres à la fois
   return new Promise((ok) => {
@@ -1222,7 +1237,7 @@ function fenetre({ titre, corps, boutons = [], classe = '', large = false }) {
     fond.className = `ile-fenetre ${large === true ? 'large' : large ? `large-${large}` : ''}`;
     fond.innerHTML = `
       <div class="panneau ${classe}" role="dialog" aria-modal="true" aria-labelledby="ile-fen-titre">
-        <header><h3 id="ile-fen-titre">${titre}</h3><button class="fermer" data-r="" aria-label="Fermer">${ICONE.croix}</button></header>
+        <header><h3 id="ile-fen-titre">${titre}</h3>${entete}<button class="fermer" data-r="" aria-label="Fermer">${ICONE.croix}</button></header>
         <div class="panneau-corps">${typo(corps)}</div>
         ${boutons.length ? `<footer>${boutons.map((b) => `<button class="gros ${b.classe || 'gris'}" data-r="${b.id}" ${b.desactive ? 'disabled' : ''}>${b.texte}</button>`).join('')}</footer>` : ''}
       </div>`;
@@ -1445,7 +1460,9 @@ async function ouvrirBoutique(cible = null) {
     // seules les cartes visibles entrent en scène, l'une après l'autre
     if (!reduit()) [...rayon.children].filter((c) => c.offsetLeft - rayon.offsetLeft + c.offsetWidth > rayon.scrollLeft && c.offsetLeft - rayon.offsetLeft < rayon.scrollLeft + rayon.clientWidth).forEach((c, i) => c.animate([{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, delay: i * 35, easing: 'ease-out', fill: 'backwards' }));
   };
-  const promesse = fenetre({ titre: 'Construire', corps: '', classe: 'boutique', large: true });
+  const libres = batisseursLibres(E), bourse = [['etoiles', etoilesTexte()], ...RESSOURCES.map((r) => [r, modeDev() ? '∞' : E.ressources[r]])];
+  const entete = `<div class="bourse">${bourse.map(([r, v]) => `<span>${icone(r, 24)}<b>${v}</b></span>`).join('')}<button data-special="batisseurs" class="${libres ? '' : 'occupes'}" aria-label="Bâtisseurs libres : ${libres} sur ${batisseurs(E)}">${sprite(S.habitant(3, 3), 26)}<b>${libres}/${batisseurs(E)}</b></button></div>`;
+  const promesse = fenetre({ titre: 'Construire', corps: '', classe: 'boutique', large: true, entete });
   dessiner();
   const fond = $('#ile-fenetre', scene);
   const surClic = (e) => {
@@ -1650,7 +1667,7 @@ async function fenetreTroc() {
   if (vers === de) vers = RESSOURCES.find((x) => x !== de);
   const dessiner = () => {
     const taux = tauxTroc(E), max = trocMax(E, de), choix = [...new Set([1, 5, 20, 100, max])].filter((q) => q > 0 && q <= max).slice(-4);
-    const rangee = (nom, actif) => `<div class="troc-rangee">${RESSOURCES.map((x) => `<button class="troc-res" data-${nom}="${x}" aria-pressed="${x === actif}">${tuile(ICONES_RES[x], 44)}<b>${NOMS_RESSOURCES[x]}</b><small>${E.ressources[x]}</small></button>`).join('')}</div>`;
+    const rangee = (nom, actif) => `<div class="troc-rangee">${RESSOURCES.map((x) => `<button class="troc-res" data-${nom}="${x}" aria-pressed="${x === actif}">${icone(x, 32)}<b>${NOMS_RESSOURCES[x]}</b><small>${E.ressources[x]}</small></button>`).join('')}</div>`;
     $('#ile-fenetre .panneau-corps', scene).innerHTML = `<p>Les bateaux de passage prennent ${taux} de ce que vous donnez pour 1 de ce que vous voulez.</p>
       <div class="troc"><div><p class="fiche-sous">Je donne</p>${rangee('de', de)}</div><div><p class="fiche-sous">Je voudrais</p>${rangee('vers', vers)}</div></div>
       <div class="troc-choix">${choix.map((q) => `<button class="petit-bouton vert" data-q="${q}">${q * taux} ${NOMS_RESSOURCES[de]} → ${q} ${NOMS_RESSOURCES[vers]}</button>`).join('') || `<p class="alerte-texte">Il faut au moins ${taux} ${NOMS_RESSOURCES[de]}.</p>`}</div>`;
@@ -1729,7 +1746,8 @@ function fenetreJouer() {
 function montrerGuide(texte, cible = null, ms = 9000, humeur = 'calme') {
   if (!scene || ui.mode !== 'libre' || ui.fenetre || ui.visite) return; // pas pendant qu'on pose, qu'une fenêtre est ouverte ou que le tutoriel tourne
   const g = $('#ile-guide', scene);
-  $('#ile-guide p', scene).innerHTML = typo(texte);
+  const range = cible?.genre === 'bouton' && RANGES[cible.id];
+  $('#ile-guide p', scene).innerHTML = `${typo(texte)}${range ? `<button class="petit-bouton vert" data-vers="${cible.id}">${range}</button>` : ''}`;
   $('#ile-guide .guide-tete', scene).innerHTML = portrait(humeur, 76, true);
   g.hidden = false;
   if (!reduit()) g.animate([{ transform: 'translateY(20px) scale(.9)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.34, 1.56, .64, 1)' });
@@ -1746,23 +1764,56 @@ function fermerGuide() {
   $('#ile-guide', scene).hidden = true;
   $$('.hud .appel', scene).forEach((b) => b.classList.remove('appel'));
 }
+/** Ce qui est rangé derrière Rose, et qu'un conseil ouvre directement. */
+const RANGES = { carnet: 'Ouvrir le carnet', science: 'Les découvertes' };
+function allerVers(id) {
+  fermerGuide();
+  return { carnet: () => rose.carnet(), science: () => fenetreRecherche(), journee: () => journee.ouvrir(), fete: () => fetes.ouvrir(), iles: fenetreIles, aide: () => rose.aide(), options: fenetreOptions }[id]?.();
+}
+const prochainConseil = () => { const x = rose.etape(); return x?.cible ? x : conseil(E, solde(), maintenant(), E.active); };
 function donnerConseil() {
-  const x = rose.etape(), c = x?.cible ? x : conseil(E, solde(), maintenant(), E.active);
+  const c = prochainConseil();
+  if (c.cible?.genre === 'bouton' && RANGES[c.cible.id]) return allerVers(c.cible.id);
   montrerGuide(c.texte, c.cible, 9000, c.humeur || (c.cible ? 'montre' : 'calme'));
 }
 
 // ---------- Module ----------
 
-/** On touche Rose : que peut-elle faire pour nous ? */
+/** On touche Rose : son conseil du moment, et tout ce qu'on n'a pas besoin de voir en permanence. */
 async function fenetreRose() {
+  const carnet = rose.resume(), n = ui.demandes.length, pret = ui.demandes.some((x) => x.pret), fete = fetes.pastille(), rech = E.science.enCours;
+  const entrees = [
+    ['carnet', ICONE.livre, 'Mon carnet', carnet ? `Chapitre ${carnet.chapitre} · ${carnet.faits}/${carnet.total}` : 'Toute l’histoire', carnet?.pret ? '!' : ''],
+    ['journee', journee.icone(), 'Ma journée', pret ? 'Un voisin vous attend' : n ? `${pluriel(n, 'voisin')} à aider` : 'Pêche, potager…', n || ''],
+    ['science', sprite(S.fiole, 36), 'Découvertes', rech ? 'Une recherche en cours' : savoirPret() ? 'Une idée !' : `${modeDev() ? '∞' : E.science.savoir} de savoir`, savoirPret() ? '!' : ''],
+    ...(fete ? [['fete', fete.image, fete.nom, fete.reste, '']] : []),
+    ...(ouvertes() > 1 ? [['iles', ICONE.agrandir, 'Mes îles', ILES[E.active].nom, '']] : []),
+    ['aide', ICONE.question, 'Questions', 'Rose répond', ''],
+    ['options', ICONE.options, 'Options', 'Les réglages', ''],
+  ];
   const r = await fenetre({
-    titre: 'Rose', classe: 'carnet',
-    corps: `<div class="carnet-pages"><div class="carnet-gauche">${portrait('calme', 96, true)}</div><p class="bulle-rose">Bonjour ! Que puis-je faire pour vous ?</p></div>`,
-    boutons: [{ id: 'conseil', texte: 'Que faire maintenant ?', classe: 'vert' }, { id: 'carnet', texte: 'Voir le carnet', classe: 'orange' }, { id: 'aide', texte: 'J’ai une question', classe: 'bleu' }],
+    titre: 'Rose', classe: 'menu-rose', large: 'moyen',
+    corps: `<div class="menu-tete">${portrait('calme', 72, true)}<p class="bulle-rose">${prochainConseil().texte}</p><button class="petit-bouton vert" data-r="conseil">Montrez-moi</button></div>
+      <div class="menu-tuiles">${entrees.map(([id, ic, nom, sous, compte]) => `<button class="menu-tuile" data-r="${id}"><span class="menu-ic m-${id}">${ic}</span><span><b>${nom}</b><small>${sous}</small></span>${compte ? `<i class="compte ${id === 'journee' && !pret ? '' : 'pret'}">${compte}</i>` : ''}</button>`).join('')}</div>`,
   });
+  if (!scene) return;
   if (r === 'conseil') return donnerConseil();
-  if (r === 'carnet') return rose.carnet();
-  if (r === 'aide') return rose.aide();
+  return allerVers(r);
+}
+
+/** Aller d'une île à l'autre. */
+async function fenetreIles() {
+  const o = ouvertes();
+  const r = await fenetre({
+    titre: 'Mes îles', large: 'moyen',
+    corps: `<div class="menu-tuiles">${ILES.slice(0, o).map((ile, i) => `<button class="menu-tuile" data-r="${i}" ${i === E.active ? 'aria-current="true"' : ''}><span class="menu-ic m-iles">${ICONE.maison}</span><span><b>${ile.nom}</b><small>${i === E.active ? 'Vous y êtes' : pluriel(Object.values(E.iles[i].cases).filter((c) => BATIMENTS[c.type]).length, 'bâtiment')}</small></span></button>`).join('')}</div>${o < ILES.length ? '<p class="petit">D’autres îles apparaîtront au fil du carnet.</p>' : ''}`,
+  });
+  if (r === '' || !scene) return;
+  E.active = Number(r);
+  ui.rubanVu = null;
+  deselectionner();
+  majRuban();
+  volerVers(cameraPourIle(E.active), 900);
 }
 
 /** Les options de l'île. */
@@ -1797,7 +1848,7 @@ async function tutoriel(dejaBonjour = false) {
   ui.visite = true;
   ui.inertie = null;
   scene.classList.add('en-visite');
-  const sel = (q) => () => $(q, scene);
+  const sel = (q) => () => $(q, scene), tuileMenu = (id) => sel(`.menu-tuile[data-r="${id}"]`);
   let depart = null, visite = null;
   /** Une case à montrer : un bâtiment s'il y en a, sinon des arbres, un buisson, des rochers. */
   const caseAMontrer = () => {
@@ -1814,7 +1865,8 @@ async function tutoriel(dejaBonjour = false) {
       { texte: 'Glissez le doigt sur la mer pour vous promener. Essayez ! Deux doigts servent à zoomer.', libre: true, humeur: 'parle', bravo: 'Très bien ! C’est tout ce qu’il faut savoir pour se promener.',
         avant: () => { depart = { x: cam.x, y: cam.y }; }, fait: () => !ui.vol && Math.hypot(cam.x - depart.x, cam.y - depart.y) > 1, apres: () => { ui.inertie = null; volerVers(cameraPourIle(E.active), 500); } },
       { texte: 'Voici vos étoiles. On les gagne en jouant, et elles servent à bâtir votre village.', cible: sel('#ile-etoiles') },
-      { texte: 'En dessous : le bois, la pierre, le blé… Les habitants récoltent même quand l’appli est fermée. Touchez les bulles, sur l’île, pour ramasser.', cible: sel('#ile-res') },
+      { texte: 'Touchez-les pour voir le reste : bois, pierre, blé… Les habitants en récoltent même quand l’appli est fermée. Touchez les bulles, sur l’île, pour ramasser.', cible: sel('#ile-res'),
+        avant: () => ouvrirReserves(true), apres: () => ouvrirReserves(false) },
       { texte: '« Jouer » ouvre vos jeux. Chaque partie rapporte des étoiles, et une partie gagnée fait avancer vos chantiers de 30 minutes !', cible: sel('#ile-jouer') },
       { texte: 'Pour bâtir ou décorer, c’est ici. Touchez « Construire » !', cible: sel('#ile-construire') },
       { texte: 'Choisissez une carte : son prix est écrit en bas. Ensuite, touchez la case qui vous plaît, puis la coche verte.', cible: sel('#ile-fenetre .cartes .carte'),
@@ -1822,19 +1874,24 @@ async function tutoriel(dejaBonjour = false) {
         apres: () => { ui.visite = true; ui.fermerFenetre?.(''); } },
       { texte: 'Touchez une case de l’île : son nom s’affiche, et tout ce qu’on peut y faire apparaît ici.', cible: sel('#ile-actions'),
         avant: () => { const k = caseAMontrer(); if (k) choisir(E.active, k); return new Promise((ok) => setTimeout(ok, 350)); }, apres: deselectionner },
-      { texte: 'La fiole, c’est votre savoir : chaque partie en donne. Avec la Maison des savants, vous ferez des découvertes, et la ville changera d’ère.', cible: sel('#ile-science') },
-      { texte: 'Mon carnet : l’histoire du Grand Phare, chapitre après chapitre. En chemin, chacun de vos jeux aura sa maison sur l’île.', cible: sel('#ile-chapitre') },
-      { texte: 'Ce petit ciel, c’est votre journée : le temps qu’il fait, deux voisins à aider, la pêche, le potager, les papillons… Vos trouvailles iront au musée.', cible: sel('#ile-jour') },
-      { texte: 'Un doute ? Touchez mon portrait : je vous dis quoi faire, et je réponds à vos questions.', cible: sel('#ile-carnet'), humeur: 'rit' },
-      { texte: 'C’est tout ! Pour revoir ce tutoriel, touchez cette roue : ce sont les options.', cible: sel('#ile-options'), humeur: 'rit' },
+      { texte: 'Le niveau de votre île : plus elle est belle, plus il monte, et plus il y a de choses à bâtir.', cible: sel('#ile-niveau'),
+        avant: () => $('#ile-niveau', scene).classList.add('ouvert'), apres: () => $('#ile-niveau', scene)?.classList.remove('ouvert') },
+      { texte: 'Et moi, je suis toujours là ! Tout le reste est rangé derrière mon portrait. Regardez…', cible: sel('#ile-carnet'), humeur: 'rit', suivant: 'Voyons cela' },
+      { texte: 'Mon carnet : l’histoire du Grand Phare, chapitre après chapitre. En chemin, chacun de vos jeux aura sa maison sur l’île.', cible: tuileMenu('carnet'),
+        avant: () => { fenetreRose(); return new Promise((ok) => setTimeout(ok, 420)); } },
+      { texte: 'Votre journée : deux voisins à aider, la pêche, le potager, les papillons… Vos trouvailles iront au musée.', cible: tuileMenu('journee') },
+      { texte: 'Chaque partie donne aussi du savoir. Avec la Maison des savants, vous ferez des découvertes, et la ville changera d’ère.', cible: tuileMenu('science') },
+      { texte: 'Un doute ? Posez-moi une question, ou touchez « Montrez-moi » : je vous dis quoi faire.', cible: tuileMenu('aide') },
+      { texte: 'C’est tout ! Pour revoir ce tutoriel : Rose, puis « Options ».', cible: tuileMenu('options'), humeur: 'rit' },
     ],
   });
   const fini = await visite.fini;
   if (!scene || fini === null) return; // on a quitté l'île en route : il sera proposé de nouveau
+  ui.fermerFenetre?.(''); // le menu de Rose, ouvert pour la visite
   ui.visite = false;
   scene.classList.remove('en-visite');
   noterVisite('ile');
-  if (!fini) dire('Pour revoir le tutoriel : la roue des options, en haut à gauche.', 5000);
+  if (!fini) dire('Pour revoir le tutoriel : touchez Rose, puis « Options ».', 5000);
   volerVers(cameraPourIle(E.active), 500);
   setTimeout(() => { if (scene) suivreRose(); }, fini ? 700 : 5200);
 }
@@ -1845,16 +1902,10 @@ function construireScene() {
       <div class="hud">
         <div class="hud-hg">
           <button class="rond bleu" id="ile-accueil" aria-label="Retour à l’accueil">${ICONE.maison}</button>
-          <button class="niveau" id="ile-niveau" aria-label="Niveau de l’île et ce qu’il débloque">
+          <button class="niveau" id="ile-niveau">
             <span class="niveau-badge"><b id="ile-niveau-n">1</b></span>
             <span class="niveau-info"><b id="ile-beaute">Beauté 0</b><span class="jauge"><i id="ile-jauge"></i></span><small id="ile-prochain"></small></span>
           </button>
-          <div class="pastilles"><button class="pastille-batisseurs" id="ile-batisseurs">${sprite(S.habitant(3, 3), 30)}<b>2/2</b></button>
-          <button class="pastille-batisseurs pastille-chapitre" id="ile-chapitre" aria-label="Le carnet de Rose"></button>
-          <button class="pastille-batisseurs pastille-science" id="ile-science" data-res="savoir" aria-label="Savoir"><span class="capsule-ic">${sprite(S.fiole, 28)}</span><b>0</b><i></i></button>
-          <button class="pastille-batisseurs pastille-jour" id="ile-jour" aria-label="Ma journée"></button>
-          <button class="pastille-batisseurs pastille-fete" id="ile-fete" hidden></button>
-            <button class="pastille-batisseurs pastille-options" id="ile-options" aria-label="Options">${ICONE.options}</button></div>
         </div>
         <div class="hud-hc">
           <div class="ruban">
@@ -1866,7 +1917,7 @@ function construireScene() {
         <div class="hud-hd" id="ile-res">${capsules()}</div>
         <div class="hud-bg">
           <button class="gros-bouton jouer" id="ile-jouer"><span class="gb-ic">${ICONE.etoile}</span><span>Jouer</span></button>
-          <button class="rond bouton-rose" id="ile-carnet" aria-label="Rose : ses demandes et ses conseils">${portrait('calme', 58)}<span class="compte alerte-rose" hidden>!</span></button>
+          <button class="gros-bouton bouton-rose" id="ile-carnet">${portrait('calme', 48)}<span>Rose</span><span class="compte" hidden>!</span></button>
         </div>
         <div class="hud-bd">
           <button class="rond vert" id="ile-ramasser" aria-label="Tout ramasser" hidden>${ICONE.panier}<span class="compte">0</span></button>
@@ -1898,7 +1949,7 @@ function brancher() {
   scene.addEventListener('pointerdown', reveiller, true);
   scene.addEventListener('wheel', reveiller, { capture: true, passive: true });
   suivreGestes(toile, versScene, {
-    toucher: (p) => toucher(p),
+    toucher: (p) => { ouvrirReserves(false); toucher(p); },
     debutGlisse(p) {
       ui.vol = null;
       ui.inertie = null;
@@ -1916,6 +1967,7 @@ function brancher() {
       }
       cam = { ...cam, x: cam.x - dx / cam.z, y: cam.y - dy / cam.z };
       fermerGuide();
+      ouvrirReserves(false);
     },
     finGlisse(vx, vy, genre) {
       if (genre === 'camera' && !reduit()) ui.inertie = { vx, vy };
@@ -1933,16 +1985,10 @@ function brancher() {
   const sur = (id, f) => $(`#${id}`, scene).addEventListener('click', f);
   sur('ile-accueil', () => { quitterPleinEcran(); revenir(''); });
   sur('ile-niveau', fenetreProgression);
-  sur('ile-batisseurs', () => fenetreBatisseurs());
   sur('ile-jouer', () => { fermerGuide(); fenetreJouer(); });
   // son portrait, sur le bouton comme dans la bulle quand elle parle
   const toucherRose = () => { fermerGuide(); if (chapitrePret(E)) rose.carnet(); else fenetreRose(); };
   sur('ile-carnet', toucherRose);
-  sur('ile-chapitre', () => { fermerGuide(); rose.carnet(); });
-  sur('ile-science', () => { fermerGuide(); fenetreRecherche(); });
-  sur('ile-fete', () => { fermerGuide(); fetes.ouvrir(); });
-  sur('ile-jour', () => { fermerGuide(); journee.ouvrir(); });
-  sur('ile-options', () => { fermerGuide(); fenetreOptions(); });
   sur('ile-ramasser', toutRecolter);
   sur('ile-construire', () => { fermerGuide(); deselectionner(); ouvrirBoutique(); });
   sur('ile-ok', () => (ui.mode === 'agrandir' ? acheter() : confirmerPose()));
@@ -1955,9 +2001,8 @@ function brancher() {
   sur('ile-prec', () => changerIle(-1));
   sur('ile-nom', () => { deselectionner(); volerVers(cameraPourIle(E.active), 700); }); // perdu ? on revient sur l'île
   sur('ile-suiv', () => changerIle(1));
-  // toucher un compteur explique d'où vient la ressource
+  // les étoiles ouvrent les réserves ; toucher une réserve explique d'où elle vient
   const ORIGINES = {
-    etoiles: ['Les étoiles se gagnent en jouant : Sudoku, Solitaire, Dames, Backgammon, Bulles, Mahjong, Memory et l’Aventure. Touchez « Jouer » !', { genre: 'bouton', id: 'jouer' }],
     bois: ['Le bois vient des cabanes de bûcheron (près d’une forêt), des forêts qu’on abat et des buissons.', null],
     pierre: ['La pierre vient de la carrière (à côté des rochers), des rochers qu’on casse et des cailloux. Les bateaux en échangent aussi : « Construire », « L’île », « Troc ».', null],
     ble: ['Le blé vient des champs et des fermes. Touchez leur bulle pour le ramasser.', null],
@@ -1966,9 +2011,14 @@ function brancher() {
   };
   $('#ile-res', scene).addEventListener('click', (e) => {
     const c = e.target.closest('.capsule');
+    if (c?.dataset.res === 'etoiles') return ouvrirReserves(!$('#ile-res', scene).classList.contains('ouvert'));
     if (c) { const [texte, cible] = ORIGINES[c.dataset.res]; montrerGuide(texte, cible, 7000); }
   });
-  $('#ile-guide', scene).addEventListener('click', (e) => (e.target.closest('.guide-tete') ? toucherRose() : fermerGuide()));
+  $('#ile-guide', scene).addEventListener('click', (e) => {
+    const vers = e.target.closest('[data-vers]')?.dataset.vers;
+    if (vers) return allerVers(vers);
+    if (e.target.closest('.guide-tete')) toucherRose(); else fermerGuide();
+  });
   $('#ile-actions', scene).addEventListener('click', (e) => {
     const b = e.target.closest('[data-action]');
     if (b) { vibrer(8); action(b.dataset.action); }
