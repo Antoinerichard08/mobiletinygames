@@ -184,9 +184,9 @@ Le réglage est **mémorisé sur ce téléphone seulement** (les autres ne sont 
 le bouton « Quitter ce mode » du bandeau de l'accueil, ou `?dev=0` dans l'adresse. Les vraies étoiles gagnées
 entre-temps sont conservées, tout comme les vraies ressources de l'île ; les puzzles du mode développeur sont rangés à part.
 
-> Pour l'activer d'office sur tous les téléphones pendant des essais : `DEV_TOUJOURS = true` dans `src/core/config.js`,
-> puis publier une nouvelle version. À remettre à `false` ensuite : tout étant ouvert et gratuit, l'histoire de l'île
-> n'a plus de sens dans ce mode.
+> **Pour le moment, ce mode est toujours actif**, sur tous les téléphones (`DEV_TOUJOURS` dans `src/core/config.js`) :
+> `?dev=0` n'y change rien et le bouton « Quitter ce mode » est masqué. Tout étant ouvert et gratuit, l'histoire de l'île
+> ne garde son rythme de six mois qu'une fois ce mode coupé : mettre `false`, puis publier une nouvelle version.
 
 ### Lancer les tests
 

@@ -8,7 +8,7 @@ import { lire, ecrire } from './stockage.js';
  * Mettre true pour que le mode développeur soit TOUJOURS actif, sur tous les téléphones (tests plus faciles).
  * Attention : tout y est ouvert et gratuit, l'histoire de l'île (six mois de jeu) n'a alors plus de sens.
  */
-export const DEV_TOUJOURS = false;
+export const DEV_TOUJOURS = true;
 
 export function modeDev() {
   if (DEV_TOUJOURS && typeof document !== 'undefined') return true;
