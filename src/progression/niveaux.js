@@ -77,6 +77,7 @@ function difficulte(c, k) {
 
 /** Ce qu'il y a à jouer le jour n (n ≥ 1). */
 export function niveau(n) {
+  n = Math.max(1, Math.floor(n) || 1);
   const c = Math.floor((n - 1) / PAR_THEME), k = (n - 1) % PAR_THEME;
   const theme = themeDuJour(n);
   const ordre = c === 0 ? ORDRE_JEUX : ORDRE_JEUX_2;

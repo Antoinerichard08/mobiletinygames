@@ -2,10 +2,10 @@
 // Trois façons de jouer : glisser une carte ; la toucher puis toucher l'endroit où la poser ; la toucher deux fois
 // pour qu'elle se range seule (ou une seule fois, au choix dans le menu).
 // Les cartes glissent d'un endroit à l'autre (rien ne se téléporte) ; le jeu se joue aussi téléphone à l'horizontale.
-import { $, chargerStyle, pluriel } from '../../core/outils.js';
+import { $, chargerStyle, pluriel, typo } from '../../core/outils.js';
 import { lire, ecrire } from '../../core/stockage.js';
 import { confirmer, demander } from '../../core/dialogue.js';
-import { finirPartie } from '../../core/partie.js';
+import { conclure } from '../../core/partie.js';
 import { revenir } from '../../core/navigation.js';
 import { creerTravailleur } from '../../core/travail.js';
 import { noterPositions, animerDepuis, animer, secouer, attendre, mouvementReduit, COURBE_REBOND } from '../../core/mouvement.js';
@@ -48,6 +48,7 @@ let unToucher = false; // un seul toucher range la carte
 let glisse = null; // carte(s) sous le doigt
 let finGlisse = 0; // le navigateur envoie un « click » après un glissement : on l'ignore
 const chrono = creerChrono();
+let partie = 0; // change à chaque donne et quand on quitte : ce qui attendait encore est oublié
 let surveillance = null; // la hauteur des commandes change (message, « Tout ranger ») : le tapis se recale
 
 const cleSauvegarde = () => (options.defi ? `solitaire.defi.${options.defi.id}` : 'solitaire');
@@ -77,7 +78,7 @@ function dire(texte, bouton = null) {
   const el = $('#sol-status', racine);
   if (!el) return;
   el.classList.toggle('actif', Boolean(bouton));
-  el.innerHTML = `<span>${texte || ''}</span>${bouton ? `<button class="btn primary">${bouton[0]}</button>` : ''}`;
+  el.innerHTML = `<span>${typo(texte || '')}</span>${bouton ? `<button class="btn primary">${bouton[0]}</button>` : ''}`;
   if (bouton) el.querySelector('button').addEventListener('click', bouton[1]);
 }
 
@@ -92,18 +93,19 @@ function commanderDonne(niveau) {
 
 async function nouvelle(niveau = E?.niveau || options.defi?.niveau || 'facile') {
   occupe = true;
+  const ici = ++partie;
   dire('Je mélange les cartes…');
   const etat = await commanderDonne(niveau).promesse;
+  if (ici !== partie) return; // on a quitté pendant le mélange : la donne servira la prochaine fois
   prochaine = null;
   E = { jeu: etat, niveau, gagne: false, historique: [], indices: 0, annulations: 0, duree: 0 };
   chrono.demarrer(0);
   sel = null;
   conseil = null;
   sauver();
-  if (!racine) { occupe = false; return; }
   await distribuer();
+  if (ici !== partie) return; // on a quitté l'écran pendant la distribution
   occupe = false;
-  if (!racine) return; // on a quitté l'écran pendant la distribution
   dire(`Glissez une carte, ou touchez la pioche pour en retourner ${E.jeu.tirage === 3 ? 'trois' : 'une'}.`);
   commanderDonne(niveau); // la suivante se prépare pendant que l'on joue
 }
@@ -342,16 +344,8 @@ async function victoire() {
   sauver();
   dessiner();
   dire('<strong>Partie gagnée, bravo !</strong>');
-  occupe = true;
-  son.victoire();
-  vibrer('fete');
-  const piles = [...$('#sol-table', racine).querySelectorAll('.found')].map((el, i) => ({ carte: E.jeu.found[i].at(-1), rect: el.getBoundingClientRect() }));
-  await attendre(350);
-  await cascade(piles);
-  occupe = false;
-  if (!racine) return;
   const record = noterRecord(`solitaire.${E.niveau}`, E.jeu.moves);
-  const choix = await finirPartie({
+  const montrer = conclure({
     jeu: 'solitaire',
     gagne: true,
     difficulte: E.niveau,
@@ -364,6 +358,17 @@ async function victoire() {
       ...(record.meilleur < E.jeu.moves ? [{ nom: 'Votre record', valeur: record.meilleur }] : []),
     ],
   });
+  const ici = partie;
+  occupe = true;
+  son.victoire();
+  vibrer('fete');
+  const piles = [...$('#sol-table', racine).querySelectorAll('.found')].map((el, i) => ({ carte: E.jeu.found[i].at(-1), rect: el.getBoundingClientRect() }));
+  await attendre(350);
+  if (ici !== partie) return;
+  await cascade(piles);
+  if (ici !== partie) return;
+  occupe = false;
+  const choix = await montrer();
   if (choix === 'rejouer') nouvelle(E.niveau);
   else if (choix === 'carte') revenir('niveaux');
 }
@@ -384,7 +389,9 @@ async function jouer(o, dest) {
   } else son.pose();
   if (estGagne(E.jeu)) {
     occupe = true;
+    const ici = partie;
     await animation;
+    if (ici !== partie) return;
     return victoire();
   }
   proposerDeFinir();
@@ -548,7 +555,7 @@ function montrerIndice() {
   sel = null;
   const c = indice(E.jeu);
   conseil = c;
-  E.indices++;
+  if (c) E.indices++;
   if (!c) dire('Aucun coup possible. Vous pouvez commencer une nouvelle partie.');
   else if (c.pioche) dire('Touchez la pioche, entourée en jaune.');
   else dire(`Déplacez ${nomCarteAvecArticle(pile(E.jeu, c.o)[0])} vers l’endroit entouré en jaune.`);
@@ -575,10 +582,11 @@ async function monter() {
   occupe = true;
   // une carte après l'autre, pour bien voir où elles vont
   let n = 0;
+  const ici = partie;
   for (;;) {
     const avant = cloner(E.jeu);
     const fait = await avecAnimation(() => monterUne(E.jeu), { duree: 240 });
-    if (!racine) return; // on a quitté l'écran pendant l'animation
+    if (ici !== partie) return; // on a quitté l'écran pendant l'animation
     if (!fait) { E.jeu = avant; break; }
     n++;
   }
@@ -616,9 +624,10 @@ async function toutRanger() {
   memoriser();
   occupe = true;
   dire('');
-  while (racine && await avecAnimation(() => monterUne(E.jeu), { duree: 130 }));
+  const ici = partie;
+  while (ici === partie && await avecAnimation(() => monterUne(E.jeu), { duree: 130 }));
+  if (ici !== partie) return;
   occupe = false;
-  if (!racine) return;
   await apresCoup();
 }
 
@@ -737,7 +746,8 @@ export default {
     if (!E || (options.defi && E.gagne)) nouvelle(options.defi?.niveau || 'facile');
     else {
       dessiner();
-      if (E.gagne) dire('Partie gagnée.', ['Nouvelle partie', () => nouvelle()]);
+      if (!E.gagne && estGagne(E.jeu)) victoire(); // quittée pendant que la dernière carte se posait
+      else if (E.gagne) dire('Partie gagnée.', ['Nouvelle partie', () => nouvelle()]);
       else {
         chrono.demarrer(E.duree);
         dire('Votre partie a été retrouvée.');
@@ -753,6 +763,7 @@ export default {
     chrono.fin();
     window.removeEventListener('resize', observateur);
     surveillance?.disconnect();
+    partie++;
     racine = null;
   },
 };

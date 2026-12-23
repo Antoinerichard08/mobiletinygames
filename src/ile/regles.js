@@ -915,7 +915,7 @@ export function plafond(c, ile = null) {
 export function stock(ile, x, y, t) {
   const c = ile.cases[cle(x, y)];
   if (!produit(ile, x, y)) return 0;
-  return Math.min(plafond(c, ile), Math.floor((t - c.depuis) / periode(c, ile)));
+  return Math.max(0, Math.min(plafond(c, ile), Math.floor((t - c.depuis) / periode(c, ile))));
 }
 
 /** Ramasse la récolte d'un bâtiment. Renvoie { res, n }. */
@@ -1026,12 +1026,25 @@ export function acheterCase(e, n, x, y, etoiles, payerEtoiles) {
 
 // ---------- Le temps passe ----------
 
+/** L'heure du téléphone a reculé (elle était fausse, on l'a corrigée) : ce qui « commence dans le futur » commence maintenant. */
+function recaler(e, t) {
+  const caler = (w) => { if (w && w.debut > t) { w.fin -= w.debut - t; w.debut = t; } };
+  for (const ile of e.iles) {
+    for (const c of Object.values(ile.cases)) { caler(c.chantier); if (c.depuis > t) c.depuis = t; }
+    for (const w of Object.values(ile.travaux)) caler(w);
+  }
+  caler(e.science?.enCours);
+  if (e.prochainePousse > t + INTERVALLE_POUSSE) e.prochainePousse = t + INTERVALLE_POUSSE;
+  if (e.prochainTresor > t + INTERVALLE_TRESOR) e.prochainTresor = t + INTERVALLE_TRESOR;
+}
+
 /**
  * Termine ce qui doit l'être (chantiers, travaux, arbres qui poussent).
  * Renvoie la liste des événements pour l'affichage : { genre, n, x, y, ... }.
  */
 export function actualiser(e, t) {
   const evenements = [];
+  recaler(e, t);
   actualiserScience(e, t);
   e.iles.forEach((ile, n) => {
     for (const [k, c] of Object.entries(ile.cases)) {

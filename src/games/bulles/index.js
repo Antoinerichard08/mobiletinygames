@@ -14,6 +14,7 @@ import { demander } from '../../core/dialogue.js';
 import { recompenser } from '../../core/partie.js';
 import { revenir } from '../../core/navigation.js';
 import { creerTravailleur } from '../../core/travail.js';
+import { retourFerme } from '../../core/retour.js';
 import { animer, attendre, mouvementReduit, COURBE_REBOND } from '../../core/mouvement.js';
 import { solde, depenserEtoiles } from '../../core/etoiles.js';
 import { modeDev } from '../../core/config.js';
@@ -64,6 +65,7 @@ let dejaFabrique = null; // le dernier niveau fabriqué, pour rejouer sans atten
 let surRedim = null;
 let observateur = null; // surveille la hauteur des commandes (styles chargés, texte agrandi…)
 let origine = { x: 0, y: 0 }; // le coin du terrain dans l'écran, en pixels
+let partie = 0; // change à chaque niveau lancé et quand on quitte : ce qui attendait encore est oublié
 let finMoment = 0; // le ruban du score se referme
 let impact = null; // { x, y, t0 } : la bulle vient de se poser, ses voisines tremblent comme de la gelée
 let eclatsBocaux = []; // l'heure du dernier bonbon tombé dans chaque bocal (il s'illumine)
@@ -108,6 +110,7 @@ function preparer(n) {
 }
 
 async function commencer(n) {
+  const ici = ++partie;
   fermerPanneaux();
   enCours = true;
   effets = [];
@@ -117,7 +120,7 @@ async function commencer(n) {
   const niveau = await preparer(n);
   if (prochain?.n === n) prochain = null;
   dejaFabrique = { n, niveau };
-  if (!racine) return;
+  if (ici !== partie) return;
   $('#bl-chargement', racine).hidden = true;
   S = {
     n, plateau: cloner(niveau.plateau), objectif: niveau.objectif, tirs: niveau.tirs, paliers: niveau.paliers,
@@ -135,7 +138,8 @@ async function commencer(n) {
   if (!options.defi) preparer(n + 1); // le suivant se prépare pendant qu'on joue
   const premier = n === 1 && !options.defi && !profil.scores[1];
   await panneauDebut(premier);
-  if (racine && S) montrerMoment('', 2200); // on montre une fois où sont les étoiles
+  if (ici !== partie) return;
+  montrerMoment('', 2200); // on montre une fois où sont les étoiles
   dire(premier ? 'Posez le doigt sur le jeu pour viser, levez-le pour tirer.' : '');
 }
 
@@ -792,11 +796,30 @@ async function atterrir() {
 
 async function victoire() {
   enCours = true;
+  const ici = partie, restantes = Math.max(0, S.tirs - S.utilises), score = S.score + restantes * BONUS_RESTE;
+  // tout est gagné et enregistré tout de suite : on peut quitter pendant la fête
+  const etoiles = etoilesNiveau(S, score, S.offerts);
+  const ancienMeilleur = profil.scores[S.n] || 0;
+  if (!options.defi) {
+    profil.etoiles[S.n] = Math.max(profil.etoiles[S.n] || 0, etoiles);
+    profil.scores[S.n] = Math.max(ancienMeilleur, score);
+    profil.niveauMax = Math.max(profil.niveauMax, S.n + 1);
+  }
+  S.fini = true;
+  ecrire('bulles', profil);
+  ecrire(clePartie(), null);
+  const recompense = recompenser({
+    jeu: 'bulles',
+    gagne: true,
+    // en partie libre, les étoiles gagnées suivent la réussite du niveau (1 à 3)
+    difficulte: ['facile', 'moyen', 'difficile'][etoiles - 1],
+    defi: options.defi,
+    details: { indices: S.indices, annulations: S.annulations, tirsRestants: restantes, score, etoiles },
+  });
   // les bonbons restants (pierres…) tombent, puis chaque bulle non utilisée rapporte un bonus
   son.victoire();
   for (const [r, c, b] of [...cases(S.plateau)]) { if (b.type === 'plafond') continue; const q = centre(r, c); tomber(q.x, q.y, b, Math.random() * 300); S.plateau[r][c] = null; }
   demarrer();
-  const restantes = Math.max(0, S.tirs - S.utilises);
   montrerMoment('', 60000); // le bonus de fin se compte sous nos yeux
   if (restantes) {
     texteVolant(LARGEUR / 2, 11, 'Bonus de fin !', '#FFE14D', 1.8);
@@ -811,32 +834,16 @@ async function victoire() {
     demarrer();
     await Promise.all(vols);
   }
+  if (ici !== partie) return;
   confettis();
   demarrer();
-  const etoiles = etoilesNiveau(S, S.score, S.offerts);
-  const ancienMeilleur = profil.scores[S.n] || 0;
-  if (!options.defi) {
-    profil.etoiles[S.n] = Math.max(profil.etoiles[S.n] || 0, etoiles);
-    profil.scores[S.n] = Math.max(ancienMeilleur, S.score);
-    profil.niveauMax = Math.max(profil.niveauMax, S.n + 1);
-  }
-  const fin = { ...S, fini: true };
-  S = fin;
-  sauver();
-  ecrire(clePartie(), null);
-  const recompense = recompenser({
-    jeu: 'bulles',
-    gagne: true,
-    // en partie libre, les étoiles gagnées suivent la réussite du niveau (1 à 3)
-    difficulte: ['facile', 'moyen', 'difficile'][etoiles - 1],
-    defi: options.defi,
-    details: { indices: fin.indices, annulations: fin.annulations, tirsRestants: restantes, score: fin.score, etoiles },
-  });
   await attendre(900);
-  panneauFin({ gagne: true, etoiles: recompense.niveau ? recompense.niveau.etoilesNiveau : etoiles, score: fin.score, meilleur: Math.max(ancienMeilleur, fin.score), nouveauRecord: fin.score > ancienMeilleur && ancienMeilleur > 0, recompense });
+  if (ici !== partie) return;
+  panneauFin({ gagne: true, etoiles: recompense.niveau ? recompense.niveau.etoilesNiveau : etoiles, score, meilleur: Math.max(ancienMeilleur, score), nouveauRecord: score > ancienMeilleur && ancienMeilleur > 0, recompense });
 }
 
 async function plusDeTirs() {
+  const ici = partie;
   if (!S.offerts) {
     const encore = await demander({
       titre: 'Plus de bulles !',
@@ -844,6 +851,7 @@ async function plusDeTirs() {
       oui: `Oui, ${TIRS_OFFERTS} bulles de plus`,
       non: 'Non, j’arrête',
     });
+    if (ici !== partie) return; // on a quitté l'écran : la question sera reposée au retour
     if (encore) {
       S.offerts = true;
       S.tirs += TIRS_OFFERTS;
@@ -881,13 +889,17 @@ function panneau(html, classe = '') {
   return el;
 }
 
-function choixPanneau(el) {
-  return new Promise((ok) => el.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-r]');
-    if (!b) return;
-    el.remove();
-    ok(b.dataset.r);
-  }));
+/** Le bouton touché ; `retour` : la réponse donnée par le bouton Retour du téléphone (sans elle, il quitte l'écran). */
+function choixPanneau(el, retour = null) {
+  return new Promise((ok) => {
+    if (retour) retourFerme(el, () => { el.remove(); ok(retour); });
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-r]');
+      if (!b) return;
+      el.remove();
+      ok(b.dataset.r);
+    });
+  });
 }
 
 async function panneauDebut(premier) {
@@ -915,7 +927,7 @@ async function panneauDebut(premier) {
     ${premier ? '<p class="bl-aide">Posez le doigt là où vous voulez envoyer la bulle : la ligne montre le début de son chemin. Levez le doigt pour tirer. Trois bonbons de la même couleur éclatent !</p>' : ''}
     ${astuce ? '<p class="bl-aide">Ce qui tombe atterrit dans les bocaux du bas : ceux des bords rapportent le plus. Un ricochet sur le bord avant d’éclater : × 1,5 ! Cinq tirs réussis d’affilée, et les bocaux deviennent en or.</p>' : ''}
     <div class="bl-boutons"><button class="bl-rond grand" data-r="go"><span class="ic">▶</span><span>C’est parti !</span></button></div>`);
-  await choixPanneau(el);
+  await choixPanneau(el, 'go');
 }
 
 function panneauFin({ gagne, etoiles, score, meilleur, nouveauRecord, raison, recompense }) {
@@ -982,23 +994,26 @@ async function pause() {
       <button class="bl-ligne-menu" data-r="visee">Ligne de visée : ${profil.viseeLongue ? 'longue' : 'normale'}</button>
       <button class="bl-ligne-menu" data-r="quitter">Quitter le jeu</button>
     </div>`, 'pause');
-  const r = await choixPanneau(el);
+  const ici = partie, r = await choixPanneau(el, 'reprendre');
   if (r === 'recommencer') {
-    if (await demander({ titre: 'Recommencer ?', texte: 'Le niveau repart de zéro.', oui: 'Oui, recommencer', non: 'Non' })) commencer(S.n);
+    if (await demander({ titre: 'Recommencer ?', texte: 'Le niveau repart de zéro.', oui: 'Oui, recommencer', non: 'Non' }) && ici === partie) commencer(S.n);
   } else if (r === 'niveaux') choisirNiveau();
   else if (r === 'symboles') {
     profil.symboles = profil.symboles === false;
     reglerSymboles(profil.symboles);
     sauver();
     dessiner();
+    pause(); // le menu reste ouvert : on voit le réglage changer
   } else if (r === 'sons') {
     profil.sons = profil.sons === false;
     reglerSons(profil.sons);
     sauver();
     if (profil.sons) son.bonus();
+    pause();
   } else if (r === 'visee') {
     profil.viseeLongue = !profil.viseeLongue;
     sauver();
+    pause();
   } else if (r === 'quitter') revenir(options.defi ? 'niveaux' : '');
 }
 
@@ -1029,8 +1044,9 @@ async function indice() {
   if (enCours || !S) return;
   if (S.courante.tir === 'feu') return dire('La boule de feu traverse tout : visez là où il y a le plus de bonbons.');
   dire('Je cherche un bon tir…');
+  const ici = partie, plateau = S.plateau, tirs = S.utilises, courante = S.courante;
   const { coup } = await usine.calculer({ genre: 'conseil', plateau: S.plateau, courante: S.courante, suivante: S.suivante, objectif: S.objectif, depart: DEPART.y });
-  if (!racine || !S || !coup) return;
+  if (ici !== partie || enCours || !coup || S.plateau !== plateau || S.utilises !== tirs || S.courante !== courante) return; // on a joué entre-temps
   S.indices++;
   sauver();
   if (coup.echange) {
@@ -1044,8 +1060,9 @@ async function indice() {
 async function utiliserBonus(type) {
   if (enCours || !S) return;
   if (S.courante.tir) return dire('Une bulle spéciale est déjà prête : tirez-la d’abord.');
-  const def = BONUS[type];
+  const def = BONUS[type], ici = partie;
   if (!modeDev() && !(await demander({ titre: def.nom, texte: `${def.aide} Elle coûte ${pluriel(def.prix, 'étoile')} (vous en avez ${solde()}).`, oui: `Oui, ${def.prix} ★`, non: 'Non merci' }))) return;
+  if (ici !== partie || enCours) return;
   if (!depenserEtoiles(def.prix)) return dire(`Il faut ${pluriel(def.prix, 'étoile')} pour cette aide. Jouez pour en gagner !`);
   S.reserve = S.courante;
   S.courante = { tir: type };
@@ -1068,7 +1085,7 @@ async function choisirNiveau(direct = false) {
     </div>
     <div class="bl-boutons"><button class="bl-rond" data-r="fermer"><span class="ic">✕</span><span>Fermer</span></button></div>`, 'niveaux');
   el.querySelector('.bl-niv.courant')?.scrollIntoView({ block: 'center' });
-  const r = await choixPanneau(el);
+  const r = await choixPanneau(el, S && !S.fini ? 'fermer' : null);
   if (r === 'fermer') { if (!S || S.fini) commencer(profil.niveauMax); return; }
   commencer(Number(r));
 }
@@ -1209,10 +1226,14 @@ export default {
       demarrer();
       dire('Votre partie a été retrouvée.');
       if (!options.defi) preparer(S.n + 1);
+      // quittée juste au dernier tir, ou devant la question des bulles offertes
+      if (reussi(S.plateau, S.objectif)) victoire();
+      else if (S.utilises >= S.tirs) plusDeTirs();
     } else commencer(options.defi ? numeroDuDefi() : profil.niveauMax);
   },
 
   demonter() {
+    partie++;
     if (anim) cancelAnimationFrame(anim);
     anim = null;
     clearTimeout(finMoment);

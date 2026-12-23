@@ -4,6 +4,7 @@
 
 const PREFIXE = 'salon.';
 const memoire = new Map();
+const enMemoire = new Set(); // ce que le disque a refusé : tant que l'appli est ouverte, la mémoire fait foi
 
 function disque() {
   try {
@@ -16,7 +17,7 @@ function disque() {
 export function lire(cle, defaut = null) {
   try {
     const d = disque();
-    const brut = d ? d.getItem(PREFIXE + cle) : memoire.get(cle);
+    const brut = d && !enMemoire.has(cle) ? d.getItem(PREFIXE + cle) : memoire.get(cle);
     return brut ? JSON.parse(brut) : defaut;
   } catch {
     return memoire.has(cle) ? JSON.parse(memoire.get(cle)) : defaut;
@@ -29,13 +30,15 @@ export function ecrire(cle, valeur) {
   try {
     const d = disque();
     if (d) d.setItem(PREFIXE + cle, brut);
+    enMemoire.delete(cle);
   } catch {
-    /* stockage indisponible : la mémoire temporaire suffit */
+    enMemoire.add(cle); // stockage plein ou indisponible
   }
 }
 
 export function effacer(cle) {
   memoire.delete(cle);
+  enMemoire.delete(cle);
   try {
     const d = disque();
     if (d) d.removeItem(PREFIXE + cle);
@@ -47,6 +50,7 @@ export function effacer(cle) {
 /** Pour les tests : repart d'une mémoire vide. */
 export function viderMemoire() {
   memoire.clear();
+  enMemoire.clear();
 }
 
 export function victoires(idJeu) {

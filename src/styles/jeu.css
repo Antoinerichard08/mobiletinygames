@@ -1,5 +1,5 @@
-/* Habillage commun aux jeux de table (Sudoku, Solitaire, Dames) : en-tête, barre d'outils, bulle de conseil, menu.
-   Chaque jeu redéfinit les variables de couleur sur son écran (#sudoku, #solitaire, #dames). */
+/* Habillage commun aux jeux de table (Sudoku, Solitaire, Dames, Backgammon) : en-tête, barre d'outils, bulle de conseil, menu.
+   Chaque jeu redéfinit les variables de couleur sur son écran (#sudoku, #solitaire, #dames, #backgammon). */
 
 /* ---------- En-tête : retour, titre, menu ---------- */
 .bar .titre-jeu { flex: 1; min-width: 0; text-align: center; }
@@ -19,8 +19,8 @@
 }
 .outil:disabled { opacity: .45; box-shadow: 0 1px 0 var(--relief); cursor: default; }
 .outil[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); }
-#sudoku, #solitaire, #dames { gap: 10px; --relief: color-mix(in srgb, var(--ink) 20%, var(--bg)); }
-#sudoku .bar .btn, #solitaire .bar .btn, #dames .bar .btn { border-color: transparent; box-shadow: 0 3px 0 var(--relief); }
+#sudoku, #solitaire, #dames, #backgammon { gap: 10px; --relief: color-mix(in srgb, var(--ink) 20%, var(--bg)); }
+#sudoku .bar .btn, #solitaire .bar .btn, #dames .bar .btn, #backgammon .bar .btn { border-color: transparent; box-shadow: 0 3px 0 var(--relief); }
 
 /* ---------- Bulle de conseil : hauteur fixe, pour que rien ne saute ---------- */
 .coach {

@@ -2,11 +2,15 @@
 // Règles dans moteur.js, ordinateur dans ia.js (calculé en arrière-plan).
 // On touche un pion, puis sa destination (ou deux fois le pion pour qu'il avance tout seul avec le plus grand dé).
 // Chaque pion a une identité : il glisse d'une flèche à l'autre, un pion frappé part visiblement sur la barre.
-import { $, chargerStyle, pluriel } from '../../core/outils.js';
+import { retourFerme } from '../../core/retour.js';
+import { $, chargerStyle, pluriel, typo } from '../../core/outils.js';
 import { lire, ecrire } from '../../core/stockage.js';
 import { demander } from '../../core/dialogue.js';
-import { finirPartie } from '../../core/partie.js';
+import { conclure } from '../../core/partie.js';
 import { revenir } from '../../core/navigation.js';
+import { ouvrirMenu, rubriqueAmbiance } from '../../core/menu.js';
+import { ICONES } from '../../core/icones.js';
+import { son, vibrer } from '../../core/ambiance.js';
 import { creerTravailleur } from '../../core/travail.js';
 import { animer, attendre, secouer, mouvementReduit, COURBE_DOUCE, COURBE_REBOND } from '../../core/mouvement.js';
 import {
@@ -16,7 +20,7 @@ import {
 import { NOMS_NIVEAUX, choisirAvecDes } from './ia.js';
 import { geometrie, positionDansPile } from './plateau.js';
 
-chargerStyle(new URL('./backgammon.css', import.meta.url));
+chargerStyle(new URL('./backgammon.css', import.meta.url), () => surRedimension?.()); // les commandes ont leur vraie hauteur : le plateau aussi
 
 const cerveau = creerTravailleur(
   new URL('./ia-worker.js', import.meta.url),
@@ -135,6 +139,7 @@ async function rouler(valeurs, camp) {
   zone.innerHTML = valeurs.map(() => `<span class="de ${camp === NOIR ? 'rouge' : ''}">${faceDe(tirer())}</span>`).join('');
   if (!mouvementReduit()) {
     const des = [...zone.children];
+    [0, 90, 170, 300, 480].forEach((t, i) => setTimeout(() => { if (zone.isConnected) son.bois(0.75 - i * 0.12); }, t)); // ils rebondissent sur le bois
     des.forEach((de, k) => animer(de, [
       { transform: `translateY(-30px) rotate(${k ? -200 : 160}deg)`, opacity: 0.4 },
       { transform: 'translateY(4px) rotate(12deg)', opacity: 1, offset: 0.75 },
@@ -152,21 +157,26 @@ async function rouler(valeurs, camp) {
 
 // ---------- Affichage du plateau ----------
 
+const CADRE = 9; // l'épaisseur du cadre de bois (backgammon.css)
+
 function mesurer() {
   const zone = $('.bg-zone-plateau', racine);
   const paysage = matchMedia('(orientation: landscape) and (max-height: 560px)').matches;
-  const largeurDispo = (zone.clientWidth || 372) - 12; // le cadre du plateau : 6 px de chaque côté
+  const cadre = 2 * CADRE;
+  const largeurDispo = (zone.clientWidth || 372) - cadre;
   const haut = zone.getBoundingClientRect().top + window.scrollY; // sous la barre, et la bannière du jour s'il y en a une
   let W, H, verticale;
   if (paysage) {
     verticale = false;
-    H = Math.max(240, window.innerHeight - haut - 24);
-    W = Math.min(largeurDispo, H * 1.5);
+    H = Math.max(240, window.innerHeight - haut - cadre - 14);
+    W = Math.min(largeurDispo, H * 1.7);
     H = Math.min(H, W / 1.25);
   } else {
+    // tout doit tenir sans défiler : le plateau prend la hauteur que les commandes laissent libre
     verticale = largeurDispo < 640;
     W = largeurDispo;
-    H = verticale ? Math.min(W * 1.45, Math.max(window.innerHeight - haut - 215, 420)) : W / 1.35;
+    const commandes = $('.bg-side', racine).offsetHeight + 12 + (parseFloat(getComputedStyle(document.body).paddingBottom) || 14);
+    H = verticale ? Math.min(W * 1.6, Math.max(window.innerHeight - haut - cadre - commandes, 360)) : Math.min(W / 1.35, Math.max(420, window.innerHeight - haut - cadre - commandes));
   }
   return { W: Math.floor(W), H: Math.floor(H), verticale };
 }
@@ -224,6 +234,7 @@ const transformePion = (p) => `translate(${p.x - G.d / 2}px, ${p.y - G.d / 2}px)
  * les autres pions qui changent de place glissent simplement.
  */
 async function placerPions(trajets = new Map(), { glisser = true } = {}) {
+  if (!racine) return;
   const couche = $('.bg-pions', racine);
   if (!couche) return;
   const pos = positions();
@@ -302,15 +313,15 @@ function dessinerPionChoisi() {
 function texteStatut() {
   switch (B.phase) {
     case 'debut': return 'Chacun lance un dé : le plus fort commence.';
-    case 'lancer': return '<strong>À vous :</strong> touchez « Lancer les dés ».';
+    case 'lancer': return '<strong>À vous de jouer !</strong>';
     case 'jouer':
       if (sel !== null) return 'Touchez une case marquée d’un rond jaune.';
       return B.piles.barre[BLANC].length
         ? '<strong>Votre pion sur la barre</strong> doit rentrer d’abord : touchez-le.'
         : '<strong>À vous :</strong> touchez le pion à déplacer.';
     case 'fin': return B.historique.length
-      ? 'Tour terminé. Touchez « Terminer mon tour » (ou « Annuler » pour changer d’avis).'
-      : '<strong>Aucun coup possible</strong> avec ce lancer. Touchez « Passer mon tour ».';
+      ? 'Tour joué. Touchez « Terminer », ou « Annuler » pour changer d’avis.'
+      : '<strong>Aucun coup possible</strong> avec ce lancer : passez votre tour.';
     case 'manche': return 'Touchez « Manche suivante » pour continuer le match.';
     case 'ordi': return 'L’ordinateur joue<span class="dots"><i>.</i><i>.</i><i>.</i></span>';
     default: return '';
@@ -319,18 +330,15 @@ function texteStatut() {
 
 function dessiner(message) {
   if (!racine || !B) return;
-  $('#bg-score', racine).innerHTML = `<span>Vous <b>${B.score[BLANC]}</b></span><span>${LONGUEURS[B.longueur] || `Match en ${B.longueur} points`}</span><span>Ordinateur <b>${B.score[NOIR]}</b></span>`;
-  $('#bg-info', racine).textContent = B.manche
-    ? `Manche ${B.manche} · niveau ${NOMS_NIVEAUX[B.niveau].toLowerCase()} · cases à parcourir : vous ${pips(B.pos, BLANC)}, ordinateur ${pips(B.pos, NOIR)}`
-    : '';
-  const nouveau = $('#bg-new', racine);
-  nouveau.textContent = B.phase === 'manche' ? 'Manche suivante' : options.defi ? 'Recommencer' : 'Nouveau match';
-  nouveau.classList.toggle('primary', B.phase === 'manche' || B.phase === 'match');
-  $('#bg-status', racine).innerHTML = message || texteStatut();
+  const sous = document.getElementById('sous-titre');
+  if (sous) sous.textContent = `${NOMS_NIVEAUX[B.niveau]} · ${B.longueur === 1 ? 'une manche' : `${B.score[BLANC]} à ${B.score[NOIR]}, en ${B.longueur} points`}`;
+  $('#bg-info', racine).innerHTML = B.manche ? `Cases à parcourir : vous <b>${pips(B.pos, BLANC)}</b>, ordinateur <b>${pips(B.pos, NOIR)}</b>` : '';
+  $('#bg-status', racine).innerHTML = `<span>${typo(message || texteStatut())}</span>`;
   const action = $('#bg-action', racine);
-  const textes = { lancer: 'Lancer les dés', fin: B.historique.length ? 'Terminer mon tour' : 'Passer mon tour' };
-  action.hidden = !textes[B.phase];
+  const textes = { lancer: 'Lancer les dés', fin: B.historique.length ? 'Terminer' : 'Passer', manche: 'Manche suivante', match: 'Nouveau match' };
+  action.hidden = !textes[B.phase] || occupe;
   action.textContent = textes[B.phase] || '';
+  $('.bg-jet', racine).classList.toggle('serre', B.phase === 'fin');
   $('#bg-undo', racine).disabled = !B.historique.length || !['jouer', 'fin'].includes(B.phase) || occupe;
   $('#bg-hint', racine).disabled = B.phase !== 'jouer' || occupe;
   dessinerDes();
@@ -356,7 +364,9 @@ function destinations(source) {
 }
 
 async function jouerCoups(coups, camp) {
+  const monJeton = jeton;
   for (const m of coups) {
+    if (monJeton !== jeton) return; // on a quitté l'écran entre deux coups
     const avant = { pos: B.pos, piles: clonerPiles(B.piles), restants: B.restants.slice() };
     const { id, frappe } = bougerPiles(B.piles, camp, m);
     B.pos = jouerSimple(B.pos, camp, m);
@@ -365,9 +375,14 @@ async function jouerCoups(coups, camp) {
     const trajets = new Map([[id, { lever: true }]]);
     const duree = camp === NOIR ? 560 : 420;
     trajets.get(id).duree = duree;
+    if (camp === BLANC) son.touche();
     if (frappe) trajets.set(frappe, { delai: duree * 0.85, duree: 480, lever: true });
     dessiner();
     await placerPions(trajets);
+    if (monJeton !== jeton) return;
+    if (frappe) { son.prise(); vibrer('pose'); }
+    else if (m.to === 'sortie') son.montee(6 + (B.piles.sortis[camp].length % 6));
+    else son.bois(0.8);
     if (frappe && racine) secouer($(`.bg-pions [data-cle="${frappe}"]`, racine));
     if (camp === NOIR) await attendre(160);
   }
@@ -410,7 +425,9 @@ async function toucherZone(z, bouton) {
 
 async function executerTour(coups) {
   occupe = true;
+  const monJeton = jeton;
   await jouerCoups(coups, BLANC);
+  if (monJeton !== jeton) return;
   occupe = false;
   if (gagnant(B.pos)) return finManche(BLANC);
   if (!coupsAutorises(B.pos, BLANC, B.restants).length) B.phase = 'fin';
@@ -425,13 +442,14 @@ async function lancer() {
   B.des = [a, b];
   B.restants = desAJouer(a, b);
   B.historique = [];
+  const possibles = coupsAutorises(B.pos, BLANC, B.restants), phase = possibles.length ? 'jouer' : 'fin', monJeton = jeton;
+  ecrire(cleSauvegarde(), { ...B, phase }); // le lancer compte dès maintenant, même si l'on quitte
   dessiner('Les dés roulent…');
   await rouler([a, b], BLANC);
+  if (monJeton !== jeton) return;
   occupe = false;
-  const possibles = coupsAutorises(B.pos, BLANC, B.restants);
-  B.phase = possibles.length ? 'jouer' : 'fin';
-  sauver();
-  dessiner(possibles.length ? (a === b ? `Double ${a} : vous jouez quatre fois ${a}.` : undefined) : '<strong>Aucun coup possible</strong> avec ce lancer. Touchez « Passer mon tour ».');
+  B.phase = phase;
+  dessiner(possibles.length ? (a === b ? `Double ${a} : vous jouez quatre fois ${a}.` : undefined) : '<strong>Aucun coup possible</strong> avec ce lancer : passez votre tour.');
 }
 
 async function annulerTour() {
@@ -445,21 +463,23 @@ async function annulerTour() {
   B.annulations++;
   sel = null;
   conseil = null;
+  sauver();
   occupe = true;
+  const monJeton = jeton;
   dessiner('Vos coups de ce tour ont été annulés.');
   await placerPions();
+  if (monJeton !== jeton) return;
   occupe = false;
-  sauver();
   dessiner('Vos coups de ce tour ont été annulés.');
 }
 
 async function montrerIndice() {
   if (occupe || B.phase !== 'jouer') return;
   sel = null;
-  const monJeton = jeton;
+  const monJeton = jeton, position = B.pos;
   dessiner('Je cherche un bon coup…');
   const { coups } = await cerveau.calculer({ pos: B.pos, camp: BLANC, des: B.restants, niveau: 'moyen' });
-  if (monJeton !== jeton || !racine || B.phase !== 'jouer' || !coups.length) return;
+  if (monJeton !== jeton || !racine || B.phase !== 'jouer' || B.pos !== position || !coups.length) return;
   conseil = coups[0];
   B.indices++;
   sauver();
@@ -492,14 +512,14 @@ async function tourOrdinateur(desImposes = null) {
   const debut = Date.now();
   const { coups } = await cerveau.calculer({ pos: B.pos, camp: NOIR, des: B.restants, niveau: B.niveau });
   await attendre(Math.max(0, 450 - (Date.now() - debut)));
-  if (monJeton !== jeton || !racine) { occupe = false; return; }
+  if (monJeton !== jeton || !racine) return;
   if (!coups.length) {
     dessiner('L’ordinateur ne peut pas jouer avec ce lancer.');
     await attendre(1300);
   } else {
     await jouerCoups(coups, NOIR);
   }
-  if (monJeton !== jeton || !racine) { occupe = false; return; }
+  if (monJeton !== jeton || !racine) return;
   occupe = false;
   if (gagnant(B.pos)) return finManche(NOIR);
   B.tour = BLANC;
@@ -560,23 +580,27 @@ async function finManche(g) {
   B.phase = finDuMatch ? 'match' : 'manche';
   B.des = null;
   sauver();
-  dessiner();
-  await attendre(500);
   const qui = g === BLANC ? 'Vous gagnez' : 'L’ordinateur gagne';
   const detail = points === 1 ? '1 point.'
     : points === 2 ? '2 points : c’est un « gammon » (le perdant n’avait sorti aucun pion).'
       : '3 points : c’est un « backgammon » (le perdant avait encore un pion chez le gagnant).';
-  if (finDuMatch) {
-    const gagne = g === BLANC;
-    const choix = await finirPartie({
-      jeu: 'backgammon',
-      gagne,
-      difficulte: B.niveau,
-      defi: options.defi,
-      titre: gagne ? 'Bravo, match gagné !' : 'L’ordinateur gagne le match',
-      texte: `${qui} la dernière manche : ${detail} Score final : vous ${B.score[BLANC]}, ordinateur ${B.score[NOIR]}.`,
-      details: { points, scoreJoueur: B.score[BLANC], scoreOrdi: B.score[NOIR], indices: B.indices, annulations: B.annulations, gammon: points >= 2 && gagne },
-    });
+  const gagne = g === BLANC;
+  if (gagne) { son.victoire(); vibrer('fete'); } else son.defaite();
+  const montrer = finDuMatch ? conclure({
+    jeu: 'backgammon',
+    gagne,
+    difficulte: B.niveau,
+    defi: options.defi,
+    titre: gagne ? 'Bravo, match gagné !' : 'L’ordinateur gagne le match',
+    texte: `${qui} la dernière manche : ${detail} Score final : vous ${B.score[BLANC]}, ordinateur ${B.score[NOIR]}.`,
+    details: { points, scoreJoueur: B.score[BLANC], scoreOrdi: B.score[NOIR], indices: B.indices, annulations: B.annulations, gammon: points >= 2 && gagne },
+  }) : null;
+  dessiner();
+  const monJeton = jeton;
+  await attendre(500);
+  if (monJeton !== jeton || !racine) return;
+  if (montrer) {
+    const choix = await montrer();
     if (choix === 'rejouer') return choisirNouveauMatch(true);
     if (choix === 'carte') revenir('niveaux');
     return;
@@ -600,6 +624,7 @@ function fenetre(contenu) {
     fond.className = 'sheet temp';
     fond.innerHTML = `<div class="sheet-box" role="dialog" aria-modal="true">${contenu}</div>`;
     document.body.append(fond);
+    retourFerme(fond, () => fond.click()); // comme toucher à côté
     animer(fond.firstElementChild, [{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300 });
     fond.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-r]');
@@ -633,19 +658,20 @@ async function choisirNouveauMatch(direct = false) {
   if (r === 'ok') nouveauMatch(n, l);
 }
 
-function montrerRegles() {
-  return fenetre(`
-    <h3>Les règles en bref</h3>
-    <ul class="bg-regles">
+function menu() {
+  if (!B) return;
+  ouvrirMenu('Backgammon', [
+    { type: 'action', nom: options.defi ? 'Recommencer' : 'Nouveau match', icone: 'recommencer', principal: true, surClic: () => choisirNouveauMatch() },
+    ...rubriqueAmbiance(),
+    { type: 'regles', titre: 'Les règles', texte: `<ul>
       <li><b>But :</b> sortir vos 15 pions blancs avant l’ordinateur.</li>
       <li>Vos pions font le tour du plateau ${G?.verticale ? 'en « U » : ils montent à gauche, puis descendent à droite' : 'en « U » : de droite à gauche en haut, puis de gauche à droite en bas'}, jusqu’à votre maison <b>en bas à droite</b>.</li>
       <li>Chaque dé fait avancer un pion d’autant de flèches. Un <b>double</b> se joue quatre fois.</li>
       <li>On ne peut pas s’arrêter là où l’ordinateur a <b>deux pions ou plus</b>.</li>
       <li>Un pion <b>seul</b> peut être frappé : il part sur la barre, au milieu, et doit rentrer avant tout autre coup.</li>
       <li>Quand tous vos pions sont dans votre maison, vous pouvez les <b>sortir</b>.</li>
-      <li>Une manche gagnée vaut 1 point, 2 si l’adversaire n’a sorti aucun pion (« gammon »).</li>
-    </ul>
-    <div class="sheet-actions"><button class="btn primary" data-r="ok">J’ai compris</button></div>`);
+      <li>Une manche gagnée vaut 1 point, 2 si l’adversaire n’a sorti aucun pion (« gammon »).</li></ul>` },
+  ]);
 }
 
 // ---------- Construction de l'écran ----------
@@ -655,16 +681,13 @@ function construire() {
     <div class="bg-body">
       <div class="bg-zone-plateau"><div class="bg-board" id="bg-board"></div></div>
       <div class="bg-side">
-        <div class="bg-score" id="bg-score"></div>
-        <p class="status" id="bg-status" aria-live="polite"></p>
-        <div class="bg-des" id="bg-des" aria-live="polite"></div>
-        <button class="btn primary bg-action" id="bg-action" hidden></button>
-        <div class="tools">
-          <button class="btn" id="bg-undo">Annuler</button>
-          <button class="btn" id="bg-hint">Indice</button>
-          <button class="btn" id="bg-rules">Règles</button>
+        <p class="coach" id="bg-status" aria-live="polite"></p>
+        <div class="bg-jet"><div class="bg-des" id="bg-des" aria-live="polite"></div><button class="btn primary bg-action" id="bg-action" hidden></button></div>
+        <div class="outils">
+          <button class="outil" id="bg-undo">${ICONES.annuler}Annuler</button>
+          <button class="outil" id="bg-hint">${ICONES.indice}Indice</button>
+          <button class="outil" id="bg-new">${ICONES.recommencer}${options.defi ? 'Recommencer' : 'Rejouer'}</button>
         </div>
-        <button class="btn" id="bg-new">${options.defi ? 'Recommencer' : 'Nouveau match'}</button>
         <p class="bg-info" id="bg-info"></p>
       </div>
     </div>`;
@@ -672,16 +695,20 @@ function construire() {
     const z = e.target.closest('.bg-zone');
     if (z) toucherZone(z.dataset.z, z);
   });
-  $('#bg-action', racine).addEventListener('click', () => (B.phase === 'lancer' ? lancer() : terminerTour()));
+  $('#bg-action', racine).addEventListener('click', () => {
+    if (B.phase === 'lancer') lancer();
+    else if (B.phase === 'manche') nouvelleManche();
+    else if (B.phase === 'match') choisirNouveauMatch(true);
+    else terminerTour();
+  });
   $('#bg-undo', racine).addEventListener('click', annulerTour);
   $('#bg-hint', racine).addEventListener('click', montrerIndice);
-  $('#bg-rules', racine).addEventListener('click', montrerRegles);
-  $('#bg-new', racine).addEventListener('click', () => {
-    if (B?.phase === 'manche') return nouvelleManche();
-    choisirNouveauMatch();
-  });
+  $('#bg-new', racine).addEventListener('click', () => choisirNouveauMatch());
+  let plusTard = 0;
   surRedimension = () => {
-    if (!racine || !B || occupe) return;
+    clearTimeout(plusTard);
+    if (!racine || !B) return;
+    if (occupe) { plusTard = setTimeout(() => surRedimension?.(), 250); return; } // un pion est en l'air : dès qu'il est posé
     construirePlateau();
     placerPions(new Map(), { glisser: false });
     dessiner();
@@ -704,6 +731,7 @@ export default {
   id: 'backgammon',
   nom: 'Backgammon',
   description: 'Contre l’ordinateur, en une ou plusieurs manches',
+  menu,
   paysage: true,
   icone: `<svg viewBox="0 0 64 64" aria-hidden="true"><rect class="ic-bg" x="4" y="8" width="56" height="48" rx="6"/><path class="ic-tri" d="M10 12l6 22 6-22zM26 12l6 22 6-22zM42 12l6 22 6-22z"/><path class="ic-tri" d="M10 52l6-22 6 22zM26 52l6-22 6 22zM42 52l6-22 6 22z" opacity=".55"/><circle class="ic-pw" cx="16" cy="45" r="5.5"/><circle class="ic-pr" cx="48" cy="19" r="5.5"/></svg>`,
 
@@ -735,6 +763,7 @@ export default {
   demonter() {
     jeton++;
     window.removeEventListener('resize', surRedimension);
+    surRedimension = null;
     occupe = false;
     racine = null;
   },

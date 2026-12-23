@@ -1,4 +1,5 @@
 // Écran de fin de partie : titre, étoiles qui apparaissent une à une, bonus éventuels, gros boutons.
+import { typo } from './outils.js';
 import { animer, apparaitre, attendre, COURBE_REBOND, mouvementReduit } from './mouvement.js';
 import { solde } from './etoiles.js';
 import { modeDev } from './config.js';
@@ -41,15 +42,15 @@ export function afficherResultat({ titre, texte, etoiles, etoilesNiveau = null, 
       ${bilan.length ? `<dl class="res-bilan">${bilan.map((b) => `<div class="${b.record ? 'record' : ''}"><dt>${b.nom}</dt><dd>${b.valeur}</dd></div>`).join('')}</dl>` : ''}
       <p class="res-gain">${etoiles > 0 ? `+${etoiles} étoile${etoiles > 1 ? 's' : ''}` : ''}</p>
       <ul class="res-bonus">${bonus.map(() => '<li></li>').join('')}</ul>
-      <p class="res-total">Vous avez maintenant <strong>${modeDev() ? "∞" : solde()}</strong> ★</p>
+      <p class="res-total">Vous avez maintenant <strong>${modeDev() ? "∞" : solde()}</strong> ★</p>
       <div class="sheet-actions">
         ${boutons.map((b, i) => `<button class="btn ${b.principal ? 'primary' : ''}" data-i="${i}"></button>`).join('')}
       </div>
     </div>`;
-  fond.querySelector('h3').textContent = titre;
-  fond.querySelector('.res-text').textContent = texte;
+  fond.querySelector('h3').textContent = typo(titre);
+  fond.querySelector('.res-text').textContent = typo(texte);
   fond.querySelectorAll('.res-bonus li').forEach((li, i) => {
-    li.textContent = `${bonus[i].texte}${bonus[i].etoiles ? ` : +${bonus[i].etoiles} ★` : ''}`;
+    li.textContent = `${bonus[i].texte}${bonus[i].etoiles ? ` : +${bonus[i].etoiles} ★` : ''}`;
   });
   fond.querySelectorAll('.sheet-actions .btn').forEach((b) => {
     b.textContent = boutons[Number(b.dataset.i)].texte;

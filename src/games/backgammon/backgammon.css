@@ -8,14 +8,33 @@
 }
 :root[data-theme="dark"] { --bg-feutre: #17493A; --bg-bord: #4E3520; --bg-bande: #3A2817; --bg-pt-a: #CDBD98; --bg-pt-b: #9C4832; }
 
-.bg-body { display: flex; flex-direction: column; gap: 12px; }
-.bg-zone-plateau { width: 100%; display: flex; justify-content: center; }
-.bg-side { display: flex; flex-direction: column; gap: 10px; }
-
-.bg-board {
-  position: relative; border-radius: 14px; border: 6px solid var(--bg-bord);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, .25); box-sizing: content-box; touch-action: manipulation;
+/* Un salon au calme : papier peint vert d'eau, plateau de bois */
+body:has(#backgammon.game) {
+  background: radial-gradient(ellipse 110% 70% at 50% 35%, #F2F6EA, #C9DCCB) fixed;
+  --bg: #C9DCCB; --ink: #17332A; --muted: #41594F; --surface: #FFFDF6; --surface-2: #EDF3E8; --line: #B4CBB8;
+  --brand: #1D5C48; --on-brand: #FFFFFF; --soft: #DCEBDD;
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
 }
+#backgammon.game { color: var(--ink); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body:has(#backgammon.game) {
+    background: radial-gradient(ellipse 110% 70% at 50% 35%, #203B31, #0F1D18) fixed;
+    --bg: #0F1D18; --ink: #EAF5EC; --muted: #A9C6B5; --surface: #264439; --surface-2: #2D4F42; --line: #3F6656;
+    --brand: #8FD6B4; --on-brand: #0B2A1E; --soft: #2C5A48;
+  }
+}
+
+.bg-body { display: flex; flex-direction: column; gap: 10px; }
+.bg-zone-plateau { margin: 0 -10px; display: flex; justify-content: center; }
+.bg-side { display: flex; flex-direction: column; gap: 8px; }
+
+.bg-board { position: relative; margin: 9px; box-sizing: content-box; touch-action: manipulation; border-radius: 8px; box-shadow: 0 0 0 2px #2E1608; }
+.bg-board::before {
+  content: ""; position: absolute; inset: -9px; z-index: -1; border-radius: 16px;
+  background: linear-gradient(145deg, #8A5430, #5B3119 55%, #43220F);
+  box-shadow: inset 0 2px 1px rgba(255, 220, 170, .45), 0 5px 0 #34190A, 0 14px 24px rgba(30, 40, 20, .38);
+}
+.bg-zone-plateau { isolation: isolate; }
 .bg-board svg { position: absolute; inset: 0; display: block; }
 .bg-feutre { fill: var(--bg-feutre); }
 .pt-a { fill: var(--bg-pt-a); }
@@ -53,17 +72,18 @@
 .bg-marque.cible.double { box-shadow: inset 0 0 0 4px var(--gold), inset 0 0 0 7px rgba(0, 0, 0, .35); }
 .bg-marque.conseil { box-shadow: 0 0 0 4px var(--gold); }
 
-.bg-score { display: flex; justify-content: space-between; gap: 8px; font-size: 1rem; color: var(--muted); align-items: baseline; }
-.bg-score b { color: var(--ink); font-size: 1.4rem; }
-.bg-info { color: var(--muted); font-size: .9rem; text-align: center; }
+.bg-info { color: var(--muted); font-size: .95rem; text-align: center; min-height: 1.6em; }
+.bg-info b { color: var(--ink); }
 .bg-label { font-weight: 700; margin-top: 4px; }
 .seg.vertical { grid-auto-flow: row; }
 .seg.vertical button + button { border-inline-start: 0; border-top: 2px solid var(--line); }
-.bg-regles { margin: 0; padding-left: 1.1em; display: grid; gap: 8px; }
-.bg-action { min-height: 64px; font-size: 1.15rem; }
+#backgammon .coach { min-height: 52px; }
 
-/* Dés */
-.bg-des { display: flex; justify-content: center; gap: 12px; min-height: 60px; align-items: center; }
+/* Dés, et le bouton qui fait avancer la partie : toujours au même endroit */
+.bg-jet { min-height: 66px; display: flex; align-items: center; justify-content: center; gap: 14px; }
+.bg-action { flex: 1; min-height: 60px; font-size: 1.2rem; box-shadow: 0 4px 0 color-mix(in srgb, var(--brand) 65%, #000); }
+.bg-des { display: flex; justify-content: center; gap: 10px; align-items: center; }
+.bg-des:empty { display: none; }
 .de {
   width: 56px; height: 56px; border-radius: 12px; background: #FFFDF6; border: 2px solid #CFC6AE;
   display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); padding: 8px; gap: 2px;
@@ -75,27 +95,47 @@
 .de.rouge i.on { background: #FFF4E6; }
 .de.used { opacity: .3; transform: scale(.85); }
 .de.petit { width: 46px; height: 46px; padding: 6px; }
+.serre .bg-des { gap: 5px; }
+.serre .de { width: 38px; height: 38px; padding: 5px; border-radius: 9px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .bg-marque.cible { animation: bg-pulse 1.2s ease-in-out infinite; }
   .bg-marque.conseil { animation: bg-pulse 1.1s ease-in-out infinite; }
   .de { transition: opacity .25s, transform .25s; }
-  .status .dots i { animation: dm-points 1.2s infinite; font-style: normal; }
-  .status .dots i:nth-child(2) { animation-delay: .2s; }
-  .status .dots i:nth-child(3) { animation-delay: .4s; }
+  #bg-status .dots i { animation: dm-points 1.2s infinite; font-style: normal; }
+  #bg-status .dots i:nth-child(2) { animation-delay: .2s; }
+  #bg-status .dots i:nth-child(3) { animation-delay: .4s; }
   @keyframes bg-pulse { 50% { transform-origin: center; opacity: .55; } }
   @keyframes dm-points { 0%, 60%, 100% { opacity: .2; } 30% { opacity: 1; } }
 }
 
+#bg-status .dots i { font-style: normal; }
+
+/* Téléphone peu haut */
+@media (max-height: 740px) and (orientation: portrait) {
+  .bg-body { gap: 6px; }
+  .bg-side { gap: 5px; }
+  .bg-info { display: none; }
+  #backgammon .coach { min-height: 40px; font-size: .95rem; line-height: 1.15; }
+  #backgammon .outil { min-height: 50px; }
+  #backgammon .bar .btn { min-height: 48px; }
+  .bg-jet { min-height: 54px; }
+  .bg-action { min-height: 50px; }
+  .de { width: 46px; height: 46px; padding: 6px; }
+}
+
 /* Téléphone à l'horizontale : plateau classique à gauche, commandes à droite */
 @media (orientation: landscape) and (max-height: 560px) {
-  .bg-body { display: grid; grid-template-columns: minmax(0, 1fr) var(--cote); gap: 12px; align-items: start; }
-  .bg-zone-plateau { justify-content: flex-start; }
-  .bg-side { padding-top: 64px; gap: 6px; }
-  .bg-side .tools { flex-wrap: wrap; }
-  .bg-side .tools .btn { flex: 1 1 45%; min-height: 48px; }
-  .bg-side .status { font-size: .9rem; min-height: 0; }
+  .bg-body { display: grid; grid-template-columns: minmax(0, 1fr) var(--cote); gap: 14px; align-items: start; }
+  .bg-zone-plateau { margin: 0 0 0 -9px; }
+  .bg-side { padding-top: 64px; gap: 8px; }
+  .bg-side .outils { grid-auto-flow: row; }
+  .bg-side .outil { flex-direction: row; gap: 10px; min-height: 46px; }
+  #backgammon .coach { min-height: 62px; font-size: .92rem; line-height: 1.15; }
   .bg-info { display: none; }
+  .bg-jet { min-height: 50px; gap: 8px; }
+  .bg-action { min-height: 48px; font-size: 1.05rem; padding: 0 8px; }
   .de { width: 44px; height: 44px; padding: 6px; }
-  .bg-des { min-height: 48px; }
+  .de.petit { width: 38px; height: 38px; }
+  .serre .bg-des { flex-wrap: wrap; width: 82px; }
 }

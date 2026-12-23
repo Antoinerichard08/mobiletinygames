@@ -25,8 +25,10 @@ export function choisirTableau(catalogue, etat, taille, alea = Math.random) {
   let candidats = catalogue.images.filter((t) => t.taille === taille && !vus.has(t.id));
   if (!candidats.length) candidats = catalogue.images.filter((t) => !vus.has(t.id));
   if (candidats.length) return candidats[Math.floor(alea() * candidats.length)].id;
-  const ancien = etat.termines.find((t) => !aLEcran.has(t.id));
-  return ancien ? ancien.id : catalogue.images[0].id;
+  // tout a été fait : celui qu'on n'a pas revu depuis le plus longtemps (sa dernière fois compte, pas la première)
+  const derniereFois = new Map(etat.termines.map((t, i) => [t.id, i]));
+  const connus = catalogue.images.filter((t) => !aLEcran.has(t.id)).sort((a, b) => derniereFois.get(a.id) - derniereFois.get(b.id));
+  return (connus.find((t) => t.taille === taille) || connus[0] || catalogue.images[0]).id;
 }
 
 /** Un état neuf : les cinq emplacements remplis. */

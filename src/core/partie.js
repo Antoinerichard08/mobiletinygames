@@ -1,6 +1,8 @@
 // Fin de partie commune à tous les jeux : calcul des étoiles, victoires, missions, écran de résultat.
-// Les jeux appellent finirPartie() ; la route et les missions s'y branchent avec
-// definirGestionDefi() et ajouterAnalyse(), sans que les jeux aient à les connaître.
+// Les jeux appellent conclure() dès que la partie est jouée : tout est gagné et enregistré tout de suite, même si l'on
+// quitte pendant l'animation ; puis ils montrent l'écran de résultat quand ils veulent (ou finirPartie(), les deux d'un coup).
+// La route et les missions s'y branchent avec definirGestionDefi() et
+// ajouterAnalyse(), sans que les jeux aient à les connaître.
 import { ajouterVictoire } from './stockage.js';
 import { ajouterEtoiles, etoilesPartie } from './etoiles.js';
 import { annoncer } from './evenements.js';
@@ -43,12 +45,17 @@ export function recompenser(r) {
 }
 
 /**
- * À appeler par un jeu quand la partie se termine. Affiche l'écran de résultat.
+ * À appeler par un jeu dès que la partie est jouée : crédite les récompenses et renvoie de quoi montrer le résultat.
  * @param {object} r { jeu, gagne, difficulte, defi?, details?, titre?, texte?, bilan?: [{ nom, valeur, record? }] }
- * @returns {Promise<string>} l'action choisie : 'rejouer', 'carte', 'fermer'
+ * @returns {() => Promise<string>} affiche l'écran de résultat ; l'action choisie : 'rejouer', 'carte', 'fermer'
  */
-export async function finirPartie(r) {
-  const { etoiles, bonus, niveau } = recompenser(r);
+export function conclure(r) {
+  const gains = recompenser(r);
+  return () => montrerResultat(r, gains);
+}
+export const finirPartie = (r) => conclure(r)();
+
+async function montrerResultat(r, { etoiles, bonus, niveau }) {
   const { afficherResultat } = await import('./resultat.js');
   const titre = niveau?.titre || r.titre || (r.gagne ? 'Bravo !' : 'Perdu cette fois');
   const texte = niveau?.texte || r.texte || (r.gagne ? 'Vous avez gagné la partie.' : 'On refait une partie ?');

@@ -2,7 +2,7 @@
 // À chaque étape, un « projecteur » éclaire ce dont elle parle ; on avance avec « Suivant » (ou en touchant ce qui
 // est éclairé), et on peut passer le tutoriel à tout moment. Chaque visite n'est proposée qu'une fois ;
 // les menus « Options » permettent de la revoir.
-import { chargerStyle } from './outils.js';
+import { chargerStyle, typo } from './outils.js';
 import { lire, ecrire } from './stockage.js';
 import { mouvementReduit } from './mouvement.js';
 
@@ -41,7 +41,6 @@ export function placer(cible, carte, ecran, bas = false) {
 }
 
 /** Pas de retour à la ligne entre un guillemet (ou une ponctuation double) et son mot. */
-const typo = (t) => t.replace(/« /g, '«\u00a0').replace(/ ([»!?:;])/g, '\u00a0$1');
 
 let enCours = null;
 /** Arrête la visite en cours sans la noter comme vue (on quitte l'écran). */

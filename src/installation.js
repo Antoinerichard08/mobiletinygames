@@ -4,6 +4,7 @@
 //   - déjà installée : la mise à jour est cherchée tout de suite.
 import { VERSION } from './version.js';
 import { $ } from './core/outils.js';
+import { retourFerme } from './core/retour.js';
 import { animer } from './core/mouvement.js';
 
 // Dans l'APK (Capacitor), les fichiers sont déjà dans l'appli : pas de service worker ni d'installation.
@@ -48,6 +49,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 window.addEventListener('appinstalled', () => {
   invitation = null;
   installee = true;
+  garderMesDonnees();
   majZoneInstallation();
 });
 
@@ -84,6 +86,14 @@ export function demarrerCache(surNouvelle) {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (avaitDejaUnSw) surNouvelle(); // toute première visite : rien à recharger
   });
+}
+
+/** Au réveil de l'appli : une nouvelle version est cherchée sans bruit, au plus une fois par heure. */
+let derniereRecherche = Date.now();
+export function verifierMiseAJour() {
+  if (!avecCache || Date.now() - derniereRecherche < 3600000) return;
+  derniereRecherche = Date.now();
+  navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {});
 }
 
 const prete = (sw) => new Promise((ok, non) => {
@@ -132,6 +142,7 @@ function ouvrir(titre, corps) {
   f.addEventListener('click', (e) => { if (e.target === f || e.target.closest('.inst-fermer')) fermer(); });
   f.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermer(); });
   document.body.append(f);
+  retourFerme(f, fermer);
   fenetre = f;
   animer(f, [{ opacity: 0 }, { opacity: 1 }], { duration: 180 });
   animer(f.firstElementChild, [{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320 });
@@ -177,10 +188,19 @@ export function ouvrirPartage() {
   });
 }
 
+/** Une appli installée demande au téléphone de ne jamais effacer ses parties, même s'il manque de place (sans question à l'écran). */
+function garderMesDonnees() {
+  if (dejaEnAppli() || installee) navigator.storage?.persist?.().catch(() => {});
+}
+
 /** Au démarrage : arrivée par le QR code, ou redémarrage après une mise à jour. */
 export function accueillir() {
-  const avant = sessionStorage.getItem('salon.maj');
-  sessionStorage.removeItem('salon.maj');
+  garderMesDonnees();
+  let avant = null;
+  try {
+    avant = sessionStorage.getItem('salon.maj');
+    sessionStorage.removeItem('salon.maj');
+  } catch { /* stockage refusé par le navigateur : on n'annonce rien */ }
   const p = new URLSearchParams(location.search);
   const parCode = p.has('installer');
   if (parCode) {
@@ -188,7 +208,7 @@ export function accueillir() {
     p.delete('installer');
     const reste = p.toString();
     history.replaceState(null, '', location.pathname + (reste ? `?${reste}` : '') + location.hash);
-    sessionStorage.setItem('salon.maj', VERSION); // si une mise à jour arrive dans la foulée, on l'annoncera
+    try { sessionStorage.setItem('salon.maj', VERSION); } catch { /* rien */ } // si une mise à jour arrive dans la foulée, on l'annoncera
   }
   if (avant && avant !== VERSION) {
     ouvrir('C’est à jour !', `<p>Mom’s games est passé à la <b>version ${VERSION}</b>. Vos parties et votre île sont toujours là.</p>`);

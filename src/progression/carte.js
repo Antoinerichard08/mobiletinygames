@@ -2,6 +2,7 @@
 // Le jour 1 est en bas. Un seul jour est ouvert à la fois ; les suivants sont fermés mais on peut aller voir le décor.
 // Le paysage est peint par bandes, seulement près de l'écran (paysage.js), et les étapes sont créées de même, dix par
 // dix : la route peut être aussi longue qu'on veut. Ce qui vole est dans ambiance.js, ce qui bouge sur place dans vivants.js.
+import { retourFerme } from '../core/retour.js';
 import { $, chargerStyle } from '../core/outils.js';
 import { animer, attendre, pop, mouvementReduit, COURBE_REBOND } from '../core/mouvement.js';
 import { S, sprite } from '../core/tuiles.js';
@@ -63,6 +64,7 @@ function construireMonde() {
   if (!mouvementReduit()) ambiance.taille(Math.ceil(L / px), Math.ceil(H / px));
   toile.style.width = `${Math.ceil(L / px) * px}px`;
   toile.style.height = `${Math.ceil(H / px) * px}px`;
+  $('.rt-plaque small', racine).textContent = `${totalEtoilesCarte(e)} ★ sur la route`;
   dessinerHud(e);
 }
 
@@ -193,7 +195,6 @@ function suivre() {
     if (!premiere) pop(plaque, 1.06);
     ambiance.theme(t.id);
   }
-  $('small', plaque).textContent = `${totalEtoilesCarte()} ★ sur la route`;
   const y = yEcran(altitude(M.courant)) - v.scrollTop, retour = $('#rt-retour', racine);
   retour.hidden = y > 60 && y < v.clientHeight - 90;
   retour.classList.toggle('bas', y > v.clientHeight / 2);
@@ -216,6 +217,7 @@ function fenetre(html) {
     fond.className = 'sheet temp';
     fond.innerHTML = `<div class="sheet-box rt-fenetre" role="dialog" aria-modal="true">${html}</div>`;
     document.body.append(fond);
+    retourFerme(fond, () => fond.click()); // comme toucher à côté
     animer(fond.firstElementChild, [{ transform: 'translateY(50px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300 });
     fond.addEventListener('click', (ev) => {
       const b = ev.target.closest('button[data-r]');
@@ -288,6 +290,7 @@ async function arriver(derniere) {
   }
   if (!marche || !racine) return;
   await attendre(200);
+  if (!racine) return;
   const el = $('.rt-voyageuse', racine), depart = placeVoyageuse(n), but = placeVoyageuse(suite), duree = 2200, t0 = performance.now();
   viser(suite, 'smooth');
   await new Promise((fini) => {
@@ -311,10 +314,12 @@ async function arriver(derniere) {
   pop(jour(suite), 1.2);
 }
 
-function redessiner() {
-  const n = M?.courant;
+/** Tout refaire (taille de l'écran changée, jour ouvert) : on revient à son jour, ou on reste où l'on regardait. */
+function redessiner(rester = false) {
+  const v = vue(), milieu = rester === true && M ? M.hautMonde - (v.scrollTop + v.clientHeight / 2) / M.px : null;
   construireMonde();
-  if (n) viser(M.courant);
+  if (milieu === null) viser(M.courant);
+  else v.scrollTop = Math.max(0, yEcran(milieu) - v.clientHeight / 2);
   suivre();
 }
 
@@ -354,9 +359,9 @@ export default {
     $('#rt-jouer', racine).addEventListener('click', () => ouvrirJour(M.courant));
     const derniere = prendreDerniere();
     // les styles arrivent parfois après le contenu : on vise une fois la hauteur connue
-    const pret = () => { if (!racine) return; if (v.clientHeight < 50 || getComputedStyle(v).overflowY === 'visible') return requestAnimationFrame(pret); redessiner(); dernierHaut = v.scrollTop; arriver(derniere); };
+    const pret = () => { if (!racine || !v.isConnected) return; if (v.clientHeight < 50 || getComputedStyle(v).overflowY === 'visible') return requestAnimationFrame(pret); redessiner(); dernierHaut = v.scrollTop; arriver(derniere); };
     pret();
-    surRedimension = () => { if (racine) redessiner(); };
+    surRedimension = () => { if (racine) redessiner(true); };
     window.addEventListener('resize', surRedimension);
   },
 

@@ -1,10 +1,13 @@
 // Fenêtre de dialogue en bas d'écran, grosse et lisible.
 // demander() renvoie une promesse : true si l'on touche le bouton principal, false sinon.
+import { typo } from './outils.js';
 import { animer } from './mouvement.js';
+import { surRetour } from './retour.js';
 
 let fond = null;
 let terminer = null;
 let focusAvant = null;
+let oublierRetour = () => {};
 
 function construire() {
   fond = document.createElement('div');
@@ -34,8 +37,8 @@ function construire() {
 export function demander({ titre, texte = '', oui = 'OK', non = '' }) {
   if (!fond) construire();
   fermerDialogue(false);
-  fond.querySelector('#sheet-title').textContent = titre;
-  fond.querySelector('#sheet-text').textContent = texte;
+  fond.querySelector('#sheet-title').textContent = typo(titre);
+  fond.querySelector('#sheet-text').textContent = typo(texte);
   const btnOui = fond.querySelector('#sheet-yes');
   const btnNon = fond.querySelector('#sheet-no');
   btnOui.textContent = oui;
@@ -43,6 +46,7 @@ export function demander({ titre, texte = '', oui = 'OK', non = '' }) {
   btnNon.hidden = !non;
   focusAvant = document.activeElement;
   fond.hidden = false;
+  oublierRetour = surRetour(() => fermerDialogue(false));
   // la fenêtre monte du bas de l'écran
   animer(fond, [{ opacity: 0 }, { opacity: 1 }], { duration: 180 });
   animer(fond.firstElementChild, [{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320 });
@@ -60,6 +64,7 @@ export function confirmer(texte, oui) {
 export function fermerDialogue(reponse = false) {
   if (!fond || fond.hidden) return;
   fond.hidden = true;
+  oublierRetour();
   const fin = terminer;
   terminer = null;
   if (focusAvant && document.contains(focusAvant)) focusAvant.focus();

@@ -24,16 +24,20 @@ export function aleaGraine(graine) {
   };
 }
 
-/** Ajoute une feuille de style une seule fois (url absolue ou objet URL). */
-export function chargerStyle(url) {
+/** Ajoute une feuille de style une seule fois (url absolue ou objet URL) ; `prete` est appelée quand elle vient d'être chargée. */
+export function chargerStyle(url, prete = null) {
   const href = String(url);
   if (document.querySelector(`link[data-style="${href}"]`)) return;
   const lien = document.createElement('link');
   lien.rel = 'stylesheet';
   lien.href = href;
   lien.dataset.style = href;
+  if (prete) lien.addEventListener('load', prete, { once: true });
   document.head.append(lien);
 }
+
+/** La typographie française : un « : » ou un « » » ne passe jamais seul à la ligne (accepte du HTML). */
+export const typo = (html) => html.replace(/« /g, '«\u00a0').replace(/ ([»!?:;])(?=[\s<.,)]|$)/g, '\u00a0$1');
 
 /** Accord simple : pluriel(3, 'case') → « 3 cases ». */
 export function pluriel(n, mot, motPluriel = mot + 's') {

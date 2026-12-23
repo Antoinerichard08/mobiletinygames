@@ -4,7 +4,7 @@
 // on pose les constructions directement sur l'île (un fantôme, puis ✓).
 // Règles : regles.js · plan de l'archipel : plan.js · rendu : monde.js · vie : vie.js · gestes : gestes.js.
 // Graphismes : « Tiny Islands » (Majadroid, CC0), le reste dessiné pour l'appli dans le même style.
-import { $, $$, chargerStyle, pluriel } from '../core/outils.js';
+import { $, $$, chargerStyle, pluriel, typo } from '../core/outils.js';
 import { lire, ecrire } from '../core/stockage.js';
 import { solde, depenserEtoiles, ajouterEtoiles } from '../core/etoiles.js';
 import { soldePieces, ajouterPieces } from '../core/pieces.js';
@@ -98,7 +98,6 @@ function sauver() {
 // ---------- Petits morceaux d'affichage ----------
 
 /** Pas de retour à la ligne entre un guillemet (ou un point d'exclamation) et son mot. */
-const typo = (html) => html.replace(/« /g, '«\u00a0').replace(/ ([»!?:;])(?=[\s<]|$)/g, '\u00a0$1');
 
 function icone(res, taille = 20) {
   if (res === 'etoiles') return sprite(S.etoile, taille);
@@ -240,7 +239,7 @@ function etatDessin() {
     agrandir: ui.mode === 'agrandir' ? ui.agrandir : null,
     agrandirChoix: ui.mode === 'agrandir' ? ui.agrandirChoix : null,
     guide: ui.guide?.cible?.genre === 'case' ? ui.guide.cible : null,
-    saison: saison(), nuit: ui.nuit, phare: etapePhare(E), appelPhare: ui.mode === 'libre' && chapitrePret(E),
+    saison: saison(), nuit: ui.nuit, phare: etapePhare(E), appelPhare: ui.mode === 'libre' && ui.chapitrePret,
   };
 }
 
@@ -335,7 +334,7 @@ function majHeure() {
 }
 /** Au premier chapitre, Rose enchaîne : une chose faite, elle montre la suivante. */
 function suivreRose() {
-  if (ui.mode !== 'libre' || ui.fenetre) return;
+  if (!scene || ui.mode !== 'libre' || ui.fenetre) return;
   const x = rose.etape();
   if (x) return montrerGuide(x.texte, x.cible, 20000, x.humeur);
   rose.rappeler();
@@ -382,6 +381,7 @@ async function annoncerIle(n) {
   rendu.devoiler(n, temps + (choix === 'voir' ? 0.5 : 0));
   vie.oublier();
   vie.peupler(E);
+  if (!scene) return;
   if (choix === 'voir') {
     E.active = n;
     volerVers(cameraPourIle(n), 1100);
@@ -391,6 +391,7 @@ async function annoncerIle(n) {
 }
 
 async function annoncerDeblocages(avant) {
+  if (!scene) return;
   const nouveaux = [...ORDRE_BATIMENTS, ...ORDRE_DECORS].filter((t) => estDebloque(E, t) && !avant.debloques.includes(t) && !DECOUVERTE_DE[t]); // les découvertes ont leur propre annonce
   for (const t of nouveaux) {
     const def = BATIMENTS[t] || DECORS[t];
@@ -408,7 +409,7 @@ async function annoncerDeblocages(avant) {
 }
 /** L'île passe un niveau : un petit cadeau d'étoiles. */
 async function annoncerNiveau() {
-  if (toutEstOuvert()) return;
+  if (toutEstOuvert() || !scene) return;
   const c = cadeauNiveau(E);
   sauver();
   if (!c) return;
@@ -482,7 +483,9 @@ function majHud() {
   b.hidden = q === 0;
   $('#ile-ramasser .compte', scene).textContent = String(q);
   // le carnet de Rose : le chapitre et ses demandes
-  const r = rose.resume(), carnet = $('#ile-chapitre', scene);
+  const r = rose.resume();
+  ui.chapitrePret = Boolean(r?.pret);
+  const carnet = $('#ile-chapitre', scene);
   carnet.innerHTML = r ? `${ICONE.livre}<b>Chapitre ${r.chapitre}</b><span>${r.faits}/${r.total}</span>` : `${ICONE.livre}<b>Carnet</b>`;
   carnet.classList.toggle('pret', Boolean(r?.pret));
   $('#ile-carnet .alerte-rose', scene).hidden = !r?.pret;
@@ -572,6 +575,7 @@ function actionsPour(n, k) {
 
 let signatureActions = '';
 function majActions(seulementSiChange = false) {
+  if (!scene) return;
   const boite = $('#ile-actions', scene), etiquette = $('#ile-etiquette', scene);
   const sel = ui.mode === 'libre' ? ui.selection : null;
   if (!sel) {
@@ -1076,6 +1080,7 @@ function surRetour() {
  */
 function fenetre({ titre, corps, boutons = [], classe = '', large = false }) {
   const fond = $('#ile-fenetre', scene);
+  ui.fermerFenetre?.(''); // jamais deux fenêtres à la fois
   return new Promise((ok) => {
     ui.fenetre = true;
     fond.hidden = false;
@@ -1420,6 +1425,7 @@ async function fenetreRecherche(montree = null) {
   dessiner();
   fond.addEventListener('click', surClic);
   const rafraichir = setInterval(() => {
+    if (!scene) return clearInterval(rafraichir); // on a quitté l'île
     if (!E.science.enCours) return;
     if (maintenant() >= E.science.enCours.fin) return ui.fermerFenetre?.(''); // trouvé ! l'annonce arrive
     dessiner(false);
@@ -1858,6 +1864,7 @@ function accueillir() {
   if (gagnees > 0) {
     sauver();
     setTimeout(() => {
+      if (!scene) return;
       montrerGuide(`Bravo ! Vous avez gagné <b>${pluriel(gagnees, 'étoile')}</b> en jouant. De quoi construire !`, { genre: 'bouton', id: 'construire' }, 7000);
       const depart = posScene($('#ile-jouer', scene)), b = posScene($('#ile-etoiles .capsule-ic', scene));
       if (reduit()) return;

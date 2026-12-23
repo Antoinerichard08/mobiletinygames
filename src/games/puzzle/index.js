@@ -10,7 +10,9 @@ import { demander } from '../../core/dialogue.js';
 import { soldePieces, depenserPieces } from '../../core/pieces.js';
 import { modeDev } from '../../core/config.js';
 import { noterPuzzleTermine } from '../../ile/journal.js';
+import { retourFerme } from '../../core/retour.js';
 import { animer, pop, secouer, mouvementReduit, apparaitre, COURBE_REBOND } from '../../core/mouvement.js';
+import { son, vibrer } from '../../core/ambiance.js';
 import { sprite, S } from '../../core/tuiles.js';
 import {
   TAILLES, NOMS_TAILLES, etatNeuf, investir, terminer, pret, manquantes, grille, formes, bordsPiece, aimantee, melangees,
@@ -91,7 +93,7 @@ function dessinerAccueil() {
         <span class="pz-solde" aria-label="${soldeTexte()} pièces de puzzle">${icone(30)}<b>${soldeTexte()}</b> pièces</span>
         <button class="btn" id="pz-biblio">Bibliothèque${tous ? ` (${tous})` : ''}</button>
       </div>
-      <p class="pz-aide">Placez vos pièces sur le tableau de votre choix. Quand il les a toutes, assemblez-le : le tableau se révèle !</p>
+      <p class="pz-aide">Placez vos pièces sur le tableau de votre choix. Quand il les a toutes, assemblez-le\u00a0: le tableau se révèle\u00a0!</p>
       <p class="status pz-message" id="pz-message" aria-live="polite" hidden></p>
       <div class="pz-cartes">${etat.emplacements.map(carte).join('')}</div>
       <p class="pz-note">Les pièces se fabriquent à l’<b>Atelier du puzzle</b>, sur votre île. Chaque partie gagnée et chaque mission le font avancer, et l’Aventure en offre tous les 10 jours.</p>
@@ -176,7 +178,8 @@ function chemin(ctx, x, y, l, h, b) {
 async function ouvrirAssemblage(i) {
   const e = etat.emplacements[i], t = tableau(e.id);
   dire('');
-  const url = await urlNette(t, true);
+  const ecran = racine, url = await urlNette(t, true);
+  if (racine !== ecran || vue !== 'accueil') return; // on est parti ailleurs pendant le téléchargement
   if (!url) {
     const el = $(`.pz-carte[data-i="${i}"] .pz-reseau`, racine);
     if (el) el.hidden = false;
@@ -185,6 +188,7 @@ async function ouvrirAssemblage(i) {
   const image = new Image();
   image.src = url;
   await image.decode().catch(() => {});
+  if (racine !== ecran || vue !== 'accueil') return;
   const n = TAILLES[e.taille], { colonnes, lignes } = grille(n, image.naturalWidth / image.naturalHeight);
   etat.assemblages[e.id] ||= { places: [] };
   assemblage = { i, e, t, image, n, colonnes, lignes, f: formes(colonnes, lignes, e.id), ordre: melangees(n, e.id), places: etat.assemblages[e.id].places, choisie: null };
@@ -316,7 +320,8 @@ function placerPiece(el, k, depuis = null) {
   a.choisie = null;
   majCompte();
   dire('');
-  try { navigator.vibrate?.(12); } catch { /* rien */ }
+  son.pose();
+  vibrer('pose');
   if (a.places.length === a.n) {
     // c'est gagné : on l'enregistre tout de suite (rien ne se perd si l'on quitte pendant la révélation)
     a.fini = true;
@@ -324,6 +329,8 @@ function placerPiece(el, k, depuis = null) {
     terminer(etat, a.i, catalogue);
     sauver();
     noterPuzzleTermine();
+    son.victoire();
+    vibrer('fete');
     setTimeout(() => finir(a), mouvementReduit() ? 0 : 350);
   }
 }
@@ -462,7 +469,7 @@ async function finir(a) {
 
 async function dessinerBibliotheque() {
   vue = 'bibliotheque';
-  const finis = [...etat.termines].reverse();
+  const finis = [...etat.termines].reverse().filter((f, i, tous) => tous.findIndex((x) => x.id === f.id) === i); // refait : une seule fois
   racine.innerHTML = `
     <div class="pz">
       <div class="pz-haut"><button class="btn" id="pz-retour">← Puzzles</button><b class="pz-titre-biblio">Ma bibliothèque</b></div>
@@ -489,7 +496,8 @@ async function dessinerBibliotheque() {
 }
 
 async function voirTableau(t) {
-  const url = await urlNette(t, true);
+  const ecran = racine, url = await urlNette(t, true);
+  if (racine !== ecran || vue !== 'bibliotheque') return;
   const fond = document.createElement('div');
   fond.className = 'sheet temp pz-visionneuse';
   fond.innerHTML = `
@@ -501,6 +509,7 @@ async function voirTableau(t) {
       <div class="sheet-actions"><button class="btn primary">Fermer</button></div>
     </div>`;
   document.body.append(fond);
+  retourFerme(fond, () => fond.remove());
   animer(fond.firstElementChild, [{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280 });
   fond.addEventListener('click', (ev) => { if (ev.target === fond || ev.target.closest('button')) fond.remove(); });
 }
@@ -525,14 +534,19 @@ export default {
   async monter(conteneur) {
     racine = conteneur;
     racine.innerHTML = '<p class="pz-aide">Un instant…</p>';
-    await charger();
-    if (!racine) return;
+    try {
+      await charger();
+    } catch {
+      if (racine === conteneur) racine.innerHTML = '<p class="pz-aide">Les tableaux n’ont pas pu s’ouvrir. Revenez à l’accueil, puis réessayez.</p>';
+      return;
+    }
+    if (racine !== conteneur) return;
     dessinerAccueil();
     surRedim = () => {
-    if (vue !== 'assemblage' || !assemblage || !racine) return;
-    if (assemblage.tenue) assemblage.redessiner = true; // une pièce est au bout du doigt : on attend qu'elle soit lâchée
-    else dessinerAssemblage();
-  };
+      if (vue !== 'assemblage' || !assemblage || !racine || assemblage.fini) return;
+      if (assemblage.tenue) assemblage.redessiner = true; // une pièce est au bout du doigt : on attend qu'elle soit lâchée
+      else dessinerAssemblage();
+    };
     window.addEventListener('resize', surRedim);
   },
 

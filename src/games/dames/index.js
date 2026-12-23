@@ -1,10 +1,10 @@
 // Dames : affichage, animations et commandes. Règles dans moteur.js, ordinateur dans ia.js (calculé en arrière-plan).
 // On touche un pion puis la case d'arrivée, ou on le glisse ; pour une rafle, on joue chaque saut l'un après l'autre.
 // Chaque pion a une identité stable : il glisse de case en case, rien ne se téléporte.
-import { $, $$, chargerStyle, pluriel } from '../../core/outils.js';
+import { $, $$, chargerStyle, pluriel, typo } from '../../core/outils.js';
 import { lire, ecrire } from '../../core/stockage.js';
 import { confirmer, demander } from '../../core/dialogue.js';
-import { finirPartie } from '../../core/partie.js';
+import { conclure } from '../../core/partie.js';
 import { revenir } from '../../core/navigation.js';
 import { creerTravailleur } from '../../core/travail.js';
 import { animer, attendre, secouer, pop, mouvementReduit, COURBE_DOUCE } from '../../core/mouvement.js';
@@ -119,7 +119,7 @@ function texteStatut() {
 function dire(texte, bouton = null) {
   const el = $('#dm-status', racine);
   el.classList.toggle('actif', Boolean(bouton));
-  el.innerHTML = `<span>${texte}</span>${bouton ? `<button class="btn primary">${bouton[0]}</button>` : ''}`;
+  el.innerHTML = `<span>${typo(texte)}</span>${bouton ? `<button class="btn primary">${bouton[0]}</button>` : ''}`;
   if (bouton) el.querySelector('button').addEventListener('click', bouton[1]);
 }
 
@@ -332,11 +332,13 @@ async function valider(m, depuis = 0) {
     D.fini = true;
     D.resultat = 'nul';
   }
+  if (D.fini) D.duree = chrono.fin();
   sauver();
+  const montrer = D.fini ? conclurePartie() : null, ecran = racine;
   anime = true;
   dessiner(undefined, { sansGlisser: new Set([idPion]), fondus });
   await animerCoup(m, idPion, depuis, segment);
-  if (!racine) return; // on a quitté l'écran pendant le coup
+  if (racine !== ecran) return; // on a quitté l'écran pendant le coup
   // promotion : la couronne apparaît
   if (etaitPion && Math.abs(D.plateau[arrivee]) === 2) {
     const el = $(`.dm-pieces [data-cle="${idPion}"] i`, racine);
@@ -345,26 +347,16 @@ async function valider(m, depuis = 0) {
     etincelles(el, { n: 16 });
     await pop(el, 1.45);
   }
-  if (!racine) return;
+  if (racine !== ecran) return;
   anime = false;
   dessiner();
-  if (D.fini) finDePartie();
+  if (montrer) finDePartie(montrer);
   else if (D.tour === ROUGE) tourOrdinateur();
 }
 
-async function finDePartie() {
-  D.duree = chrono.fin();
-  sauver();
+/** Dès le dernier coup : la partie compte, même si l'on quitte pendant l'animation. */
+function conclurePartie() {
   const gagne = D.resultat === 'gagne';
-  if (gagne) {
-    son.victoire();
-    vibrer('fete');
-    // les pions qui restent sautent de joie
-    $$('.dm-pieces .pc.w > i', racine).forEach((el, k) => animer(el, [{ transform: 'none' }, { transform: 'translateY(-45%)', offset: 0.4 }, { transform: 'none' }],
-      { duration: 460, delay: k * 70, iterations: 2, easing: 'ease-in-out' }));
-  } else if (D.resultat === 'perdu') son.defaite();
-  await attendre(gagne ? 1200 : 700);
-  if (!racine) return;
   const textes = {
     gagne: ['Bravo !', 'Vous avez gagné la partie.'],
     perdu: ['Perdu cette fois', 'L’ordinateur a gagné. On refait une partie ?'],
@@ -372,7 +364,7 @@ async function finDePartie() {
   };
   const [titre, texte] = textes[D.resultat];
   const record = gagne ? noterRecord(`dames.${D.niveau}.${D.n}`, D.duree) : null;
-  const choix = await finirPartie({
+  return conclure({
     jeu: 'dames',
     bilan: [
       { nom: 'Pièces prises', valeur: compter(plateauInitial(D.n), ROUGE) - compter(D.plateau, ROUGE) },
@@ -391,6 +383,21 @@ async function finDePartie() {
       nul: D.resultat === 'nul',
     },
   });
+}
+
+async function finDePartie(montrer) {
+  const monJeton = jeton;
+  const gagne = D.resultat === 'gagne';
+  if (gagne) {
+    son.victoire();
+    vibrer('fete');
+    // les pions qui restent sautent de joie
+    $$('.dm-pieces .pc.w > i', racine).forEach((el, k) => animer(el, [{ transform: 'none' }, { transform: 'translateY(-45%)', offset: 0.4 }, { transform: 'none' }],
+      { duration: 460, delay: k * 70, iterations: 2, easing: 'ease-in-out' }));
+  } else if (D.resultat === 'perdu') son.defaite();
+  await attendre(gagne ? 1200 : 700);
+  if (monJeton !== jeton || !racine) return; // on a quitté, annulé ou recommencé entre-temps
+  const choix = await montrer();
   if (choix === 'rejouer') nouvelle();
   else if (choix === 'carte') revenir('niveaux');
 }

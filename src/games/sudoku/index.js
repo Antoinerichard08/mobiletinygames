@@ -1,10 +1,10 @@
 // Sudoku : affichage, animations et commandes. Les règles, la génération et les indices expliqués sont dans moteur.js.
 // Deux façons de jouer, sans réglage : toucher une case puis un chiffre, ou toucher un chiffre (il reste en main)
 // puis toutes les cases où le poser.
-import { $, $$, chargerStyle, pluriel } from '../../core/outils.js';
+import { $, $$, chargerStyle, pluriel, typo } from '../../core/outils.js';
 import { lire, ecrire } from '../../core/stockage.js';
 import { confirmer, demander } from '../../core/dialogue.js';
-import { finirPartie } from '../../core/partie.js';
+import { conclure } from '../../core/partie.js';
 import { revenir } from '../../core/navigation.js';
 import { animer, attendre, pop, secouer, mouvementReduit, COURBE_REBOND } from '../../core/mouvement.js';
 import { ICONES } from '../../core/icones.js';
@@ -29,6 +29,7 @@ let fausses = new Set(); // cases signalées par « Vérifier »
 let explication = null; // indice en cours : { i, d, genre, cases }
 let aide = false; // signaler les erreurs tout de suite
 const chrono = creerChrono();
+let partie = 0; // change à chaque grille et quand on quitte : ce qui attendait encore est oublié
 
 const cleSauvegarde = () => (options.defi ? `sudoku.defi.${options.defi.id}` : 'sudoku');
 
@@ -58,7 +59,7 @@ function dire(texte, bouton = null) {
   const el = $('#sdk-status', racine);
   if (!el) return;
   el.classList.toggle('actif', Boolean(bouton));
-  el.innerHTML = `<span>${texte || ''}</span>${bouton ? `<button class="btn primary">${bouton[0]}</button>` : ''}`;
+  el.innerHTML = `<span>${typo(texte || '')}</span>${bouton ? `<button class="btn primary">${bouton[0]}</button>` : ''}`;
   if (bouton) {
     el.querySelector('button').addEventListener('click', bouton[1]);
     animer(el, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260 });
@@ -68,14 +69,15 @@ function dire(texte, bouton = null) {
 function nouvelleGrille(niveau) {
   S.niveau = options.defi?.niveau || niveau || S.niveau;
   dire('Préparation de la grille…');
+  const ici = ++partie;
   // petit délai pour que le message s'affiche avant le calcul
   setTimeout(() => {
+    if (ici !== partie) return;
     const { grille, solution } = genererGrille(NIVEAUX[S.niveau]);
     Object.assign(S, vierge(S.niveau), { grille, solution, actuel: grille.slice(), notes: new Array(81).fill(0) });
     toutLacher();
     chrono.demarrer(0);
     sauver();
-    if (!racine) return;
     dessiner();
     dire('Touchez une case vide, puis un chiffre.');
     // les carreaux se posent en vague, du coin en haut à gauche vers le bas
@@ -359,6 +361,7 @@ async function apresCoup(pose = -1) {
       { duration: 340, delay: 180, easing: 'ease-out' });
   }
   if (!S.gagne && S.actuel.every((v, i) => v === S.solution[i])) return victoire(pose);
+  if (S.actuel.every(Boolean)) dire('<strong>La grille est pleine,</strong> mais un chiffre n’est pas à sa place.', ['Vérifier', verifier]);
   if (pose < 0) return;
   // une ligne, une colonne ou un carré complet : une vague dorée part de la case
   const finies = unitesFinies(S.actuel, pose);
@@ -392,13 +395,8 @@ async function victoire(depart) {
   sauver();
   dessiner();
   dire('<strong>Grille terminée, bravo !</strong>');
-  son.victoire();
-  vibrer('fete');
-  vague([...Array(81).keys()], depart >= 0 ? depart : 40, 60);
-  await attendre(1250);
-  if (!racine) return;
   const record = noterRecord(`sudoku.${S.niveau}`, S.duree);
-  const choix = await finirPartie({
+  const montrer = conclure({
     jeu: 'sudoku',
     gagne: true,
     difficulte: S.niveau,
@@ -411,6 +409,13 @@ async function victoire(depart) {
       record.meilleur < S.duree ? { nom: 'Votre record', valeur: dureeTexte(record.meilleur) } : { nom: 'Indices', valeur: S.indices },
     ],
   });
+  const ici = partie;
+  son.victoire();
+  vibrer('fete');
+  vague([...Array(81).keys()], depart >= 0 ? depart : 40, 60);
+  await attendre(1250);
+  if (ici !== partie) return;
+  const choix = await montrer();
   if (choix === 'rejouer') nouvelleGrille();
   else if (choix === 'carte') revenir('niveaux');
 }
@@ -551,6 +556,7 @@ export default {
   demonter() {
     if (S.grille && !S.gagne) sauver();
     chrono.fin();
+    partie++;
     racine = null;
   },
 };

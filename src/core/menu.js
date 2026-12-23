@@ -1,15 +1,19 @@
 // Le menu d'un jeu : une fenêtre qui monte du bas, avec les réglages rangés par rubriques.
 // Les réglages rares vivent ici, pour laisser toute la place au jeu.
+import { typo } from './outils.js';
 import { animer } from './mouvement.js';
+import { retourFerme } from './retour.js';
 import { ICONES } from './icones.js';
 import { lireAmbiance, reglerAmbiance, son, vibrer } from './ambiance.js';
 
 let ouvert = null;
+let oublierRetour = () => {};
 
 export function fermerMenu() {
   if (!ouvert) return;
   const f = ouvert;
   ouvert = null;
+  oublierRetour();
   document.removeEventListener('keydown', clavier);
   f.style.pointerEvents = 'none';
   animer(f, [{ opacity: 1 }, { opacity: 0 }], { duration: 160 });
@@ -32,7 +36,7 @@ function html(r, i) {
     return `<button class="mn-bascule" role="switch" aria-checked="${r.valeur}" data-r="${i}"><span><b>${r.nom}</b>${r.detail ? `<small>${r.detail}</small>` : ''}</span><i></i></button>`;
   }
   if (r.type === 'action') return `<button class="btn ${r.principal ? 'primary' : ''}" data-r="${i}">${ICONES[r.icone] || ''}${r.nom}</button>`;
-  return `<details class="mn-regles"><summary>${r.titre}</summary>${r.texte}</details>`;
+  return `<details class="mn-regles"><summary>${r.titre}</summary>${typo(r.texte)}</details>`;
 }
 
 /**
@@ -71,6 +75,7 @@ export function ouvrirMenu(titre, rubriques) {
   document.addEventListener('keydown', clavier);
   document.body.append(f);
   ouvert = f;
+  oublierRetour = retourFerme(f, fermerMenu);
   animer(f, [{ opacity: 0 }, { opacity: 1 }], { duration: 180 });
   animer(f.firstElementChild, [{ transform: 'translateY(70px)' }, { transform: 'none' }], { duration: 340 });
   f.querySelector('.mn-fermer').focus({ preventScroll: true });

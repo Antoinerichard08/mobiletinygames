@@ -115,6 +115,9 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
 - Les **pièces de puzzle** se fabriquent à l'**Atelier du puzzle**, sur l'île (il se débloque à 15 de beauté).
   Chaque partie gagnée et chaque mission du jour le font avancer, et l'Aventure offre 4 pièces tous les 10 niveaux.
 - Le **Solitaire**, les **Dames**, le **Sudoku**, le **Backgammon**, les **Bulles** et le **Puzzle** se jouent aussi téléphone tourné à l'horizontale.
+- Le bouton **Retour** du téléphone ferme d'abord la fenêtre ouverte (menu, règles, pause) avant de quitter l'écran.
+- Une partie gagnée est comptée **dès le dernier coup** : on peut quitter pendant l'animation sans rien perdre (`conclure()` dans `src/core/partie.js`).
+- Une fois l'appli installée, elle demande au téléphone de **ne jamais effacer les parties**, même s'il manque de place.
 
 ---
 
@@ -135,6 +138,7 @@ index.html, manifest.webmanifest, sw.js   l'appli et sa partie PWA
 src/app.js                                accueil, navigation (#/jeu, #/niveaux, #/niveau/N, #/ile)
 src/demarrage.js                          l'écran de démarrage (paysage du jour, barre de chargement), puis app.js
 src/core/rideau.js                        l'écran de passage aux couleurs de chaque jeu (moins d'une seconde)
+src/core/retour.js                        le bouton Retour d'Android ferme d'abord la fenêtre ouverte
 src/core/visite.js                        le tutoriel (projecteur et bulle), à l'accueil et sur l'île
 src/installation.js                       installation sur le téléphone, mises à jour, partage par QR code
 src/registre.js                           LA liste des jeux : l'accueil est généré depuis elle

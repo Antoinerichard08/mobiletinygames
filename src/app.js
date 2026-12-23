@@ -18,13 +18,13 @@ import { ICONES } from './core/icones.js';
 import { passerRideau, aUnRideau, annulerRideau } from './core/rideau.js';
 import './progression/branchement.js';
 import carte from './progression/carte.js';
-import { niveau, etat as etatAventure, niveauCourant, statut, themeDuJour } from './progression/niveaux.js';
+import { niveau, jourDe, etat as etatAventure, niveauCourant, statut, themeDuJour } from './progression/niveaux.js';
 import { liste as listeMissions } from './progression/missions.js';
 import ile, { apercuIle } from './ile/index.js';
 import { portrait } from './ile/rose.js';
 import { visiter, arreterVisite, visiteVue, noterVisite } from './core/visite.js';
 import { ouvrirMenu, rubriqueAmbiance } from './core/menu.js';
-import { accueillir, demarrerCache, installer, majZoneInstallation, ouvrirInstallation, ouvrirPartage } from './installation.js';
+import { accueillir, demarrerCache, verifierMiseAJour, installer, majZoneInstallation, ouvrirInstallation, ouvrirPartage } from './installation.js';
 
 lireModeDevDansAdresse(); // « ?dev=1 » active le mode développeur sur ce téléphone
 const app = $('#app');
@@ -175,7 +175,7 @@ function afficherAccueil() {
         <span class="ile-heros-mer">${monIle.miniature}</span>
         <span class="ile-heros-texte">
           <span class="t-name">Mon île</span>
-          <span class="t-desc">Niveau ${monIle.niveau} · beauté ${monIle.beaute} · ${soldeTexte()} ★ à dépenser</span>
+          <span class="t-desc">Niveau ${monIle.niveau} · beauté ${monIle.beaute} · ${soldeTexte()} ★ à dépenser</span>
           ${nouvelles.length ? `<span class="ile-heros-nouvelles">${nouvelles.map((x) => `<span>${x}</span>`).join('')}</span>` : `<span class="t-desc">${monIle.chapitre || 'Construisez, récoltez, agrandissez votre île.'}</span>`}
           <span class="ile-heros-bouton">Aller sur mon île</span>
         </span>
@@ -322,5 +322,15 @@ demarrerCache(() => {
 });
 
 window.addEventListener('hashchange', route);
+// L'appli reste souvent ouverte d'un jour à l'autre : au réveil, l'accueil et la route passent au nouveau jour.
+let jourAffiche = jourDe();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  verifierMiseAJour();
+  if (jourAffiche === jourDe()) return;
+  jourAffiche = jourDe();
+  const id = idDepuisAdresse();
+  if ((!id || id === 'niveaux') && !document.querySelector('#demarrage, .rideau, .visite, .sheet:not([hidden])')) route();
+});
 route();
 accueillir(); // après l'affichage : arrivée par le QR code, ou annonce d'une mise à jour
