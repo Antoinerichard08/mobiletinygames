@@ -1,4 +1,4 @@
-// La science : six ères, trente-quatre découvertes, et la Maison des savants qui les mène.
+// La science : six ères, trente-trois découvertes, et la Maison des savants qui les mène.
 // Sans dépendance au navigateur (testé avec Node) ; toutes les fonctions reçoivent l'heure `t` (ms).
 //
 // - Le SAVOIR se gagne en jouant aux autres jeux (et la Maison des savants en produit un peu, toute seule).
