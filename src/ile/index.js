@@ -18,7 +18,7 @@ import { T, S, tuile, sprite, bati, ilot } from '../core/tuiles.js';
 import { modeDev } from '../core/config.js';
 import { JEUX } from '../registre.js';
 import {
-  ILES, BATIMENTS, DECORS, AMENAGEMENTS, ORDRE_BATIMENTS, ORDRE_DECORS, RESSOURCES, NOMS_RESSOURCES,
+  ILES, BATIMENTS, DECORS, AMENAGEMENTS, ORDRE_BATIMENTS, ORDRE_DECORS, CHEMINS, FAMILLES, seSuivent, rayonDe, RESSOURCES, NOMS_RESSOURCES,
   MINUTE, migrer, cle, coord, estTerre, estCote, terrainDe, construire, ameliorer, decorer, retirer, produit, stock,
   plafond, periode, ramasser, toutRamasser, peutAmenager, amenager, acheterCase, coutCase, casesAchetables, peutAcheter, actualiser, beauteTotale,
   ilesOuvertes, estDebloque, apercu, habitants, peutPayer, manque, niveauMax, pointsCase, ouvrirTout, batisseurs,
@@ -471,7 +471,7 @@ const nouveautes = (types) => `<div class="niveau-neufs">${types.map((t) => `<sp
 function voirNouveaute(types) {
   if (!scene) return;
   const t = types.find((x) => BATIMENTS[x]) || types[types.length - 1];
-  return ouvrirBoutique({ onglet: BATIMENTS[t] ? 'batiments' : 'decors', montrer: t });
+  return ouvrirBoutique({ onglet: rayonDe(t), montrer: t });
 }
 /** L'île passe un niveau : un petit cadeau d'étoiles, et tout ce qui vient d'arriver (`nouveaux`) dans la même fenêtre. Vrai si elle s'est montrée. */
 async function annoncerNiveau(nouveaux = []) {
@@ -786,7 +786,7 @@ function decorerPres(type, bat) {
     const place = voisinsDe(...coord(k)).find(([x, y]) => peutPoser(E.iles[n], x, y, type));
     if (place) return commencerPose('decorer', type, { n, cle: cle(...place) });
   }
-  return ouvrirBoutique({ onglet: 'decors', montrer: type });
+  return ouvrirBoutique({ onglet: rayonDe(type), montrer: type });
 }
 
 async function action(id) {
@@ -1095,12 +1095,12 @@ async function confirmerPose() {
   if (p.genre === 'decorer') {
     rendu.gerbe(c.x, c.y - 0.2, 'etoiles', temps);
     rendu.texte(c.x, c.y - 0.6, `+${r.gain} beauté`, temps, '#ffe066');
-    // on garde la décoration en main si l'on peut en poser une autre
-    const gains = gainsPour(p.n, p.type);
-    if (estDebloque(E, p.type) && peutPayer(E, solde(), coutDe('decorer', p.type)) && gains.size) {
+    // un chemin, une haie… : on garde le morceau suivant en main. Une décoration se pose une par une.
+    const gains = seSuivent(p.type) ? gainsPour(p.n, p.type) : new Map();
+    if (gains.size && estDebloque(E, p.type) && peutPayer(E, solde(), coutDe('decorer', p.type))) {
       Object.assign(p, { gains, meilleur: Math.max(...gains.values()), cle: meilleureDe(p.n, gains, null, p.type) });
       majValider();
-      dire(`+${r.gain} de beauté ! Vous pouvez en poser une autre, ou toucher ✗.`);
+      $('#ile-bandeau span', scene).textContent = 'la croix pour finir';
     } else {
       sortirModePose();
       dire(`+${r.gain} de beauté !`);
@@ -1406,45 +1406,68 @@ async function fenetreBatisseurs(occupes = false) {
   }
 }
 
-/** La boutique : de grandes cartes qu'on fait défiler, par catégorie. */
+const combienSurLIle = (type) => E.iles.reduce((s, ile) => s + Object.values(ile.cases).filter((c) => c.type === type).length, 0);
+/** Une petite case de la boutique (chemins et décorations) : l'image, le nom, la beauté, le prix. */
+function article(type) {
+  const def = DECORS[type], ouvert = estDebloque(E, type), nb = combienSurLIle(type), reste = cadeauxEnReserve(E, type);
+  const prix = !ouvert ? `${ICONE.cadenas}<span>${condition(type).replace(' de l’île', '')}</span>` : estCadeau(type) ? `<b>${reste ? `${reste} à poser` : 'À l’essai'}</b>` : coutHtml(def.cout, 18);
+  return `<button class="article ${ouvert ? '' : 'verrou'} ${estCadeau(type) ? 'de-fete' : ''} ${ouvert && !peutPayer(E, solde(), def.cout) ? 'cher' : ''}" data-genre="decorer" data-type="${type}" ${ouvert ? '' : 'aria-disabled="true"'}>
+      <span class="article-image">${imageHtml(imageType(type), 58)}${nb ? `<i aria-label="${nb} sur l’île">×${nb}</i>` : ''}</span>
+      <b>${def.nom}</b><small>Beauté +${def.beaute}</small><span class="article-prix">${prix}</span>
+    </button>`;
+}
+const PROCHAINES = 10; // celles qu'on verra bientôt : pas toute la liste, ce serait décourageant
+/** Le rayon des décorations : les nouvelles, puis par familles, et enfin les prochaines à débloquer. */
+function rayonDecors(montrer) {
+  const fete = fetes.enCours(), niveau = niveauIle(E);
+  const visible = (t) => (!DECORS[t].saison || DECORS[t].saison === saison()) // de saison seulement
+    && (!estCadeau(t) || cadeauxEnReserve(E, t) || (DECORS[t].fete && fete?.id === DECORS[t].fete)); // un cadeau : gagné, ou à gagner en ce moment
+  const toutes = FAMILLES.flatMap((f) => f.types).filter(visible), acquises = toutes.filter((t) => estDebloque(E, t));
+  const neuve = (t) => (estCadeau(t) && cadeauxEnReserve(E, t)) || (DECORS[t].niveau <= niveau && DECORS[t].niveau > niveau - 3 && !combienSurLIle(t));
+  const neuves = acquises.filter(neuve), reste = acquises.filter((t) => !neuves.includes(t));
+  const quand = (t) => (DECORS[t].niveau ? DECORS[t].niveau / 10 : DECORS[t].chapitre || 1);
+  const fermees = toutes.filter((t) => !acquises.includes(t)).sort((a, b) => quand(a) - quand(b));
+  const bientot = fermees.filter((t, i) => i < PROCHAINES || t === montrer);
+  const groupe = (nom, types) => (types.length ? `<h3>${nom}</h3>${types.map(article).join('')}` : '');
+  return groupe('Nouvelles', neuves)
+    + (reste.length > 14 ? FAMILLES.map((f) => groupe(f.nom, f.types.filter((t) => reste.includes(t)))).join('') : groupe('À poser', reste))
+    + groupe('Bientôt', bientot);
+}
+
+/** Pendant le premier chapitre, « Construire » s'ouvre sur ce que Rose vient de demander. */
+function etapeBoutique() {
+  const type = rose.etape()?.type;
+  return type ? { onglet: rayonDe(type), montrer: type } : null;
+}
+/** La boutique, par rayons : de grandes cartes pour les bâtiments ; pour les chemins et les décorations, des cases qui défilent de haut en bas. */
 async function ouvrirBoutique(cible = null) {
-  ui.boutique = { onglet: cible?.onglet || ui.boutique?.onglet || 'batiments', cible: cible?.cle ? cible : null };
+  const prevu = ui.boutique?.annonce || etapeBoutique();
+  if (!cible?.onglet && prevu) cible = { ...cible, ...prevu };
+  ui.boutique = { onglet: cible?.onglet || ui.boutique?.onglet || 'batiments', cible: cible?.cle ? cible : null, hauteurs: ui.boutique?.hauteurs || {} };
   let montrer = cible?.montrer;
   const dessiner = () => {
-    const { onglet } = ui.boutique;
+    const { onglet, hauteurs } = ui.boutique, enCases = onglet === 'chemins' || onglet === 'decors';
     let cartes = '';
-    if (onglet === 'batiments' || onglet === 'decors') {
-      const liste = onglet === 'batiments' ? ORDRE_BATIMENTS : ORDRE_DECORS;
+    if (onglet === 'chemins' || onglet === 'decors') {
+      cartes = onglet === 'chemins' ? CHEMINS.map(article).join('') : rayonDecors(montrer);
+    } else if (onglet === 'batiments') {
       // ce qu'on peut bâtir d'abord ; ce qui viendra plus tard ensuite, dans l'ordre de l'histoire
-      const fete = fetes.enCours();
-      const rang = (type) => {
-        const def = BATIMENTS[type] || DECORS[type];
-        if (estCadeau(type)) return -1;
-        if (estDebloque(E, type)) return def.niveau && !E.iles.some((ile) => Object.values(ile.cases).some((c) => c.type === type)) ? -def.niveau / 1000 : 0; // les dernières gagnées, jamais posées : devant
-        return def.niveau ? def.niveau / 10 : def.chapitre || 1;
-      };
-      for (const type of [...liste].sort((a, b) => rang(a) - rang(b))) {
-        const bat = BATIMENTS[type], def = bat || DECORS[type], ouvert = estDebloque(E, type);
-        if (def.saison && def.saison !== saison()) continue; // de saison seulement
-        if (estCadeau(type) && !cadeauxEnReserve(E, type) && !(def.fete && fete?.id === def.fete)) continue; // un cadeau : gagné, ou à gagner en ce moment
-        const cout = bat ? bat.cout[0] : def.cout;
-        const nb = E.iles.reduce((s, ile) => s + Object.values(ile.cases).filter((c) => c.type === type).length, 0);
-        if (bat?.unique && nb) {
+      const rang = (type) => (estDebloque(E, type) ? 0 : BATIMENTS[type].chapitre || 1);
+      for (const type of [...ORDRE_BATIMENTS].sort((x, y) => rang(x) - rang(y))) {
+        const def = BATIMENTS[type], ouvert = estDebloque(E, type), cout = def.cout[0], nb = combienSurLIle(type);
+        if (def.unique && nb) {
           cartes += `<button class="carte construit" data-unique="${type}">
             <span class="carte-image">${imageHtml(imageType(type), 84)}</span><span class="carte-nom">${def.nom}</span>
             <span class="carte-desc">${def.desc}</span><span class="carte-prix"><b>Déjà sur l’île</b></span></button>`;
           continue;
         }
-        const infos = bat
-          ? [`${ICONE.etoile}<span>Beauté ${bat.base}+</span>`, `${ICONE.horloge}<span>${duree(dureeChantier(type, 1, E))}</span>`]
-          : [`${ICONE.etoile}<span>Beauté ${def.beaute}+</span>`];
-        cartes += `<button class="carte ${ouvert ? '' : 'verrou'} ${estCadeau(type) ? 'de-fete' : ''} ${ouvert && !peutPayer(E, solde(), cout) ? 'cher' : ''}" data-genre="${bat ? 'construire' : 'decorer'}" data-type="${type}" ${ouvert ? '' : 'aria-disabled="true"'}>
+        cartes += `<button class="carte ${ouvert ? '' : 'verrou'} ${ouvert && !peutPayer(E, solde(), cout) ? 'cher' : ''}" data-genre="construire" data-type="${type}" ${ouvert ? '' : 'aria-disabled="true"'}>
           <span class="carte-image">${imageHtml(imageType(type), 84)}</span>
           <span class="carte-nom">${def.nom}</span>
-          <span class="carte-infos">${infos.map((i) => `<span>${i}</span>`).join('')}</span>
+          <span class="carte-infos"><span>${ICONE.etoile}<span>Beauté ${def.base}+</span></span><span>${ICONE.horloge}<span>${duree(dureeChantier(type, 1, E))}</span></span></span>
           <span class="carte-desc">${def.desc}</span>
           ${nb ? `<span class="carte-nb">${nb} sur l’île</span>` : ''}
-          <span class="carte-prix">${ouvert && estCadeau(type) ? `<b>${cadeauxEnReserve(E, type) ? `${cadeauxEnReserve(E, type)} à poser` : 'À l’essai'}</b>` : ouvert ? coutHtml(cout, 20) : `${ICONE.cadenas}<span>${condition(type)}</span>`}</span>
+          <span class="carte-prix">${ouvert ? coutHtml(cout, 20) : `${ICONE.cadenas}<span>${condition(type)}</span>`}</span>
         </button>`;
       }
     } else {
@@ -1468,11 +1491,20 @@ async function ouvrirBoutique(cible = null) {
     }
     const corps = $('#ile-fenetre .panneau-corps', scene);
     corps.innerHTML = `<div class="onglets" role="tablist">
-        ${[['batiments', 'Bâtiments'], ['decors', 'Décorations'], ['ile', 'L’île']].map(([id, nom]) => `<button role="tab" data-onglet="${id}" aria-selected="${id === onglet}">${nom}</button>`).join('')}
+        ${[['batiments', 'Bâtiments'], ['chemins', 'Chemins'], ['decors', 'Décorations'], ['ile', 'L’île']].map(([id, nom]) => `<button role="tab" data-onglet="${id}" aria-selected="${id === onglet}">${nom}</button>`).join('')}
       </div>
-      <div class="rayon"><button class="defiler gauche" data-defiler="-1" aria-label="Voir les précédents">${ICONE.gauche}</button>
+      ${enCases ? `<div class="cases">${cartes}</div>` : `<div class="rayon"><button class="defiler gauche" data-defiler="-1" aria-label="Voir les précédents">${ICONE.gauche}</button>
         <div class="cartes">${cartes}</div>
-        <button class="defiler droite" data-defiler="1" aria-label="Voir les suivants">${ICONE.droite}</button></div>`;
+        <button class="defiler droite" data-defiler="1" aria-label="Voir les suivants">${ICONE.droite}</button></div>`}`;
+    const entrer = (els) => { if (!reduit()) els.forEach((c, i) => c.animate([{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, delay: i * (enCases ? 14 : 35), easing: 'ease-out', fill: 'backwards' })); };
+    if (enCases) {
+      const cases = $('.cases', corps), voulue = montrer && $(`.article[data-type="${montrer}"]`, cases), dans = (c) => c.offsetTop - cases.offsetTop;
+      montrer = null;
+      voulue?.classList.add('cherchee');
+      cases.scrollTop = voulue ? dans(voulue) - (cases.clientHeight - voulue.offsetHeight) / 2 : hauteurs[onglet] || 0; // sinon, là où on l'avait laissé
+      cases.addEventListener('scroll', () => { hauteurs[onglet] = cases.scrollTop; }, { passive: true });
+      return entrer([...cases.children].filter((c) => dans(c) + c.offsetHeight > cases.scrollTop && dans(c) < cases.scrollTop + cases.clientHeight));
+    }
     const rayon = $('.cartes', corps);
     const majDefiler = () => {
       $('.defiler.gauche', corps).disabled = rayon.scrollLeft < 8;
@@ -1484,7 +1516,7 @@ async function ouvrirBoutique(cible = null) {
     montrer = null;
     if (cherchee) { cherchee.classList.add('cherchee'); rayon.scrollLeft = cherchee.offsetLeft - rayon.offsetLeft - 60; majDefiler(); }
     // seules les cartes visibles entrent en scène, l'une après l'autre
-    if (!reduit()) [...rayon.children].filter((c) => c.offsetLeft - rayon.offsetLeft + c.offsetWidth > rayon.scrollLeft && c.offsetLeft - rayon.offsetLeft < rayon.scrollLeft + rayon.clientWidth).forEach((c, i) => c.animate([{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, delay: i * 35, easing: 'ease-out', fill: 'backwards' }));
+    entrer([...rayon.children].filter((c) => c.offsetLeft - rayon.offsetLeft + c.offsetWidth > rayon.scrollLeft && c.offsetLeft - rayon.offsetLeft < rayon.scrollLeft + rayon.clientWidth));
   };
   const libres = batisseursLibres(E), bourse = [['etoiles', etoilesTexte()], ...RESSOURCES.map((r) => [r, modeDev() ? '∞' : E.ressources[r]])];
   const entete = `<div class="bourse">${bourse.map(([r, v]) => `<span>${icone(r, 24)}<b>${v}</b></span>`).join('')}<button data-special="batisseurs" class="${libres ? '' : 'occupes'}" aria-label="Bâtisseurs libres : ${libres} sur ${batisseurs(E)}">${sprite(S.habitant(3, 3), 26)}<b>${libres}/${batisseurs(E)}</b></button></div>`;
@@ -1500,7 +1532,7 @@ async function ouvrirBoutique(cible = null) {
     if (s) { ui.fermerFenetre(''); ui.apresBoutique = s.dataset.special; return; }
     const unique = e.target.closest('[data-unique]');
     if (unique) return dire(`« ${nomDe(unique.dataset.unique)} » est déjà sur l’île : touchez-le pour l’améliorer.`);
-    const carte = e.target.closest('.carte[data-type]');
+    const carte = e.target.closest('.carte[data-type], .article[data-type]');
     if (!carte) return;
     const { genre, type } = carte.dataset;
     if (!estDebloque(E, type)) {
@@ -2217,7 +2249,7 @@ export default {
     fetes = creerCalendrier({
       etat: () => E, scene: () => scene, fenetre, fermer: () => ui.fermerFenetre?.(''), guider: montrerGuide, jouer: fenetreJouer, sauver, majHud,
       confettis: () => { for (const dx of [-2, 0, 2]) rendu.gerbe(cam.x + dx, cam.y - 1, 'confettis', temps + 0.2); son.nouveau(); vibrer(30); },
-      preparerBoutique: () => { ui.boutique = { onglet: 'decors' }; },
+      preparerBoutique: (type) => { ui.boutique = { ...ui.boutique, annonce: { onglet: 'decors', montrer: type } }; },
       poser: (type) => commencerPose('decorer', type),
     });
     const crediter = ({ etoiles = 0, pieces = 0 }) => { if (etoiles) ajouterEtoiles(etoiles, 'ile'); if (pieces) ajouterPieces(pieces, 'ile'); };

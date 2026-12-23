@@ -1,6 +1,7 @@
 // L'île et les autres jeux (journal), les niveaux à conditions, les couleurs, le troc, les saisons, les raccords.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as regles from '../src/ile/regles.js';
 import { existsSync } from 'node:fs';
 import {
   BATIMENTS, DECORS, ORDRE_BATIMENTS, ORDRE_DECORS, MODERNISABLES, TEINTES, VICTOIRES_NIVEAU, MINUTE, etatVide, cle, coord, terrainDe, niveauMax, construire, ameliorer,
@@ -173,4 +174,16 @@ test('saisons et soir', () => {
   assert.equal(nuit(12), 0);
   assert.equal(nuit(23), 1);
   assert.ok(nuit(20) > 0 && nuit(20) < 1);
+});
+
+test('la boutique : chaque décoration a son rayon, une seule fois, et seuls les chemins restent en main', () => {
+  const rangees = [...regles.CHEMINS, ...regles.FAMILLES.flatMap((f) => f.types)];
+  assert.deepEqual([...rangees].sort(), Object.keys(regles.DECORS).sort());
+  assert.deepEqual([...rangees].sort(), [...regles.ORDRE_DECORS].sort());
+  for (const t of Object.keys(regles.DECORS)) {
+    assert.equal(regles.rayonDe(t), regles.CHEMINS.includes(t) ? 'chemins' : 'decors', t);
+    if (regles.seSuivent(t)) assert.ok(regles.CHEMINS.includes(t), `${t} se pose à la suite : au rayon des chemins`);
+  }
+  assert.deepEqual(['chemin', 'haie', 'rails', 'banc', 'statue', 'pont'].map(regles.seSuivent), [true, true, true, false, false, false]);
+  assert.equal(regles.rayonDe('maison'), 'batiments');
 });

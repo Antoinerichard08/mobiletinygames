@@ -1,7 +1,7 @@
 // Rose, la voisine qui guide : son portrait animé, son carnet (les demandes du chapitre en cours), l'aide,
 // la fête à la fin de chaque chapitre. Elle ne connaît l'écran que par les outils que index.js lui donne.
 import { $, pluriel } from '../core/outils.js';
-import { BATIMENTS, DECORS, TEINTES, ILES, NOMS_RESSOURCES, ilesOuvertes, cle, coord, estTerre, terrainDe, voisinsDe, verrouNiveau, dejaConstruit, peutPayer } from './regles.js';
+import { BATIMENTS, DECORS, TEINTES, ILES, NOMS_RESSOURCES, ilesOuvertes, cle, coord, estTerre, terrainDe, voisinsDe, verrouNiveau, dejaConstruit, peutPayer, rayonDe } from './regles.js';
 import { NB_CHAPITRES, JEUX_CAMPAGNE, buts, pret, finie, chapitreActuel, terminerChapitre, donner, changerJeu } from './campagne.js';
 import { ERES, DECOUVERTE_DE, DECOUVERTES, connait } from './science.js';
 import { imageType } from './peintre.js';
@@ -18,7 +18,7 @@ const AIDE = [
   ['Je n’ai plus de bois, de pierre ou de blé', 'Touchez les bulles au-dessus des bâtiments pour ramasser. Abattre une forêt ou casser des rochers en donne aussi. Et les bateaux échangent ce que vous avez en trop.', 'troc', 'Voir le troc'],
   ['C’est long, un chantier…', 'Chaque partie gagnée fait avancer vos chantiers de 30 minutes. Vous pouvez aussi toucher le bâtiment puis « Finir », contre quelques étoiles.', 'jouer'],
   ['À quoi sert le savoir ?', 'Chaque partie jouée en donne. Dans la Maison des savants, il devient des découvertes : de nouveaux bâtiments, des récoltes plus rapides… Quand tout est découvert, la ville change d’ère !', 'recherche', 'Voir les découvertes'],
-  ['Comment relier les chemins ?', 'Posez-les côte à côte : ils se joignent tout seuls, comme les pavés, les haies, les barrières et les étangs. Un bâtiment au-dessus d’un chemin s’y raccorde aussi.', 'decors', 'Voir les chemins'],
+  ['Comment relier les chemins ?', 'Posez-les côte à côte : ils se joignent tout seuls, comme les pavés, les haies, les barrières et les étangs. Un bâtiment au-dessus d’un chemin s’y raccorde aussi.', 'chemins', 'Voir les chemins'],
   ['Comment avoir plus de beauté ?', 'Chaque bâtiment aime certains voisins : touchez-le puis « Infos » pour savoir lesquels. Quand vous posez, le nombre sur la case est la beauté gagnée.', null],
   ['Comment revenir en arrière ?', 'Aucun souci : touchez le bâtiment, puis « Déplacer » (c’est gratuit) ou « Retirer » (tout vous est rendu).', null],
   ['Où trouver des pièces de puzzle ?', 'L’Atelier du puzzle en fabrique, même quand l’appli est fermée. L’Aventure, les voisins et le musée en offrent. Et la boutique en vend contre des étoiles, chaque jour.', 'pieces', 'La boutique'],
@@ -148,7 +148,7 @@ export function creerRose(o) {
       return o.boutique({ onglet: 'batiments', montrer: b.type });
     }
     if (b.t === 'habitants') return o.boutique({ onglet: 'batiments', montrer: 'maison' });
-    if (b.type || b.types) return o.boutique({ onglet: 'decors', montrer: b.type || b.types[0] });
+    if (b.type || b.types) return o.boutique({ onglet: rayonDe(b.type || b.types[0]), montrer: b.type || b.types[0] });
     o.guider('Améliorez vos bâtiments, et posez des décorations à côté de ce qu’elles aiment : le nombre sur la case est la beauté gagnée.', { genre: 'bouton', id: 'construire' }, 10000);
   }
   function montrerEau() {
@@ -185,7 +185,8 @@ export function creerRose(o) {
     if (suite === 'musee') return o.musee();
     if (suite === 'pieces') return o.boutiquePieces();
     if (suite === 'maisons') return o.boutique({ onglet: 'batiments', montrer: Object.keys(BATIMENTS).find((t) => BATIMENTS[t].jeu && !dejaConstruit(E(), t)) || 'salon' });
-    if (suite === 'decors') return o.boutique({ onglet: 'decors', montrer: 'chemin' });
+    if (suite === 'chemins') return o.boutique({ onglet: 'chemins', montrer: 'chemin' });
+    if (suite === 'decors') return o.boutique({ onglet: 'decors' });
   }
 
   function nouveautesHtml(x) {
@@ -246,7 +247,7 @@ export function creerRose(o) {
     const TEXTES = {
       hameau: 'Commençons par une cabane de bûcheron, près des arbres. Touchez « Construire ».',
       maison: 'Une maison, maintenant ! Touchez « Construire », puis « Maison ».',
-      chemin: 'Et si on traçait un petit chemin ? Il est dans « Construire », « Décorations ».',
+      chemin: 'Et si on traçait un petit chemin ? Il est dans « Construire », « Chemins ».',
     };
     const cout = b.type ? (BATIMENTS[b.type]?.cout[0] || DECORS[b.type].cout) : null;
     if (cout && !peutPayer(E(), o.etoiles(), cout)) {
@@ -255,7 +256,7 @@ export function creerRose(o) {
       if (k) return { texte: `Il nous faut un peu de bois : touchez ${ile.terrain[k] === 'buisson' ? 'ce buisson, puis « Débroussailler »' : 'ces arbres, puis « Abattre »'}.`, cible: { genre: 'case', n: 0, cle: k }, humeur: 'montre' };
     }
     if (b.t === 'parties') return { texte: 'Jouons une partie ! C’est en jouant qu’on gagne des étoiles pour bâtir.', cible: { genre: 'bouton', id: 'jouer' } };
-    return { texte: TEXTES[b.type || b.types?.[0]] || b.texte, cible: { genre: 'bouton', id: 'construire' }, humeur: 'montre' };
+    return { texte: TEXTES[b.type || b.types?.[0]] || b.texte, type: b.type || b.types?.[0], cible: { genre: 'bouton', id: 'construire' }, humeur: 'montre' };
   }
 
   return { carnet, aide, montrer, feterChapitre, rappeler, etape, resume: () => { const l = buts(E()); return finie(E()) ? null : { chapitre: E().campagne.chapitre, faits: l.filter((b) => b.ok).length, total: l.length, pret: pret(E()) }; } };

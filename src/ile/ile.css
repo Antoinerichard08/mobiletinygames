@@ -509,6 +509,34 @@ html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior:
 .carte.verrou .carte-prix { background: linear-gradient(180deg, #8a93a6, #5a6274); border-top-color: #2a3142; color: #fff; text-shadow: var(--contour); gap: 6px; flex-wrap: nowrap; padding-inline: 8px; }
 .carte.verrou .carte-prix svg { width: 20px; height: 20px; flex: none; }
 
+/* les chemins et les décorations : de petites cases, plusieurs par ligne, qui défilent de haut en bas */
+.cases {
+  flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 10px;
+  overflow-y: auto; overscroll-behavior: contain; padding: 2px 4px 16px 2px; margin-block: -2px -12px; scrollbar-width: thin; scrollbar-color: #c99a5b transparent;
+}
+.panneau .cases h3 { grid-column: 1 / -1; margin: 6px 0 -2px; font-size: 1.25rem; line-height: 1.2; text-align: left; color: #6e3205; text-shadow: none; }
+.panneau .cases h3:first-child { margin-top: 0; }
+.article {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 3px 3px 0; border-radius: 15px; border: 3px solid #c99a5b; background: #fff8e8;
+  box-shadow: 0 3px 0 #c99a5b; color: #3a2410; cursor: pointer; text-align: center; overflow: hidden; font-weight: 400;
+}
+.article.cherchee { border-color: #f2a33a; box-shadow: 0 0 0 4px rgba(255, 190, 60, .6), 0 3px 0 #c99a5b; }
+.article-image { position: relative; width: 100%; height: 62px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 10px; background: radial-gradient(circle at 50% 45%, #a9d98b, #6fb552); }
+.article-image i { position: absolute; right: 4px; top: 4px; padding: 1px 7px; border-radius: 999px; background: #fff8e8; color: #2f7a16; font: 700 .9rem/1.3 var(--font-body); }
+.article > b { font-size: .95rem; line-height: 1.1; margin-top: 2px; }
+.article > small { font-size: .85rem; line-height: 1.2; color: #6e4a20; margin-bottom: 2px; }
+.article-prix {
+  margin: auto -3px 0; align-self: stretch; min-height: 32px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px; padding: 4px 3px;
+  background: linear-gradient(180deg, #8ef05a, #3a9b1c); border-top: 3px solid #1d5a0a; font-size: .95rem; line-height: 1.15;
+}
+.article-prix .prix { background: rgba(255, 255, 255, .92); }
+.article-prix > b { color: #fff; text-shadow: var(--contour); }
+.article.cher .article-prix { background: linear-gradient(180deg, #f4e4c4, #e2c68f); border-top-color: #a07a4a; }
+.article.verrou { cursor: default; }
+.article.verrou .article-image > * { filter: grayscale(1) brightness(.7); }
+.article.verrou .article-prix { background: linear-gradient(180deg, #8a93a6, #5a6274); border-top-color: #2a3142; color: #fff; text-shadow: var(--contour); flex-wrap: nowrap; }
+.article.verrou svg { width: 17px; height: 17px; flex: none; }
+
 /* jouer */
 .jeux { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .jeu {
@@ -556,6 +584,7 @@ html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior:
   .gros-bouton .gb-ic { font-size: 32px; }
 }
 @container scene (max-height: 400px) {
+  .cases { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
   .jeux { grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .jeu { padding: 6px; flex-direction: row; text-align: left; gap: 8px; }
   .jeu .attentes { justify-content: flex-start; }
@@ -596,8 +625,8 @@ html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior:
   @keyframes ile-tourne { to { transform: rotate(360deg); } }
   .hud-toast.montre { animation: ile-toast .3s cubic-bezier(.34, 1.56, .64, 1); }
   @keyframes ile-toast { from { transform: translate(-50%, -12px) scale(.9); opacity: 0; } }
-  .rond, .gros-bouton, .action-rond, .gros, .carte, .jeu, .petit-bouton, .defiler { transition: transform .1s; }
-  .rond:active:not(:disabled), .gros-bouton:active, .action:active .action-rond, .gros:active:not(:disabled), .carte:active, .jeu:active, .petit-bouton:active { transform: scale(.93); }
+  .rond, .gros-bouton, .action-rond, .gros, .carte, .article, .jeu, .petit-bouton, .defiler { transition: transform .1s; }
+  .rond:active:not(:disabled), .gros-bouton:active, .action:active .action-rond, .gros:active:not(:disabled), .carte:active, .article:active, .jeu:active, .petit-bouton:active { transform: scale(.93); }
 }
 @media (prefers-reduced-motion: reduce) { .appel { animation: none; outline: 4px solid #ffd23f; } }
 

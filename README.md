@@ -72,6 +72,9 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
   - On se promène en faisant **glisser le doigt** ; on peut zoomer en écartant deux doigts.
   - **Construire** (en bas à droite) : choisissez un bâtiment, il apparaît sur l'île en transparence. Touchez une
     case entourée (le chiffre, c'est la beauté gagnée ; la meilleure case est en or), puis la coche verte ✓.
+  - Dans « Construire », un onglet pour les **bâtiments**, un pour les **chemins** (barrières, haies, pont, rails…), un pour les **décorations** :
+    elles sont rangées par familles, plusieurs par ligne, et défilent de haut en bas. Une décoration se pose une seule fois ; un chemin reste
+    en main pour continuer, jusqu'à la croix.
   - **Touchez un bâtiment** : son nom s'affiche et des boutons ronds apparaissent en bas (Infos, Améliorer,
     Ramasser, Finir, Déplacer, Retirer). Touchez une forêt pour l'abattre, des rochers pour les casser, l'herbe
     pour planter ou creuser un étang.

@@ -380,6 +380,22 @@ export const ORDRE_DECORS = [
   'fusees', 'coeur', 'lapin', 'cloche', 'muguet', 'bouquet', 'balancelle', 'gramophone', 'fanions', 'lampions', 'fantome', 'chaudron', 'traineau', 'cadeaux',
   'aquarium', 'trophee', 'voliere', 'corbeille', 'chevalet', 'palette',
 ];
+/** Le rayon « Chemins » : tout ce qui se pose à la suite (et le pont, qui les prolonge). On en garde un en main après l'avoir posé, pas les décorations. */
+export const seSuivent = (type) => Boolean(DECORS[type]?.raccord);
+export const CHEMINS = ['chemin', 'barriere', 'pont', 'paves', 'haie', 'muret', 'rails'];
+/** Le rayon « Décorations », par familles. Une nouvelle décoration va dans l'une d'elles (testé). */
+export const FAMILLES = [
+  { nom: 'Le jardin', types: ['fleurs', 'buisson', 'pots', 'champignons', 'tulipes', 'rosiers', 'lavande', 'tournesols', 'brouette', 'charrette', 'topiaire', 'arche', 'tonnelle', 'epouvantail', 'nain'] },
+  { nom: 'Les arbres', types: ['arbre', 'automne', 'sapin', 'cerisier', 'palmier', 'cabane', 'lanternes', 'etoiles'] },
+  { nom: 'Les animaux', types: ['ruche', 'nichoir', 'vasque', 'niche', 'paon', 'licorne'] },
+  { nom: 'Sur l’étang', types: ['nenuphars', 'mare', 'barque', 'jet'] },
+  { nom: 'Au village', types: ['puits', 'panneau', 'boite', 'banc', 'lampadaire', 'reverbere', 'velo', 'lessive', 'coq', 'horloge', 'kiosque', 'statue', 'chatpierre', 'rose', 'doree', 'fontaine2', 'minuscule'] },
+  { nom: 'Pour s’amuser', types: ['pique', 'parasol', 'transat', 'hamac', 'moulinet', 'balancoire', 'toboggan', 'feu', 'sable', 'longuevue', 'manege', 'roue'] },
+  { nom: 'Les inventions', types: ['cadran', 'montgolfiere', 'telegraphe', 'auto', 'antenne', 'panneaux', 'eolienne', 'robot', 'bulle'] },
+  { nom: 'Saisons, fêtes et cadeaux', types: ORDRE_DECORS.filter((t) => DECORS[t].saison || estCadeau(t)) },
+];
+/** Dans quel onglet de « Construire » se trouve un bâtiment ou une décoration. */
+export const rayonDe = (type) => (BATIMENTS[type] ? 'batiments' : CHEMINS.includes(type) ? 'chemins' : 'decors');
 /** Les couleurs de toit : gratuites, on en change quand on veut. chapitre : quand elles arrivent. */
 export const TEINTES = {
   '': { nom: 'D’origine', chapitre: 1, couleur: '#b4705a' },
