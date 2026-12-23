@@ -830,7 +830,7 @@ html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior:
 .vignette.neuve::after { content: ""; position: absolute; right: -5px; top: -5px; width: 16px; height: 16px; border-radius: 50%; background: #ff3b30; border: 2px solid #fff; }
 .vignette .points { position: absolute; left: 5px; top: 5px; display: grid; gap: 2px; }
 .points u { width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .35); }
-.p-0 { display: none; } .p-1 { background: #f07a50; } .p-2 { background: #8d68c0; } .p-3 { background: #3a458c; } .p-4 { background: #fbe6f2; } .p-5 { background: #f7c433; }
+.p-0 { display: none; } .p-corail { background: #f07a50; } .p-lagon { background: #2f9da3; } .p-citron { background: #c5cf3a; } .p-lilas { background: #8d68c0; } .p-jade { background: #3f9d58; } .p-rose { background: #e68fae; } .p-3 { background: #3a458c; } .p-4 { background: #fbe6f2; } .p-5 { background: #f7c433; }
 .panneau .livre-page p { margin: 0 0 6px; }
 .livre-page h4 { margin: 0 0 4px; font-family: var(--font-display); font-weight: 400; font-size: 1.4rem; line-height: 1.1; }
 .page-haut { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; margin-bottom: 6px; }

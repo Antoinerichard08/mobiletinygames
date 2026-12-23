@@ -46,7 +46,7 @@ export function creerLivre(o) {
     robe = depart ? plusBelle(choisi) : premiere(choisi);
     const vignette = (id) => {
       const vu = connu(e, id), p = page(e, id);
-      return `<button class="vignette r-${POISSONS[id].rare} ${vu ? '' : 'a-trouver'} ${id === choisi ? 'choisie' : ''} ${e.nature.neufs[id] ? 'neuve' : ''}" data-poisson="${id}" aria-label="${vu ? POISSONS[id].nom : 'À découvrir'}"><span class="${vu ? '' : 'inconnu'}">${imagePoisson(id, 48, vu ? premiere(id) : 0)}</span><b>${vu ? POISSONS[id].nom : '?'}</b><small>${vu ? (p?.max ? enCm(p.max) : '—') : ''}</small>${vu && robesVues(e, id) > 1 ? `<i class="points">${COLORIS.map((c, i) => (p?.c[i] ? `<u class="p-${i}"></u>` : '')).join('')}</i>` : ''}</button>`;
+      return `<button class="vignette r-${POISSONS[id].rare} ${vu ? '' : 'a-trouver'} ${id === choisi ? 'choisie' : ''} ${e.nature.neufs[id] ? 'neuve' : ''}" data-poisson="${id}" aria-label="${vu ? POISSONS[id].nom : 'À découvrir'}"><span class="${vu ? '' : 'inconnu'}">${imagePoisson(id, 48, vu ? premiere(id) : 0)}</span><b>${vu ? POISSONS[id].nom : '?'}</b><small>${vu ? (p?.max ? enCm(p.max) : '—') : ''}</small>${vu && robesVues(e, id) > 1 ? `<i class="points">${COLORIS.map((c, i) => (p?.c[i] ? `<u class="p-${i === 1 || i === 2 ? POISSONS[id].teintes[i - 1] : i}"></u>` : '')).join('')}</i>` : ''}</button>`;
     };
     const dessiner = () => {
       const c = $('.panneau-corps', fond);
