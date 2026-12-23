@@ -5,6 +5,9 @@
 // Ce qui tombe atterrit dans cinq bocaux (× 3 sur les bords) ; un ricochet réussi vaut × 1,5 ; cinq tirs réussis
 // d'affilée dorent les bocaux (× 2 pendant trois tirs). Petits sons dans sons.js.
 // L'animation ne tourne que lorsque quelque chose bouge.
+//
+// L'écran : le jeu prend toute la place. Les bulles restantes et la jauge de bonus sont dessinées sur le lanceur ;
+// le score et les étoiles n'apparaissent, dans un ruban en haut, qu'aux grands moments (montrerMoment).
 import { $, chargerStyle, pluriel } from '../../core/outils.js';
 import { lire, ecrire } from '../../core/stockage.js';
 import { demander } from '../../core/dialogue.js';
@@ -17,10 +20,11 @@ import { modeDev } from '../../core/config.js';
 import {
   LARGEUR, SQ, RANGEES_MAX, DEPART, ANGLE_MIN, ANGLE_MAX, centre, cloner, cases, trajectoire, resoudre, reussi,
   debordement, couleursPresentes, nbPoussins, points, charge, SEUIL_BONUS, reussite, multiplicateur, BONUS_RESTE,
-  nbFruits, changerCameleons, BOCAUX, bocalDe, pointsChute, SERIE_OR, TIRS_OR, descendre, rangeesPlafond,
+  nbFruits, changerCameleons, reglerDepart, DEPART_Y, BOCAUX, bocalDe, pointsChute, SERIE_OR, TIRS_OR, descendre, rangeesPlafond,
 } from './moteur.js';
 import { genererNiveau, meilleurCoup, etoilesNiveau, niveauPourDefi } from './generateur.js';
 import { PALETTE, dessinerBulle, dessinerPoussin, fabriquerFond, reglerSymboles } from './rendu.js';
+import { ICONES } from '../../core/icones.js';
 import { son, reglerSons, reveillerSons } from './sons.js';
 
 chargerStyle(new URL('./bulles.css', import.meta.url));
@@ -29,15 +33,18 @@ const usine = creerTravailleur(new URL('./generateur-worker.js', import.meta.url
   ? { niveau: genererNiveau(d.n) }
   : { coup: meilleurCoup(d.plateau, d.courante, d.suivante, d.objectif) }));
 
-const HAUTEUR = DEPART.y + 3.6; // hauteur du terrain, en unités (les bocaux tout en bas)
-const BOCAL_Y = DEPART.y + 2.15; // le haut des bocaux
+const SOUS_LANCEUR = 4.1; // la place du lanceur et des bocaux, sous le point de départ
+const HAUTEUR_MIN = DEPART_Y + SOUS_LANCEUR;
+const PLUS_BAS = 7; // sur un écran haut, le lanceur descend d'autant (au plus)
+let HAUTEUR = HAUTEUR_MIN; // hauteur du terrain, en unités (les bocaux tout en bas)
+let BOCAL_Y = DEPART_Y + 2.5; // le haut des bocaux
 const VITESSE = 0.05; // unités par milliseconde
 const TIRS_OFFERTS = 5;
 const OBJECTIFS = { vider: 'Videz le plateau', liberer: 'Libérez les poussins', cueillir: 'Faites tomber les cerises' };
 const BONUS = {
   bombe: { nom: 'Bombe', prix: 3, aide: 'Elle fait sauter tout ce qui l’entoure.' },
-  arc: { nom: 'Arc-en-ciel', prix: 3, aide: 'Elle prend la couleur du plus grand groupe touché.' },
-  feu: { nom: 'Boule de feu', prix: 4, aide: 'Elle traverse tout jusqu’en haut.' },
+  arc: { nom: 'Arc-en-ciel', court: 'Arc', prix: 3, aide: 'Elle prend la couleur du plus grand groupe touché.' },
+  feu: { nom: 'Boule de feu', court: 'Feu', prix: 4, aide: 'Elle traverse tout jusqu’en haut.' },
 };
 const ETOILE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.9 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z"/></svg>';
 
@@ -55,7 +62,9 @@ let anim = null, dernier = 0;
 let prochain = null;
 let dejaFabrique = null; // le dernier niveau fabriqué, pour rejouer sans attendre
 let surRedim = null;
-let observateur = null; // surveille la hauteur du score et des commandes (styles chargés, message plus long…)
+let observateur = null; // surveille la hauteur des commandes (styles chargés, texte agrandi…)
+let origine = { x: 0, y: 0 }; // le coin du terrain dans l'écran, en pixels
+let finMoment = 0; // le ruban du score se referme
 let impact = null; // { x, y, t0 } : la bulle vient de se poser, ses voisines tremblent comme de la gelée
 let eclatsBocaux = []; // l'heure du dernier bonbon tombé dans chaque bocal (il s'illumine)
 let descente = null; // { t0 } : le plafond vient de descendre (le plateau glisse doucement)
@@ -120,80 +129,99 @@ async function commencer(n) {
   S.suivante = nouvelleCouleur();
   sauver();
   enCours = false;
+  peindreFond();
   dessinerHud();
   dessiner();
   if (!options.defi) preparer(n + 1); // le suivant se prépare pendant qu'on joue
   const premier = n === 1 && !options.defi && !profil.scores[1];
   await panneauDebut(premier);
-  dire(premier ? 'Posez le doigt sur le jeu pour viser.' : '');
+  if (racine && S) montrerMoment('', 2200); // on montre une fois où sont les étoiles
+  dire(premier ? 'Posez le doigt sur le jeu pour viser, levez-le pour tirer.' : '');
 }
 
 // ---------- Dessin ----------
 
 const px = (u) => u * echelle;
 
-/** La largeur du plateau pour que tout tienne dans l'écran : le score au-dessus, les commandes en dessous. */
-function largeurIdeale() {
-  const zone = $('.bl-zone', racine);
-  const paysage = matchMedia('(orientation: landscape) and (max-height: 560px)').matches;
-  const haut = zone.getBoundingClientRect().top + window.scrollY;
-  // à la verticale, les bonus et les boutons sont sous le plateau ; à l'horizontale, à côté
-  const cote = $('.bl-side', racine);
-  const dessous = paysage ? 0 : cote.offsetHeight + 10;
-  // et la marge de la page sous le dernier bouton (sinon l'écran défile de quelques pixels)
-  let marge = 0;
-  for (let n = zone.parentElement; n && n !== document.documentElement; n = n.parentElement) {
-    const s = getComputedStyle(n);
-    marge += (parseFloat(s.paddingBottom) || 0) + (parseFloat(s.marginBottom) || 0) + (parseFloat(s.borderBottomWidth) || 0);
-  }
-  const hauteurDispo = window.innerHeight - haut - dessous - marge - 4;
-  return Math.min(zone.clientWidth || 340, 560, Math.max(200, (hauteurDispo * LARGEUR) / HAUTEUR));
+/** Le terrain prend toute la place entre le haut de l'écran et les bonus (à l'horizontale : toute la hauteur, au milieu). */
+function mesurer() {
+  const scene = $('.bl-scene', racine), L = scene.clientWidth || 360, H = scene.clientHeight || 640;
+  const paysage = L > H * 1.1;
+  const haut = paysage ? 6 : $('.bl-haut', racine).offsetHeight, bas = paysage ? 6 : $('.bl-bas', racine).offsetHeight;
+  const dispo = H - haut - bas;
+  const e = Math.max(8, Math.min(L / LARGEUR, 640 / LARGEUR, dispo / HAUTEUR_MIN, paysage ? (L - 300) / LARGEUR : Infinity));
+  const plus = Math.max(0, Math.min(PLUS_BAS, dispo / e - HAUTEUR_MIN));
+  return { L, H, e, plus, x: Math.round((L - LARGEUR * e) / 2), y: Math.round(haut + (dispo - (HAUTEUR_MIN + plus) * e) * 0.45), paysage };
 }
-/** Recalcule le plateau si la place a changé (score et commandes dessinés, message plus long…). */
+/** Recalcule le terrain si la place a changé. */
 function ajuster() {
   if (!racine || !toile) return;
-  if (Math.abs(largeurIdeale() - parseFloat(toile.style.width || 0)) < 2) return;
+  const m = mesurer();
+  if (Math.abs(m.e - echelle) < 0.05 && m.x === origine.x && m.y === origine.y && parseFloat(toile.style.height) === m.H) return;
   dimensionner();
   dessiner();
 }
 
 function dimensionner() {
-  const largeur = largeurIdeale();
-  echelle = largeur / LARGEUR;
+  const m = mesurer();
+  echelle = m.e;
+  origine = { x: m.x, y: m.y };
+  if (!volante) reglerDepart(DEPART_Y + m.plus);
+  HAUTEUR = DEPART.y + SOUS_LANCEUR;
+  BOCAL_Y = DEPART.y + 2.5;
   dpr = Math.min(2, window.devicePixelRatio || 1);
-  toile.style.width = `${largeur}px`;
-  toile.style.height = `${HAUTEUR * echelle}px`;
-  $('.bl-zone', racine).style.setProperty('--bl-l', `${largeur}px`);
-  toile.width = Math.round(largeur * dpr);
-  toile.height = Math.round(HAUTEUR * echelle * dpr);
-  fond = fabriquerFond(largeur, HAUTEUR * echelle, dpr);
+  toile.style.width = `${m.L}px`;
+  toile.style.height = `${m.H}px`;
+  toile.width = Math.round(m.L * dpr);
+  toile.height = Math.round(m.H * dpr);
+  const scene = $('.bl-scene', racine);
+  scene.classList.toggle('paysage', m.paysage);
+  scene.style.setProperty('--bl-cote', `${m.x}px`);
+  scene.style.setProperty('--bl-message', `${m.H - m.y - px(DEPART.y - 3.6)}px`);
+  peindreFond();
+}
+/** Le décor change tous les 10 niveaux (ou tous les 10 jours, sur la route). */
+function peindreFond() {
+  const n = options.defi?.numero || S?.n || 1;
+  fond = fabriquerFond(toile.width / dpr, toile.height / dpr, dpr, Math.floor((n - 1) / 10), { x: origine.x, l: px(LARGEUR), y: origine.y, h: px(HAUTEUR) });
 }
 
 function dessinerLanceur(t) {
   const x = px(DEPART.x), y = px(DEPART.y);
-  // socle en sucre d'orge
+  // le socle : un nid doré, et autour la jauge qui se remplit jusqu'au prochain bonus offert
   ctx.beginPath();
-  ctx.ellipse(x, y + px(1.25), px(2.6), px(0.75), 0, 0, Math.PI * 2);
-  const g = ctx.createLinearGradient(x - px(2.6), 0, x + px(2.6), 0);
-  g.addColorStop(0, '#FFD84A'); g.addColorStop(0.5, '#FFF2A8'); g.addColorStop(1, '#F2A81D');
+  ctx.ellipse(x, y + px(1.35), px(2.1), px(0.5), 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(20, 10, 60, .28)';
+  ctx.fill();
+  const g = ctx.createLinearGradient(x, y - px(1.9), x, y + px(1.9));
+  g.addColorStop(0, '#FFF6CF'); g.addColorStop(0.5, '#FFD04A'); g.addColorStop(1, '#E08E12');
+  ctx.beginPath();
+  ctx.arc(x, y, px(1.75), 0, Math.PI * 2);
   ctx.fillStyle = g;
   ctx.fill();
-  ctx.strokeStyle = '#B86E00';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  // flèche de visée
-  const angle = visee?.angle ?? Math.PI / 2;
+  ctx.beginPath();
+  ctx.arc(x, y, px(1.32), 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(70, 35, 120, .85)';
+  ctx.fill();
+  const plein = S ? Math.min(1, S.jauge / SEUIL_BONUS) : 0;
+  if (plein > 0) {
+    ctx.beginPath();
+    ctx.arc(x, y, px(1.54), -Math.PI / 2, -Math.PI / 2 + plein * Math.PI * 2);
+    ctx.strokeStyle = '#FF4F9A';
+    ctx.lineWidth = px(0.3);
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+  }
+  // la pointe qui montre où l'on vise
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(-angle + Math.PI / 2);
-  ctx.fillStyle = '#FFF';
-  ctx.strokeStyle = '#B86E00';
-  ctx.lineWidth = 2;
+  ctx.rotate(-(visee?.angle ?? Math.PI / 2) + Math.PI / 2);
   ctx.beginPath();
-  ctx.moveTo(-px(0.6), -px(1.15)); ctx.lineTo(0, -px(2.4)); ctx.lineTo(px(0.6), -px(1.15));
+  ctx.moveTo(-px(0.62), -px(1.68)); ctx.quadraticCurveTo(0, -px(1.95), px(0.62), -px(1.68)); ctx.lineTo(0, -px(2.65));
   ctx.closePath();
+  ctx.fillStyle = '#FFE58A';
   ctx.fill();
-  ctx.stroke();
   ctx.restore();
   if (S && !volante) {
     if (S.courante.tir) {
@@ -204,27 +232,41 @@ function dessinerLanceur(t) {
     }
     dessinerBulle(ctx, x, y, px(1), S.courante, t, dpr);
   }
-  if (S) {
-    // bulle suivante, à gauche, et la petite flèche d'échange
-    const sx = px(DEPART.x - 5), sy = px(DEPART.y + 0.6);
-    ctx.beginPath();
-    ctx.arc(sx, sy, px(0.95), 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, .25)';
-    ctx.fill();
-    dessinerBulle(ctx, sx, sy, px(0.75), S.suivante, t, dpr);
-    ctx.strokeStyle = 'rgba(255, 255, 255, .85)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(sx + px(2.3), sy - px(0.2), px(0.8), Math.PI * 1.1, Math.PI * 1.9);
-    ctx.stroke();
+  if (!S) return;
+  // à gauche, la bulle suivante (on la touche pour échanger) ; à droite, combien il en reste
+  const gx = px(DEPART.x - 5.6), dx = px(DEPART.x + 5.6), cy = px(DEPART.y + 0.35), restantes = Math.max(0, S.tirs - S.utilises), peu = restantes <= 3;
+  const rond = (cx, remplir) => {
+    ctx.beginPath(); ctx.arc(cx, cy, px(1.32), 0, Math.PI * 2);
+    ctx.fillStyle = remplir; ctx.fill();
+    ctx.lineWidth = px(0.17); ctx.strokeStyle = 'rgba(255, 255, 255, .92)'; ctx.stroke();
+  };
+  rond(gx, 'rgba(40, 20, 90, .45)');
+  dessinerBulle(ctx, gx, cy, px(0.86), S.suivante, t, dpr);
+  rond(dx, peu ? '#E23B4E' : 'rgba(40, 20, 90, .62)');
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff';
+  ctx.font = `700 ${px(restantes > 99 ? 1.15 : 1.5)}px "Atkinson Hyperlegible", sans-serif`;
+  ctx.fillText(restantes, dx, cy + px(0.08));
+  // les petites flèches de l'échange
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = px(0.19);
+  ctx.lineCap = 'round';
+  const fx = px(DEPART.x - 3.3), r = px(0.62);
+  for (const [a, sens] of [[Math.PI * 1.1, 1], [Math.PI * 0.1, 1]]) {
+    ctx.beginPath(); ctx.arc(fx, cy, r, a, a + Math.PI * 0.72); ctx.stroke();
+    const f = a + Math.PI * 0.72 * sens, ex = fx + Math.cos(f) * r, ey = cy + Math.sin(f) * r;
+    ctx.beginPath(); ctx.moveTo(ex + Math.cos(f) * px(0.3), ey + Math.sin(f) * px(0.3) - px(0.05)); ctx.lineTo(ex, ey); ctx.lineTo(ex - Math.cos(f) * px(0.32), ey - Math.sin(f) * px(0.32) - px(0.05) * Math.sign(Math.cos(f))); ctx.stroke();
   }
+  ctx.lineCap = 'butt';
 }
 
 /** Longueur de la ligne de visée (unités) : complète au début, puis de plus en plus courte. */
 function longueurGuide() {
   if (profil.viseeLongue) return Infinity;
-  if (options.defi) return { facile: 16, moyen: 11, difficile: 8 }[options.defi.niveau] || 11;
-  return S.n <= 3 ? Infinity : S.n <= 10 ? 16 : S.n <= 25 ? 12 : 9;
+  const recul = DEPART.y - DEPART_Y; // le lanceur est plus bas : la ligne s'allonge d'autant
+  if (options.defi) return recul + ({ facile: 16, moyen: 11, difficile: 8 }[options.defi.niveau] || 11);
+  return S.n <= 3 ? Infinity : recul + (S.n <= 10 ? 16 : S.n <= 25 ? 12 : 9);
 }
 
 /**
@@ -273,12 +315,12 @@ function dessiner(t = performance.now()) {
   if (!ctx) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (fond) ctx.drawImage(fond, 0, 0);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, origine.x * dpr, origine.y * dpr); // (0, 0) : le coin du terrain
   if (!S) return;
   // ligne à ne pas dépasser
   const yLimite = px(1 + (RANGEES_MAX - 1) * SQ - 1);
   ctx.setLineDash([px(0.5), px(0.5)]);
-  ctx.strokeStyle = 'rgba(255, 255, 255, .35)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, .3)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(0, yLimite);
@@ -346,28 +388,47 @@ function dessinerPlafond(glisse = 0) {
 
 /** Les cinq bocaux du bas : ce qui tombe dedans rapporte × 3, × 2, × 1, × 2, × 3 (en or : le double). */
 function dessinerBocaux(t) {
-  const n = BOCAUX.length, l = LARGEUR / n, haut = BOCAL_Y, bas = HAUTEUR - 0.1;
-  const dore = S?.or > 0;
+  const n = BOCAUX.length, l = LARGEUR / n, haut = BOCAL_Y, bas = HAUTEUR - 0.15;
+  const dore = S?.or > 0, TEINTES = { 1: '255, 255, 255', 2: '120, 205, 255', 3: '255, 130, 190' };
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `700 ${px(1.1)}px "Atkinson Hyperlegible", sans-serif`;
   for (let k = 0; k < n; k++) {
-    const x0 = k * l + 0.22, x1 = (k + 1) * l - 0.22;
+    const x0 = k * l + 0.3, x1 = (k + 1) * l - 0.3, m = (x0 + x1) / 2;
     const eclat = eclatsBocaux[k] && t - eclatsBocaux[k] < 350 ? 1 - (t - eclatsBocaux[k]) / 350 : 0;
+    const teinte = dore ? '255, 205, 50' : TEINTES[BOCAUX[k]];
+    // le verre, un peu évasé
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(px(x0), px(haut), px(x1 - x0), px(bas - haut), [px(0.25), px(0.25), px(0.6), px(0.6)]);
-    else ctx.rect(px(x0), px(haut), px(x1 - x0), px(bas - haut));
-    ctx.fillStyle = dore ? `rgba(255, 205, 50, ${0.55 + eclat * 0.4})` : `rgba(255, 255, 255, ${0.16 + eclat * 0.5})`;
+    ctx.moveTo(px(x0), px(haut));
+    ctx.lineTo(px(x0 + 0.16), px(bas - 0.5));
+    ctx.quadraticCurveTo(px(x0 + 0.2), px(bas), px(x0 + 0.75), px(bas));
+    ctx.lineTo(px(x1 - 0.75), px(bas));
+    ctx.quadraticCurveTo(px(x1 - 0.2), px(bas), px(x1 - 0.16), px(bas - 0.5));
+    ctx.lineTo(px(x1), px(haut));
+    ctx.closePath();
+    const v = ctx.createLinearGradient(0, px(haut), 0, px(bas));
+    v.addColorStop(0, `rgba(${teinte}, ${0.16 + eclat * 0.5})`);
+    v.addColorStop(1, `rgba(${teinte}, ${(dore ? 0.95 : 0.62) + eclat * 0.3})`);
+    ctx.fillStyle = v;
     ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = dore ? '#FFF2A0' : 'rgba(255, 255, 255, .75)';
+    ctx.fillStyle = 'rgba(255, 255, 255, .5)'; // un reflet
+    ctx.fillRect(px(x0 + 0.45), px(haut + 0.35), px(0.18), px(0.62));
+    // le bord arrondi du bocal
+    ctx.beginPath();
+    ctx.moveTo(px(x0 - 0.05), px(haut)); ctx.lineTo(px(x1 + 0.05), px(haut));
+    ctx.lineCap = 'round';
+    ctx.lineWidth = px(0.26);
+    ctx.strokeStyle = dore ? '#FFE98A' : 'rgba(255, 255, 255, .92)';
     ctx.stroke();
-    const texte = `× ${BOCAUX[k] * (dore ? 2 : 1)}`, cx = px((x0 + x1) / 2), cy = px((haut + bas) / 2 + 0.05);
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = dore ? '#9A5A00' : 'rgba(74, 30, 122, .8)';
-    ctx.strokeText(texte, cx, cy);
-    ctx.fillStyle = dore ? '#FFFBE0' : '#fff';
-    ctx.fillText(texte, cx, cy);
+    ctx.lineCap = 'butt';
+    const cy = px((haut + bas) / 2 + 0.12);
+    ctx.font = `700 ${px(1.02)}px "Atkinson Hyperlegible", sans-serif`;
+    ctx.lineWidth = px(0.2);
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = dore ? '#9A5A00' : 'rgba(62, 30, 110, .75)';
+    const texte = `×${BOCAUX[k] * (dore ? 2 : 1)}`;
+    ctx.strokeText(texte, px(m), cy);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(texte, px(m), cy);
   }
 }
 
@@ -579,14 +640,14 @@ function bulleBonus(delai) {
 
 function angleVers(ev) {
   const r = toile.getBoundingClientRect();
-  const x = (ev.clientX - r.left) / echelle, y = (ev.clientY - r.top) / echelle;
+  const x = (ev.clientX - r.left - origine.x) / echelle, y = (ev.clientY - r.top - origine.y) / echelle;
   if (y > DEPART.y - 0.8) return null; // trop bas : pas de tir
   return Math.min(ANGLE_MAX, Math.max(ANGLE_MIN, Math.atan2(DEPART.y - y, x - DEPART.x)));
 }
 function surSuivante(ev) {
   const r = toile.getBoundingClientRect();
-  const x = (ev.clientX - r.left) / echelle, y = (ev.clientY - r.top) / echelle;
-  return Math.hypot(x - (DEPART.x - 5), y - (DEPART.y + 0.6)) < 1.8 || Math.hypot(x - DEPART.x, y - DEPART.y) < 1.4;
+  const x = (ev.clientX - r.left - origine.x) / echelle, y = (ev.clientY - r.top - origine.y) / echelle;
+  return Math.hypot(x - (DEPART.x - 5), y - (DEPART.y + 0.35)) < 2.3 || Math.hypot(x - DEPART.x, y - DEPART.y) < 1.4;
 }
 
 function tirer(angle) {
@@ -664,8 +725,9 @@ async function atterrir() {
   ev.reveles.forEach(({ r, c }) => { const q = centre(r, c); particules(q.x, q.y, '#FFFFFF', 6); });
   // série : chaque tir réussi d'affilée rapporte un peu plus
   S.serie = reussite(ev) ? (S.serie || 0) + 1 : 0;
-  const gain = points(ev, S.serie, { rebonds, or: orActif });
+  const gain = points(ev, S.serie, { rebonds, or: orActif }), avant = etoilesAtteintes(S.score);
   S.score += gain;
+  const grandCoup = ev.tombees.length >= 5 || ev.eclatees.length >= 6;
   if (rebonds && reussite(ev)) texteVolant(c0.x, c0.y + 1.6, 'Ricochet ! × 1,5', '#9BE7FF', 1.2);
   // bocaux en or : cinq tirs réussis d'affilée, et ils comptent double pendant trois tirs
   if (S.or > 0) S.or--;
@@ -716,6 +778,9 @@ async function atterrir() {
   if (S.reserve?.k !== undefined && !couleursPresentes(S.plateau).includes(S.reserve.k)) S.reserve = nouvelleCouleur();
   sauver();
   dessinerHud();
+  // le ruban du score ne sort qu'aux grands moments : une étoile de plus, un très beau coup
+  if (etoilesAtteintes(S.score) > avant) { montrerMoment(['', 'Première étoile !', 'Deuxième étoile !', 'Troisième étoile !'][etoilesAtteintes(S.score)], 3200, avant); son.bonus(); }
+  else if (grandCoup) montrerMoment('', 2200);
   demarrer();
   enCours = false;
   if (reussi(S.plateau, S.objectif)) return victoire();
@@ -732,6 +797,7 @@ async function victoire() {
   for (const [r, c, b] of [...cases(S.plateau)]) { if (b.type === 'plafond') continue; const q = centre(r, c); tomber(q.x, q.y, b, Math.random() * 300); S.plateau[r][c] = null; }
   demarrer();
   const restantes = Math.max(0, S.tirs - S.utilises);
+  montrerMoment('', 60000); // le bonus de fin se compte sous nos yeux
   if (restantes) {
     texteVolant(LARGEUR / 2, 11, 'Bonus de fin !', '#FFE14D', 1.8);
     const montrees = Math.min(restantes, 12);
@@ -739,7 +805,7 @@ async function victoire() {
     for (let i = 0; i < montrees; i++) {
       vols.push(bulleBonus(300 + i * (mouvementReduit() ? 0 : 160)).then(() => {
         S.score += BONUS_RESTE * (i === montrees - 1 ? restantes - montrees + 1 : 1);
-        dessinerHud();
+        dessinerMoment();
       }));
     }
     demarrer();
@@ -825,7 +891,7 @@ function choixPanneau(el) {
 }
 
 async function panneauDebut(premier) {
-  const titre = options.defi ? `Aventure · niveau ${options.defi.numero}` : `Niveau ${S.n}`;
+  const titre = options.defi ? `Jour ${options.defi.numero}` : `Niveau ${S.n}`;
   const objectif = `${OBJECTIFS[S.objectif]}${S.objectif === 'liberer' ? ` (${pluriel(S.poussinsDepart, 'poussin')})` : S.objectif === 'cueillir' ? ` (${pluriel(S.fruitsDepart, 'cerise')})` : ''}`;
   const speciales = new Set([...cases(S.plateau)].map(([, , b]) => (b.type !== 'bulle' ? b.type : b.k2 !== undefined ? 'bicolore' : b.mystere ? 'mystere' : b.glace ? 'glace' : b.plus ? 'plus' : b.cameleon ? 'cameleon' : '')).filter(Boolean));
   const AIDE = {
@@ -859,7 +925,7 @@ function panneauFin({ gagne, etoiles, score, meilleur, nouveauRecord, raison, re
   const titre = !gagne ? 'Presque !' : etoiles === 3 ? 'Parfait !' : etoiles === 2 ? 'Bravo !' : 'Gagné !';
   const boutons = options.defi
     ? `<button class="bl-rond" data-r="rejouer"><span class="ic">↻</span><span>Rejouer</span></button>
-       <button class="bl-rond grand" data-r="carte"><span class="ic">▶</span><span>Retour à la carte</span></button>`
+       <button class="bl-rond grand" data-r="carte"><span class="ic">▶</span><span>Continuer la route</span></button>`
     : gagne
       ? `<button class="bl-rond" data-r="rejouer"><span class="ic">↻</span><span>Rejouer pour faire mieux</span></button>
          <button class="bl-rond grand" data-r="suivant"><span class="ic">▶</span><span>Niveau suivant</span></button>
@@ -905,6 +971,8 @@ async function pause() {
   if (enCours || !S) return;
   const el = panneau(`
     <h3 class="bl-titre-panneau">Pause</h3>
+    <p class="bl-objectif-panneau">${options.defi ? `Jour ${options.defi.numero}` : `Niveau ${S.n}`} · ${OBJECTIFS[S.objectif]}</p>
+    ${rubanHtml()}
     <div class="bl-menu">
       <button class="bl-ligne-menu primaire" data-r="reprendre">Reprendre</button>
       <button class="bl-ligne-menu" data-r="recommencer">Recommencer le niveau</button>
@@ -961,7 +1029,7 @@ async function indice() {
   if (enCours || !S) return;
   if (S.courante.tir === 'feu') return dire('La boule de feu traverse tout : visez là où il y a le plus de bonbons.');
   dire('Je cherche un bon tir…');
-  const { coup } = await usine.calculer({ genre: 'conseil', plateau: S.plateau, courante: S.courante, suivante: S.suivante, objectif: S.objectif });
+  const { coup } = await usine.calculer({ genre: 'conseil', plateau: S.plateau, courante: S.courante, suivante: S.suivante, objectif: S.objectif, depart: DEPART.y });
   if (!racine || !S || !coup) return;
   S.indices++;
   sauver();
@@ -1005,68 +1073,70 @@ async function choisirNiveau(direct = false) {
   commencer(Number(r));
 }
 
-function dessinerHud() {
-  if (!racine) return;
-  const hud = $('#bl-hud', racine);
-  if (!S) { hud.innerHTML = ''; return; }
-  const restantes = Math.max(0, S.tirs - S.utilises);
-  const max = Math.max(S.paliers[2] * 1.15, S.score, 1);
-  const pos = (v) => `${Math.min(100, (v / max) * 100)}%`;
-  const etoiles = etoilesNiveau(S, S.score, S.offerts);
-  const objectif = S.objectif === 'liberer'
-    ? `Poussins : <b>${S.poussinsDepart - nbPoussins(S.plateau)} / ${S.poussinsDepart}</b>`
-    : S.objectif === 'cueillir'
-      ? `Cerises : <b>${S.fruitsDepart - nbFruits(S.plateau)} / ${S.fruitsDepart}</b>`
-      : OBJECTIFS.vider;
-  hud.innerHTML = `
-    <div class="bl-barre">
-      <span class="bl-pastille">${options.defi ? 'Aventure' : `Niveau ${S.n}`}</span>
-      <span class="bl-progres" aria-label="Score ${S.score}, ${etoiles} étoile${etoiles > 1 ? 's' : ''}">
-        <i style="width:${pos(S.score)}"></i>
-        ${[S.paliers[1] * 0.5, S.paliers[1], S.paliers[2]].map((v, k) => `<span class="bl-repere ${S.score >= v && (k > 0 || S.score > 0) ? 'on' : ''}" style="left:${pos(v)}">${ETOILE_SVG}</span>`).join('')}
-      </span>
-      <button class="bl-pause" id="bl-pause" aria-label="Pause">II</button>
-    </div>
-    <div class="bl-infos">
-      <p class="bl-objectif">${objectif}${S.plafond ? `<span class="bl-plafond ${S.avantDescente <= 2 ? 'proche' : ''}">Plafond : ${pluriel(S.avantDescente, 'tir')}</span>` : ''}</p>
-      <p class="bl-score"><b>${S.score}</b> pts${multiplicateur(S.serie || 0) > 1 ? ` <span class="bl-serie">× ${multiplicateur(S.serie).toLocaleString('fr-FR')}</span>` : ''}${S.or > 0 ? ` <span class="bl-or">or × 2</span>` : ''}</p>
-      <p class="bl-tirs ${restantes <= 3 ? 'peu' : ''}" aria-label="${restantes} bulles restantes"><b>${restantes}</b><span>bulles</span></p>
-    </div>
-    <span class="bl-jauge" aria-label="Bonus offert bientôt"><i style="width:${Math.min(100, (S.jauge / SEUIL_BONUS) * 100)}%"></i></span>`;
-  $('#bl-pause', racine).addEventListener('click', pause);
-  $('#bl-annuler', racine).disabled = !S.historique?.length;
-  const prixTexte = (p) => (modeDev() ? '∞' : `${p} ★`);
-  $('#bl-bonus', racine).innerHTML = Object.entries(BONUS).map(([k, b]) => `
-    <button class="bl-booster" data-bonus="${k}" aria-label="${b.nom}, ${prixTexte(b.prix)}">
-      <canvas width="64" height="64" data-dessin="${k}"></canvas><span>${b.nom}</span><small>${prixTexte(b.prix)}</small>
-    </button>`).join('');
-  $('#bl-bonus', racine).querySelectorAll('canvas').forEach((c) => {
-    const k = c.dataset.dessin, g = c.getContext('2d');
-    dessinerBulle(g, 32, 32, 26, { tir: k }, 0);
+/** Combien des trois étoiles le score a déjà atteintes. */
+const reperes = () => [S.paliers[1] * 0.5, S.paliers[1], S.paliers[2]];
+const etoilesAtteintes = (score) => reperes().filter((v) => score >= v && score > 0).length;
+
+/** Le score, la barre et ses trois étoiles (dans le ruban des grands moments, et dans la pause). */
+function rubanHtml(titre = '') {
+  const max = Math.max(S.paliers[2] * 1.08, S.score, 1), pos = (v) => `${Math.min(100, (v / max) * 100)}%`;
+  return `<div class="bl-ruban"><p>${titre ? `<strong>${titre}</strong>` : ''}<span><b>${S.score}</b> points</span></p>
+    <span class="bl-progres"><i style="width:${pos(S.score)}"></i>${reperes().map((v) => `<span class="bl-repere ${S.score >= v && S.score > 0 ? 'on' : ''}" style="left:${pos(v)}">${ETOILE_SVG}</span>`).join('')}</span></div>`;
+}
+function dessinerMoment(titre = '') {
+  const el = $('#bl-moment', racine);
+  if (el && S) el.innerHTML = rubanHtml(titre);
+}
+/** Fait descendre le ruban du score un instant. `etoile` : combien d'étoiles étaient allumées avant (la suivante saute). */
+function montrerMoment(titre, duree, etoile = null) {
+  const el = $('#bl-moment', racine);
+  if (!el || !S) return;
+  dessinerMoment(titre);
+  el.classList.add('la');
+  clearTimeout(finMoment);
+  finMoment = setTimeout(() => el.classList.remove('la'), duree);
+  if (etoile === null) return;
+  el.querySelectorAll('.bl-repere.on').forEach((r2, k) => {
+    if (k >= etoile) animer(r2.firstElementChild, [{ transform: 'scale(0) rotate(-120deg)' }, { transform: 'scale(1.9) rotate(12deg)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 750, delay: 260, easing: COURBE_REBOND, fill: 'backwards' });
   });
 }
 
+function dessinerHud() {
+  if (!racine) return;
+  const but = $('#bl-but', racine);
+  if (!S) { but.innerHTML = ''; return; }
+  // en haut, seulement ce dont on a besoin pour jouer : ce qu'il reste à libérer ou à cueillir, et le plafond
+  const reste = S.objectif === 'liberer' ? `<span>Poussins</span> <b>${S.poussinsDepart - nbPoussins(S.plateau)}/${S.poussinsDepart}</b>`
+    : S.objectif === 'cueillir' ? `<span>Cerises</span> <b>${S.fruitsDepart - nbFruits(S.plateau)}/${S.fruitsDepart}</b>` : '';
+  but.innerHTML = `${reste ? `<p class="bl-pilule">${reste}</p>` : ''}${S.plafond ? `<p class="bl-pilule plafond ${S.avantDescente <= 2 ? 'proche' : ''}"><span>Plafond dans</span> <b>${pluriel(S.avantDescente, 'tir')}</b></p>` : ''}`;
+  toile.setAttribute('aria-label', `Plateau de bonbons, ${Math.max(0, S.tirs - S.utilises)} bulles restantes, ${S.score} points. Posez le doigt pour viser, levez-le pour tirer.`);
+  if ($('#bl-moment', racine).classList.contains('la')) dessinerMoment();
+  $('#bl-annuler', racine).disabled = !S.historique?.length;
+  for (const el of racine.querySelectorAll('[data-bonus]')) $('small', el).textContent = modeDev() ? '∞' : `${BONUS[el.dataset.bonus].prix} ★`;
+}
+
 function construire() {
+  const outil = (id, icone, nom) => `<button class="bl-outil" id="${id}"><span class="bl-ic">${icone}</span><span>${nom}</span></button>`;
   racine.innerHTML = `
-    <div class="bl-body">
-      <div class="bl-hud" id="bl-hud"></div>
-      <div class="bl-zone">
-        <canvas class="bl-toile" aria-label="Plateau de bonbons. Posez le doigt pour viser, levez-le pour tirer."></canvas>
-        <p class="bl-chargement" id="bl-chargement" hidden>Je prépare les bonbons…</p>
-        <p class="status" id="bl-status" aria-live="polite"></p>
+    <div class="bl-scene">
+      <canvas class="bl-toile"></canvas>
+      <p class="bl-message" id="bl-status" aria-live="polite"></p>
+      <div class="bl-haut">
+        <button class="bl-pause" id="bl-pause" aria-label="Pause et réglages"><i></i><i></i></button>
+        <div class="bl-but" id="bl-but"></div>
       </div>
-      <div class="bl-side">
-        <div class="bl-boosters" id="bl-bonus"></div>
-        <div class="tools">
-          <button class="btn" id="bl-annuler">Annuler</button>
-          <button class="btn" id="bl-indice">Indice</button>
-          <button class="btn" id="bl-echanger">Échanger</button>
-        </div>
-        <p class="tip">Posez le doigt là où vous voulez envoyer la bulle, levez-le pour tirer. Touchez la petite bulle en bas à gauche pour l’échanger.</p>
+      <div class="bl-moment" id="bl-moment" aria-live="polite"></div>
+      <div class="bl-bas">
+        ${Object.entries(BONUS).map(([k, b]) => `<button class="bl-outil bonus" data-bonus="${k}"><span class="bl-ic"><canvas width="84" height="84" data-dessin="${k}"></canvas><small></small></span><span>${b.court || b.nom}</span></button>`).join('')}
+        ${outil('bl-indice', ICONES.indice, 'Indice')}
+        ${outil('bl-annuler', ICONES.annuler, 'Annuler')}
       </div>
+      <p class="bl-chargement" id="bl-chargement" hidden>Je prépare les bonbons…</p>
     </div>`;
   toile = $('.bl-toile', racine);
   ctx = toile.getContext('2d');
+  racine.querySelectorAll('canvas[data-dessin]').forEach((c) => dessinerBulle(c.getContext('2d'), 42, 42, 36, { tir: c.dataset.dessin }, 0));
+  $('#bl-pause', racine).addEventListener('click', pause);
   dimensionner();
   toile.addEventListener('pointerdown', (e) => {
     reveillerSons();
@@ -1092,15 +1162,13 @@ function construire() {
   toile.addEventListener('pointercancel', () => { visee = null; dessiner(); });
   $('#bl-annuler', racine).addEventListener('click', annuler);
   $('#bl-indice', racine).addEventListener('click', indice);
-  $('#bl-echanger', racine).addEventListener('click', echanger);
-  $('#bl-bonus', racine).addEventListener('click', (e) => {
+  $('.bl-bas', racine).addEventListener('click', (e) => {
     const b = e.target.closest('[data-bonus]');
     if (b) utiliserBonus(b.dataset.bonus);
   });
   surRedim = () => { if (racine) { dimensionner(); dessiner(); } };
   observateur = new ResizeObserver(() => ajuster());
-  observateur.observe($('#bl-hud', racine));
-  observateur.observe($('.bl-side', racine));
+  for (const q of ['.bl-scene', '.bl-haut', '.bl-bas']) observateur.observe($(q, racine));
   window.addEventListener('resize', surRedim);
 }
 
@@ -1110,7 +1178,7 @@ export default {
   id: 'bulles',
   nom: 'Bulles',
   description: 'Faites éclater les bonbons, niveau après niveau',
-  paysage: true,
+  pleinEcran: true,
   icone: `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="blfond" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A2BA8"/><stop offset="1" stop-color="#F08BD8"/></linearGradient></defs>
     <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#blfond)"/>
     <circle cx="20" cy="19" r="9" fill="#F0354B"/><path d="M13 15c5 1 9 5 12 10M15 24c4-1 8-5 9-11" stroke="#FFE1E6" stroke-width="2.5" fill="none"/>
@@ -1133,6 +1201,7 @@ export default {
     visee = null;
     conseil = null;
     charger();
+    document.documentElement.classList.add('bl-ouverte');
     construire();
     if (S) {
       dessinerHud();
@@ -1146,7 +1215,10 @@ export default {
   demonter() {
     if (anim) cancelAnimationFrame(anim);
     anim = null;
+    clearTimeout(finMoment);
     fermerPanneaux();
+    reglerDepart();
+    document.documentElement.classList.remove('bl-ouverte');
     window.removeEventListener('resize', surRedim);
     observateur?.disconnect();
     racine = null;

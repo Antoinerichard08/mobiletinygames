@@ -12,11 +12,22 @@
   <link rel="preload" href="assets/fonts/atkinson-hyperlegible-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="src/styles/base.css">
   <link rel="stylesheet" href="src/styles/jeu.css">
-  <script type="module" src="src/app.js"></script>
+  <link rel="modulepreload" href="src/app.js">
+  <script type="module" src="src/demarrage.js"></script>
 </head>
 <body>
   <main id="app"></main>
+  <div id="demarrage">
+    <canvas class="dm-decor" aria-hidden="true"></canvas>
+    <canvas class="dm-vol" aria-hidden="true"></canvas>
+    <div class="dm-panneau"><img src="assets/icons/logo-256.png" alt="" width="104" height="104"><p class="dm-nom">Mom’s games</p><p>Vos jeux préférés, sans publicité.</p></div>
+    <div class="dm-bas">
+      <div class="dm-barre" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100"><i></i><span class="dm-perso" aria-hidden="true"></span></div>
+      <p class="dm-texte">Je prépare vos jeux…</p>
+    </div>
+  </div>
   <noscript>
+    <style>#demarrage { display: none; }</style>
     <p style="font-size:20px">Mom’s games a besoin de JavaScript. Ouvrez ce lien avec Google Chrome.</p>
   </noscript>
 </body>

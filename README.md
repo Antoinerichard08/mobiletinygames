@@ -1,8 +1,8 @@
 # Mom's games
 
 Des jeux classiques **sans aucune publicité**, sans compte et sans internet une fois installés :
-Sudoku, Solitaire, Dames, Backgammon et **Bulles**. Plus une **Aventure** (une carte de niveaux, quelques nouveaux
-chaque jour) et **Mon île**, où l'on construit avec les étoiles gagnées en jouant.
+Sudoku, Solitaire, Dames, Backgammon et **Bulles**. Plus une **Aventure** (une longue route, un nouveau jour
+chaque jour pendant un an) et **Mon île**, où l'on construit avec les étoiles gagnées en jouant.
 
 ---
 
@@ -53,8 +53,10 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
   Dans le menu : quatre jeux de cartes, quatre tapis, et « Un seul toucher suffit ».
 - **Dames** : glissez le pion, ou touchez-le puis touchez la case qui brille. Un trait doré montre ce que l'ordinateur vient de jouer.
 - Chaque partie gagnée rapporte des **étoiles** ★ (1 en facile, 2 en moyen, 3 en difficile ; 1 d'encouragement si l'on perd).
-- **Aventure** : une carte en mer, d'escale en escale. **3 nouveaux niveaux s'ouvrent chaque jour** ; les niveaux
-  déjà réussis se rejouent quand on veut pour gagner plus d'étoiles. Les **missions du jour** donnent des étoiles en plus.
+- **Aventure** : une longue route à remonter du doigt, de la plage aux étoiles, puis de la Lune à la fête foraine. **Un nouveau
+  jour s'ouvre chaque jour** (le lendemain d'une étape réussie ; une absence ne fait rien perdre), et le paysage change
+  tous les 10 jours : **365 jours, 37 paysages**. On peut aller voir la suite, mais les jours suivants sont fermés ; les jours
+  déjà réussis se rejouent quand on veut pour gagner plus d'étoiles. Un cadeau au milieu de chaque paysage, un coffre au bout. Les **missions du jour** donnent des étoiles en plus.
 - **Mon île** : c'est le cœur de l'appli. Elle s'ouvre **en plein écran, à l'horizontale** (tournez le téléphone).
   - On se promène en faisant **glisser le doigt** ; on peut zoomer en écartant deux doigts.
   - **Construire** (en bas à droite) : choisissez un bâtiment, il apparaît sur l'île en transparence. Touchez une
@@ -93,6 +95,8 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
   - Quatre autres îles sortent de la brume au fil des chapitres.
 - **Bulles** : posez le doigt là où vous voulez envoyer la bulle (une ligne pointillée montre le début du chemin,
   de plus en plus courte au fil des niveaux ; « Ligne de visée : longue » dans la pause la rallonge), levez-le pour tirer.
+  Le jeu prend tout l'écran : les bulles restantes sont à droite du lanceur, la suivante à gauche (touchez-la pour échanger) ;
+  le score et les étoiles n'apparaissent qu'aux grands moments, et dans la pause (en haut à gauche).
   Trois bulles de la même couleur éclatent, et tout ce qui ne tient plus tombe. Chaque couleur a son symbole
   (cœur, losange, triangle, étoile, rond, carré). S'il manque des bulles, 5 de plus sont offertes une fois par niveau.
   Au fil des niveaux arrivent des bonbons spéciaux : **+3** (3 bulles en plus), **étoile** (fait disparaître toute
@@ -129,6 +133,8 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
 ```
 index.html, manifest.webmanifest, sw.js   l'appli et sa partie PWA
 src/app.js                                accueil, navigation (#/jeu, #/niveaux, #/niveau/N, #/ile)
+src/demarrage.js                          l'écran de démarrage (paysage du jour, barre de chargement), puis app.js
+src/core/rideau.js                        l'écran de passage aux couleurs de chaque jeu (moins d'une seconde)
 src/core/visite.js                        le tutoriel (projecteur et bulle), à l'accueil et sur l'île
 src/installation.js                       installation sur le téléphone, mises à jour, partage par QR code
 src/registre.js                           LA liste des jeux : l'accueil est généré depuis elle
@@ -137,7 +143,10 @@ src/core/                                 outils, stockage, dialogues, animation
                                           jeux de table : ambiance.js (sons, vibrations), fete.js (particules), menu.js,
                                           icones.js, chrono.js (temps de jeu, records)
 src/styles/                               base.css (toute l'appli), jeu.css (Sudoku, Solitaire, Dames)
-src/progression/                          Aventure : niveaux.js (carte, rythme quotidien), missions.js, carte.js (écran)
+src/progression/                          Aventure : niveaux.js (thèmes, jours, rythme quotidien ; testé), missions.js, carte.js (écran),
+                                          paysage.js (le décor infini, peint par bandes ; 10 premiers thèmes),
+                                          decors-suite.js (les 27 suivants), matiere.js (bruit, semis, chemins),
+                                          ambiance.js (ce qui vole), vivants.js (ce qui bouge sur place)
 src/ile/                                  Mon île (plein écran) : regles.js (règles, temps réel ; testé), conseil.js (le conseil du moment),
                                           science.js (ères, savoir, découvertes ; testé),
                                           campagne.js (les 48 chapitres ; testé), rose.js (Rose, son carnet, l'aide), journal.js
@@ -188,14 +197,14 @@ et dos en SVG) ; les autres sont des **planches d'images** dans `assets/cartes/`
 ### Mode développeur (étoiles infinies)
 
 Pour tout tester sans jouer des heures, ouvrez l'appli avec **`?dev=1`** à la fin de l'adresse, par exemple
-https://antoinerichard08.github.io/mobiletinygames/?dev=1 : étoiles infinies (affichées ∞), tous les niveaux de
-l'Aventure et des Bulles ouverts, bonus des Bulles gratuits, tout débloqué sur l'île avec des ressources pleines, pièces de puzzle illimitées.
+https://antoinerichard08.github.io/mobiletinygames/?dev=1 : étoiles infinies (affichées ∞), tous les niveaux des
+Bulles ouverts, bonus des Bulles gratuits, tout débloqué sur l'île avec des ressources pleines, pièces de puzzle illimitées.
 Le réglage est **mémorisé sur ce téléphone seulement** (les autres ne sont pas touchés). Pour revenir à la normale :
 le bouton « Quitter ce mode » du bandeau de l'accueil, ou `?dev=0` dans l'adresse. Les vraies étoiles gagnées
 entre-temps sont conservées, tout comme les vraies ressources de l'île ; les puzzles du mode développeur sont rangés à part.
 
 > **Pour le moment, ce mode est toujours actif**, sur tous les téléphones (`DEV_TOUJOURS` dans `src/core/config.js`) :
-> `?dev=0` n'y change rien et le bouton « Quitter ce mode » est masqué. Tout étant ouvert et gratuit, l'histoire de l'île
+> `?dev=0` n'y change rien, la route de l'Aventure garde un seul jour par jour (la fenêtre du lendemain propose « Ouvrir tout de suite ») et le bouton « Quitter ce mode » est masqué. Tout étant ouvert et gratuit, l'histoire de l'île
 > ne garde son rythme d'un an qu'une fois ce mode coupé : mettre `false`, puis publier une nouvelle version.
 
 ### Lancer les tests
@@ -213,17 +222,18 @@ et la cohérence de la PWA (manifeste, liste du cache, versions, fichiers utilis
 1. Créer `src/games/<jeu>/` avec :
    - `moteur.js` : les règles, sans `document` ni `window`, pour pouvoir le tester ;
    - `index.js` qui exporte par défaut `{ id, nom, description, icone, monter(conteneur, options), demonter() }`
-     et, en option, `resume()` (texte court comme « Partie en cours ») et `paysage: true` si le jeu a une mise en
-     page horizontale ;
+     et, en option, `resume()` (texte court comme « Partie en cours ») `paysage: true` si le jeu a une mise en
+     page horizontale, ou `pleinEcran: true` s'il prend tout l'écran (il fournit alors son bouton pour quitter) ;
    - en option, `menu()` : le jeu a alors un en-tête avec sous-titre (`#sous-titre`) et un bouton ≡ (voir `src/core/menu.js`) ;
    - en fin de partie, appeler `finirPartie({ jeu, gagne, difficulte, defi: options.defi, details })`
      (`src/core/partie.js`) : étoiles, victoires, missions et écran de résultat sont gérés pour vous ;
    - `<jeu>.css`, chargé par `index.js` avec `chargerStyle(new URL('./<jeu>.css', import.meta.url))`.
 2. L'importer dans `src/registre.js` et l'ajouter au tableau `JEUX`.
 3. Ajouter `tests/<jeu>.test.js`.
-4. Lancer `npm run nouvelle-version` pour remettre à jour la liste des fichiers mis en cache, puis `npm test`.
+4. Lui dessiner un rideau dans `src/core/rideau.js` (`MATIERES`) ; sans cela, l'écran glisse simplement.
+5. Lancer `npm run nouvelle-version` pour remettre à jour la liste des fichiers mis en cache, puis `npm test`.
 
-Les autres jeux ne sont pas touchés. `monter()` reçoit un conteneur vide sous la barre « ← Accueil » ;
+Les autres jeux ne sont pas touchés. `monter()` reçoit un conteneur vide sous la barre « ← Accueil » (ou l'écran entier) ;
 `demonter()` est appelé quand on quitte le jeu. Quand le jeu est lancé depuis la carte, `options.defi` donne le
 niveau imposé (`defi.niveau`, `defi.taille`…) : il faut alors utiliser une sauvegarde à part et masquer le choix
 du niveau. Pour qu'il apparaisse sur la carte, l'ajouter à `ORDRE_JEUX` dans `src/progression/niveaux.js`.
@@ -254,6 +264,12 @@ une appli légère, rapide sur un vieux téléphone et sous licence MIT, leurs t
   Les sons sont **synthétisés** (Web Audio, `sons.js`) : aucun fichier audio. Le skin « bonbons » est entièrement **dessiné par le code** (`rendu.js`, mis en
   cache dans des `OffscreenCanvas`) : les visuels de référence étaient payants, aucune image n'en est reprise.
 - **Aventure** : le modèle de la « carte saga » popularisé par Candy Crush, avec un rythme quotidien.
+  - Le paysage est **calculé** (bruit et graines fixes) : la même colline est toujours au même endroit, et seules les bandes
+    proches de l'écran sont peintes. Après le jour 370, la route repart de la plage, sans fin.
+  - **Ajouter un paysage** : une ligne dans `THEMES` (`niveaux.js`), puis son sol, sa rive, son chemin et sa scène dans
+    `decors-suite.js`, et ce qui y vole dans `ambiance.js` (`tests/paysage.test.js` signale ce qui manque). De nouveaux dessins :
+    une rangée dans `scripts/pixels/route-suite.mjs`, leurs noms dans `DESSINS_SUITE`, puis `npm run sprites`.
+  - `JOURS_PREVUS` (365) règle la longueur dessinée d'avance.
 - **Pièces de puzzle et jeu Puzzle** : une boucle de collection à long terme.
   - L'Atelier (unique sur l'archipel) produit 1 pièce toutes les 8 h, 6 h, 4 h 48 puis 4 h selon son niveau, avec une
     réserve de 6 à 12 pièces (une journée au moins) ; le temps gagné au-delà de la réserve est gardé (une réserve de plus).
@@ -389,7 +405,7 @@ npm run sprites
 ```
 
 Redessine toutes les planches de `assets/ile` (sauf `tuiles.png`) à partir de `assets/ile/tuiles.png` : `sprites.png` (habitants, animaux, décor), `batiments.png` (27 bâtiments, jusqu'à 8 niveaux ; les ères sont dans `scripts/pixels/eres.mjs`) et
-ses variantes de toits, `batiments-neige.png`, les raccords, `phare.png` (11 étapes) et `rose.png` (6 expressions).
+ses variantes de toits, `batiments-neige.png`, les raccords, `phare.png` (11 étapes), `rose.png` (6 expressions) et `route.png` (192 dessins de 32 × 32 pour la route des jours).
 Les dessins sont dans `scripts/pixels/`, leurs emplacements dans `src/core/tuiles.js` (constantes `S` et `BATIS`).
 
 ### Icônes

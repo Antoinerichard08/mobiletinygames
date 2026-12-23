@@ -16,7 +16,7 @@ export const MODELES = [
   { id: 'gagner-bulles', texte: 'Réussir deux niveaux de Bulles', but: 2, etoiles: 2, compte: (r) => r.jeu === 'bulles' && r.gagne },
   { id: 'jouer-2', texte: 'Finir 2 parties, de n’importe quel jeu', but: 2, etoiles: 2, compte: () => true },
   { id: 'gagner-3', texte: 'Gagner 3 parties', but: 3, etoiles: 3, compte: (r) => r.gagne },
-  { id: 'niveau', texte: 'Réussir un niveau de la carte', but: 1, etoiles: 2, compte: (r) => Boolean(r.defi) && r.gagne },
+  { id: 'niveau', texte: 'Gagner une partie sur la route', but: 1, etoiles: 2, compte: (r) => Boolean(r.defi) && r.gagne },
   { id: 'sans-indice', texte: 'Gagner une partie sans indice', but: 1, etoiles: 2, compte: (r) => r.gagne && (r.details?.indices ?? 0) === 0 },
   { id: 'moyen', texte: 'Gagner une partie en niveau Moyen ou Difficile', but: 1, etoiles: 3, compte: (r) => r.gagne && r.difficulte !== 'facile' },
   { id: 'etoiles-5', texte: 'Gagner 5 étoiles', but: 5, etoiles: 2, compte: (r) => r.etoiles || 0 },

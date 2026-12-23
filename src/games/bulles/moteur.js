@@ -71,7 +71,10 @@ export function couleursPresentes(p) {
 // ---------- Trajectoire ----------
 
 /** Position de départ des bulles tirées (en bas, au milieu). */
-export const DEPART = { x: LARGEUR / 2, y: 1 + (RANGEES_MAX - 1) * SQ + 4.2 };
+export const DEPART_Y = 1 + (RANGEES_MAX - 1) * SQ + 4.2;
+export const DEPART = { x: LARGEUR / 2, y: DEPART_Y };
+/** Sur un grand écran, le lanceur est un peu plus bas (plus de place, et plus près du pouce). */
+export const reglerDepart = (y = DEPART_Y) => { DEPART.y = y; };
 export const ANGLE_MIN = (8 * Math.PI) / 180;
 export const ANGLE_MAX = Math.PI - ANGLE_MIN;
 

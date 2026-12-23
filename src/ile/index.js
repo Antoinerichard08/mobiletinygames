@@ -1544,7 +1544,7 @@ function allerJouer(adresse) {
 
 function fenetreJouer() {
   const cartes = [
-    `<button class="jeu" data-aller="niveaux"><span class="jeu-ic aventure">${ICONE.etoile}</span><span><b>Aventure</b><small>Les niveaux du jour</small></span></button>`,
+    `<button class="jeu" data-aller="niveaux"><span class="jeu-ic aventure">${ICONE.etoile}</span><span><b>Aventure</b><small>La route des jours</small></span></button>`,
     ...JEUX.filter((j) => !j.bientot).map((j) => `<button class="jeu" data-aller="${j.id}"><span class="jeu-ic">${j.icone}</span><span><b>${j.nom}</b><small>${j.resume?.() || j.description || ''}</small></span></button>`),
   ].join('');
   const fond = $('#ile-fenetre', scene);
@@ -1789,7 +1789,7 @@ function brancher() {
     bois: ['Le bois vient des cabanes de bûcheron (près d’une forêt), des forêts qu’on abat et des buissons.', null],
     pierre: ['La pierre vient de la carrière (à côté des rochers), des rochers qu’on casse et des cailloux. Les bateaux en échangent aussi : « Construire », « L’île », « Troc ».', null],
     ble: ['Le blé vient des champs et des fermes. Touchez leur bulle pour le ramasser.', null],
-    pieces: ['Les pièces de puzzle viennent de l’Atelier du puzzle. Chaque partie gagnée et chaque mission le font avancer, et l’Aventure en offre tous les 10 niveaux. On les place dans le jeu Puzzle.', null],
+    pieces: ['Les pièces de puzzle viennent de l’Atelier du puzzle. Chaque partie gagnée et chaque mission le font avancer, et l’Aventure en offre tous les 10 jours. On les place dans le jeu Puzzle.', null],
     habitants: ['Les habitants vivent dans les maisons, les cabanes, les fermes et les villages. Ils travaillent tout seuls.', null],
   };
   $('#ile-res', scene).addEventListener('click', (e) => {

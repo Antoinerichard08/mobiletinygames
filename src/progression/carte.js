@@ -1,121 +1,211 @@
-// Écran « Aventure » : la carte des niveaux, comme un voyage en mer d'escale en escale.
-// Le niveau 1 est en bas ; on monte vers le haut. Le bateau attend devant le prochain niveau
-// et navigue jusqu'à lui après chaque nouveau succès.
-import { $, chargerStyle, pluriel, aleaGraine } from '../core/outils.js';
+// Écran « Aventure » : la route des jours. Un long paysage en pixel art qu'on remonte du doigt, de la plage aux étoiles.
+// Le jour 1 est en bas. Un seul jour est ouvert à la fois ; les suivants sont fermés mais on peut aller voir le décor.
+// Le paysage est peint par bandes, seulement près de l'écran (paysage.js), et les étapes sont créées de même, dix par
+// dix : la route peut être aussi longue qu'on veut. Ce qui vole est dans ambiance.js, ce qui bouge sur place dans vivants.js.
+import { $, chargerStyle } from '../core/outils.js';
 import { animer, attendre, pop, mouvementReduit, COURBE_REBOND } from '../core/mouvement.js';
-import { T, tuile, ilot, tuileBatiment } from '../core/tuiles.js';
-import { niveau, etat, niveauCourant, statut, prendreDerniere, PAR_CHAPITRE, CHAPITRES, JETONS_PAR_JOUR } from './niveaux.js';
+import { S, sprite } from '../core/tuiles.js';
+import { niveau, etat, niveauCourant, statut, prendreDerniere, ouvrirDemain, themeDuJour, totalEtoilesCarte, PAR_THEME, JOURS_PREVUS } from './niveaux.js';
 import { liste as listeMissions, coffreOuvert, BONUS_COFFRE } from './missions.js';
 import { solde } from '../core/etoiles.js';
 import { modeDev } from '../core/config.js';
+import { revenir } from '../core/navigation.js';
+import { JEUX } from '../registre.js';
 import { ICONE } from '../ile/icones.js';
+import { PAS, BAS, HAUT, DESSINS, ecart, route, objets, peindre } from './paysage.js';
+import { vivant, animerObjet } from './vivants.js';
+import { creerAmbiance } from './ambiance.js';
 
 chargerStyle(new URL('./carte.css', import.meta.url));
 
-const ESPACE = 118; // distance verticale entre deux niveaux (px)
-const ICONES_JEUX = {
-  sudoku: '<svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
-  solitaire: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8c-1.5-2.5-5-1-3.2 1.8L12 13l3.2-3.2C17 7 13.5 5.5 12 8z" fill="currentColor"/></svg>',
-  dames: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg>',
-  backgammon: '<svg viewBox="0 0 24 24"><path d="M3 3l3 12 3-12zM10.5 3l3 12 3-12zM18 3l1.5 6 1.5-6z" fill="currentColor"/></svg>',
-};
-const ETOILE = '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.9 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z"/></svg>';
-const CADENAS = '<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
-const CADEAU = '<svg viewBox="0 0 24 24"><path d="M3 9h18v4H3zM5 13h14v8H5zM12 9v12" fill="currentColor" stroke="#00000030"/><path d="M12 9C9 9 7 4 9.5 4S12 9 12 9s.5-5 2.5-5S15 9 12 9z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+const BANDE = 105; // hauteur d'une bande peinte, en pixels d'art
+const ETOILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.9 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z"/></svg>';
 
 let racine = null;
+let M = null; // le monde affiché : { px, l, total, courant, hautMonde, marge, e, bandes: Map, lots: Map }
+let ambiance = null;
+let images = null;
+let attenteImage = 0; // une mise à jour est déjà prévue
+let avance = false; // une bande sera peinte d'avance
+let dernierHaut = 0;
 let surRedimension = null;
 
-function positionNoeud(n, largeur, total) {
-  const marge = 70;
-  const x = largeur / 2 + Math.sin(n * 1.05) * Math.min(largeur * 0.3, 150);
-  const y = marge + (total - n) * ESPACE;
-  return { x, y };
+const charger = (nom) => new Promise((ok, non) => { const i = new Image(); i.onload = () => ok(i); i.onerror = non; i.src = new URL(`../../assets/ile/${nom}.png`, import.meta.url); });
+const toutesImages = () => (images ||= Promise.all(['route', 'sprites', 'batiments'].map(charger)).then(([r, s, b]) => ({ route: r, sprites: s, batiments: b })).catch((e) => { images = null; throw e; }));
+
+const vue = () => $('.rt-vue', racine);
+/** Un point du monde (pixels d'art) → pixels d'écran dans .rt-monde. */
+const xEcran = (x) => M.marge + (Math.floor(M.l / 2) + x + 0.5) * M.px;
+const yEcran = (a) => (M.hautMonde - a) * M.px;
+const altitude = (n) => (n - 1) * PAS;
+const dessinRoute = ([c, r], classe = '') => `<span class="rt-dessin ${classe}" style="--c:${c};--r:${r}" aria-hidden="true"></span>`;
+
+// ---------- Le monde ----------
+
+function construireMonde() {
+  const e = etat(), courant = niveauCourant(e);
+  const scene = racine.firstElementChild, L = scene.clientWidth || window.innerWidth, H = scene.clientHeight || window.innerHeight;
+  const px = Math.min(L, H) >= 600 ? 4 : 3;
+  const l = Math.ceil(L / px / 2) * 2;
+  // la route est dessinée pour l'année entière, puis toujours jusqu'au bout du thème en cours
+  const total = courant < JOURS_PREVUS ? JOURS_PREVUS : Math.ceil((courant + 1) / PAR_THEME) * PAR_THEME;
+  M = { px, l, total, courant, hautMonde: altitude(total) + HAUT, marge: Math.floor((L - l * px) / 2), e, bandes: new Map(), lots: new Map() };
+  scene.style.setProperty('--px', `${px}px`);
+
+  const monde = $('.rt-monde', racine), anniversaire = total === JOURS_PREVUS;
+  monde.style.height = `${(M.hautMonde - BAS) * px}px`;
+  monde.innerHTML = `
+    <div class="rt-fin" style="top:${yEcran(altitude(total) + 62)}px"><b>${anniversaire ? 'Une année de route !' : 'La route continue…'}</b><small>${anniversaire ? 'Un grand coffre vous attend au jour 365.' : 'Toujours un nouveau jour, demain.'}</small></div>
+    <div class="rt-voyageuse">${voyageuse(courant)}</div>`;
+  placerVoyageuse(courant);
+  const toile = $('.rt-ambiance', racine);
+  ambiance.theme(themeDuJour(courant).id);
+  if (!mouvementReduit()) ambiance.taille(Math.ceil(L / px), Math.ceil(H / px));
+  toile.style.width = `${Math.ceil(L / px) * px}px`;
+  toile.style.height = `${Math.ceil(H / px) * px}px`;
+  dessinerHud(e);
 }
 
-function cheminSvg(points) {
-  // courbes douces entre les escales
-  let d = `M ${points[0].x} ${points[0].y}`;
-  for (let k = 1; k < points.length; k++) {
-    const a = points[k - 1], b = points[k];
-    const my = (a.y + b.y) / 2;
-    d += ` C ${a.x} ${my}, ${b.x} ${my}, ${b.x} ${b.y}`;
-  }
-  return d;
-}
-
-function dessiner() {
-  const e = etat();
-  const courant = niveauCourant(e);
-  // on montre jusqu'à la fin du chapitre en cours, et au moins 6 niveaux à venir
-  const total = Math.max(courant + 6, Math.ceil(courant / PAR_CHAPITRE) * PAR_CHAPITRE);
-  const largeur = racine.clientWidth || 360;
-  const hauteur = 140 + total * ESPACE;
-  const points = [];
-  for (let n = 1; n <= total; n++) points.push(positionNoeud(n, largeur, total));
-
-  // décor : vagues et îlots, toujours au même endroit (tirage avec une graine)
-  const alea = aleaGraine(42);
-  let decor = '';
-  for (let k = 0; k < total * 2; k++) {
-    const y = 40 + alea() * (hauteur - 80), x = alea() * (largeur - 40);
-    decor += `<span class="vague" style="left:${x}px;top:${y}px;animation-delay:${(alea() * 4).toFixed(2)}s">${tuile(T.vagues[k % 5], 32)}</span>`;
-  }
-  const batiments = ['hameau', 'maison', 'champ', 'ferme', 'village', 'chateau'];
-  for (let n = 2; n <= total; n += 3) {
-    const p = points[n - 1];
-    const gauche = p.x > largeur / 2;
-    const l = 1 + (n % 2), contenu = [];
-    for (let k = 0; k < l; k++) contenu.push(k === 0 ? tuileBatiment(batiments[(n + k) % batiments.length], 1 + (n % 3)) : (n % 4 ? T.foret : T.montagne));
-    const taille = 28;
-    const x = gauche ? Math.max(4, p.x - 150 - (l + 2) * taille / 2) : Math.min(largeur - (l + 2) * taille - 4, p.x + 90);
-    decor += `<span class="deco" style="left:${x}px;top:${p.y - 1.5 * taille + 40}px">${ilot(l, 1, taille, contenu)}</span>`;
-  }
-
-  let noeuds = '';
-  for (let n = 1; n <= total; n++) {
-    const def = niveau(n), p = points[n - 1], st = statut(n, e), best = e.etoiles[n] || 0;
-    const etoiles = [0, 1, 2].map((k) => `<i class="${k < best ? 'on' : ''}">${ETOILE}</i>`).join('');
-    noeuds += `<button class="noeud ${st}${def.grandDefi ? ' grand' : ''}" data-n="${n}" style="left:${p.x}px;top:${p.y}px"
-      aria-label="Niveau ${n}, ${def.nomJeu}, ${st === 'gagne' ? `${best} étoile${best > 1 ? 's' : ''}` : st === 'ouvert' ? 'à jouer' : st === 'demain' ? 'demain' : 'fermé'}">
-      <span class="pastille">${st === 'verrouille' || st === 'demain' ? `<b class="cadenas">${CADENAS}</b>` : `<b>${n}</b>`}<span class="jeu">${ICONES_JEUX[def.jeu]}</span></span>
-      <span class="etoiles">${etoiles}</span>
-      ${def.cadeau && st !== 'gagne' ? `<span class="cadeau ${def.cadeau}">${CADEAU}</span>` : ''}
-      ${def.pieces && st !== 'gagne' ? `<span class="lot-pieces" title="${def.pieces} pièces de puzzle">${ICONE.puzzle}</span>` : ''}
-      ${st === 'ouvert' ? '<span class="bulle">Jouer</span>' : ''}
+/** Les dix étapes d'un thème et sa pancarte. */
+function htmlLot(lot) {
+  const { l, px, total, e } = M;
+  let html = '';
+  for (let n = lot * PAR_THEME + 1; n <= Math.min(total, (lot + 1) * PAR_THEME); n++) {
+    const def = niveau(n), st = statut(n, e), best = st === 'gagne' ? e.etoiles[n] || 0 : 0;
+    const genre = st === 'gagne' ? 'gagne' : st === 'ouvert' ? 'ouvert' : 'ferme';
+    const pastille = DESSINS.etapes[def.grandDefi ? `grand${genre[0].toUpperCase()}${genre.slice(1)}` : genre];
+    const jeu = JEUX.find((j) => j.id === def.jeu);
+    const etatTexte = { gagne: `réussi, ${best} étoile${best > 1 ? 's' : ''} sur 3`, ouvert: 'à jouer aujourd’hui', demain: 's’ouvre demain', verrouille: 'fermé' }[st];
+    html += `<button class="rt-jour ${st}" data-n="${n}" style="left:${xEcran(ecart(n, l))}px;top:${yEcran(altitude(n))}px" aria-label="Jour ${n}, ${etatTexte}${st === 'verrouille' ? '' : `, ${def.nomJeu}`}">
+      ${dessinRoute(pastille)}<b>${n}</b>
+      ${st === 'verrouille' || st === 'demain' ? `<i class="rt-cadenas">${ICONE.cadenas}</i>` : `<i class="rt-jeu">${jeu?.icone || ''}</i>`}
+      ${st === 'gagne' ? `<span class="rt-etoiles">${[0, 1, 2].map((k) => `<i class="${k < best ? 'on' : ''}">${ETOILE}</i>`).join('')}</span>` : ''}
+      ${def.cadeau && st !== 'gagne' ? `<span class="rt-cadeau ${def.cadeau}" title="${def.etoilesCadeau} étoiles">${CADEAUX[def.cadeau]}</span>` : ''}
+      ${st === 'ouvert' ? '<span class="rt-bulle">Jouer</span>' : st === 'demain' ? '<span class="rt-bulle demain">Demain</span>' : ''}
     </button>`;
-    // bannière de chapitre sous le premier niveau de chaque chapitre
-    if ((n - 1) % PAR_CHAPITRE === 0) {
-      const c = Math.floor((n - 1) / PAR_CHAPITRE);
-      noeuds += `<div class="banniere" style="top:${p.y + 58}px">Chapitre ${c + 1} · ${CHAPITRES[c % CHAPITRES.length].nom}</div>`;
+    if ((n - 1) % PAR_THEME === 0) { // la pancarte du thème, au bord de la route, là où il y a de la place
+      const a = altitude(n) - PAS / 2, x = n === 1 ? ecart(1, l) : route(a, l).x, cote = x > 0 ? -1 : 1;
+      const milieu = (x + cote * (l / 2 + 8)) / 2 + cote * 2;
+      html += `<div class="rt-pancarte" style="left:${xEcran(milieu)}px;top:${yEcran(a)}px;max-width:${Math.floor((l / 2 - 14 + Math.abs(x)) * px)}px"><b>${def.nomTheme}</b><small>jours ${n} à ${Math.min(total, n + PAR_THEME - 1)}</small></div>`;
     }
   }
-
-  const fait = points.slice(0, Math.min(courant, total));
-  const pBateau = points[Math.min(courant, total) - 1];
-  racine.querySelector('.carte').style.height = `${hauteur}px`;
-  racine.querySelector('.carte').innerHTML = `
-    ${decor}
-    <svg class="chemin" width="${largeur}" height="${hauteur}" aria-hidden="true">
-      <path class="avenir" d="${cheminSvg(points)}"/>
-      ${fait.length > 1 ? `<path class="parcouru" d="${cheminSvg(fait)}"/>` : ''}
-    </svg>
-    ${noeuds}
-    <span class="bateau" style="left:${pBateau.x + 50}px;top:${pBateau.y - 4}px">${tuile(T.bateaux[0], 48)}</span>`;
-  dessinerEntete(e, courant);
-  return { points, courant, total };
+  return html;
 }
 
-function dessinerEntete(e, courant) {
-  const missions = listeMissions();
-  const faites = missions.filter((m) => m.faite).length;
-  let infoJour;
-  if (statut(courant, e) === 'ouvert') infoJour = `${pluriel(e.jetons, 'nouveau niveau', 'nouveaux niveaux')} à découvrir aujourd’hui`;
-  else infoJour = `Revenez demain pour ${pluriel(JETONS_PAR_JOUR, 'nouveau niveau', 'nouveaux niveaux')} !`;
-  $('.carte-entete', racine).innerHTML = `
-    <div class="ligne"><span class="star-chip">★ <b>${modeDev() ? "∞" : solde()}</b></span><span class="jour">${infoJour}</span></div>
-    <button class="btn missions-btn" id="carte-missions">Missions du jour <b>${faites}/3</b>${coffreOuvert() ? ' ✓' : ''}</button>`;
-  $('#carte-missions', racine).addEventListener('click', montrerMissions);
+/** Crée les étapes proches de l'écran, oublie les autres. */
+function monterJours() {
+  const v = vue(), haut = M.hautMonde - v.scrollTop / M.px, bas = haut - v.clientHeight / M.px;
+  const lotDe = (a) => Math.max(0, Math.min(Math.ceil(M.total / PAR_THEME) - 1, Math.floor((a / PAS) / PAR_THEME)));
+  const premier = lotDe(bas - PAS * 2), dernier = lotDe(haut + PAS * 2);
+  for (let k = premier; k <= dernier; k++) {
+    if (M.lots.has(k)) continue;
+    const el = document.createElement('div');
+    el.className = 'rt-lot';
+    el.innerHTML = htmlLot(k);
+    $('.rt-monde', racine).append(el);
+    M.lots.set(k, el);
+  }
+  for (const [k, el] of M.lots) if (k < premier - 1 || k > dernier + 1) { el.remove(); M.lots.delete(k); }
+}
+
+const CADEAUX = {
+  cadeau: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18v4H3z" fill="#ff8fb0"/><path d="M5 13h14v8H5z" fill="#e0517f"/><path d="M10.5 9h3v12h-3z" fill="#ffe27a"/><path d="M12 9C9 9 6.5 4.2 9.3 3.8 11.4 3.5 12 9 12 9s.6-5.5 2.7-5.2C17.5 4.2 15 9 12 9z" fill="#ffc93c"/></svg>',
+  coffre: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11V9a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v2z" fill="#d38c35"/><path d="M3 11h18v9H3z" fill="#a5642a"/><path d="M6 4.5h2.5V20H6zM15.5 4.5H18V20h-2.5zM3 10h18v2H3z" fill="#ffd84a"/><path d="M10 9.5h4V14h-4z" fill="#fff0a0"/></svg>',
+};
+
+/** Qui voyage : à pied, puis en montgolfière au-dessus des nuages, puis en fusée. */
+function voyageuse(n, pas = 0) {
+  const t = themeDuJour(n).id;
+  if (t === 'nuages') return dessinRoute(DESSINS.montgolfiere, 'vole');
+  if (t === 'etoiles') return dessinRoute(DESSINS.fusee, 'vole');
+  return sprite(S.habitant(2, pas), 16 * M.px);
+}
+/** Elle attend à côté de l'étape, du côté où il y a de la place. */
+function placeVoyageuse(n) {
+  const x = ecart(n, M.l), vole = ['nuages', 'etoiles'].includes(themeDuJour(n).id);
+  return { x: x + (x > 0 ? -1 : 1) * (vole ? 29 : 21), a: altitude(n) - (vole ? 14 : 10) };
+}
+function placerVoyageuse(n) {
+  const p = placeVoyageuse(n), el = $('.rt-voyageuse', racine);
+  el.style.left = `${xEcran(p.x)}px`;
+  el.style.top = `${yEcran(p.a)}px`;
+}
+
+/** Peint tout de suite les bandes visibles, puis d'avance leurs voisines, une par une, quand le téléphone a le temps. */
+async function peindreAutour() {
+  const im = await toutesImages();
+  if (!racine || !M) return;
+  const v = vue(), haut = v.scrollTop / M.px, bas = haut + v.clientHeight / M.px, derniere = Math.ceil((M.hautMonde - BAS) / BANDE) - 1;
+  const de = Math.max(0, Math.floor(haut / BANDE)), a = Math.min(derniere, Math.floor(bas / BANDE));
+  for (let k = de; k <= a; k++) peindreBande(k, im);
+  for (const [k, poses] of M.bandes) if (k < de - 3 || k > a + 3) { poses.forEach((el) => el.remove()); M.bandes.delete(k); }
+  const suivante = [de - 1, a + 1, de - 2, a + 2].find((k) => k >= 0 && k <= derniere && !M.bandes.has(k));
+  if (suivante === undefined || avance) return;
+  avance = true;
+  (window.requestIdleCallback || ((f) => setTimeout(f, 60)))(() => { avance = false; if (racine && M) { peindreBande(suivante, im); peindreAutour(); } }, { timeout: 400 });
+}
+function peindreBande(k, im) {
+  if (M.bandes.has(k)) return;
+  const c = document.createElement('canvas'), monde = $('.rt-monde', racine), calme = mouvementReduit();
+  c.className = 'rt-bande';
+  const h = Math.min(BANDE, M.hautMonde - BAS - k * BANDE), bas = M.hautMonde - k * BANDE - h;
+  if (h <= 0) return;
+  peindre(c, bas, h, M.l, im, { courant: M.courant, total: M.total, sans: calme ? null : vivant });
+  c.style.cssText = `left:${M.marge}px;top:${k * BANDE * M.px}px;width:${M.l * M.px}px;height:${h * M.px}px`;
+  monde.prepend(c);
+  const poses = [c];
+  if (!calme) for (const o of objets(bas, bas + h, M.l, Math.floor((M.total - 1) / PAR_THEME))) {
+    if (o.a < bas || o.a >= bas + h) continue; // il est à la bande voisine
+    const el = animerObjet(o, M.marge + (Math.floor(M.l / 2) + o.x - 16) * M.px, (M.hautMonde - o.a - 32) * M.px, M.px);
+    if (el) { c.after(el); poses.push(el); }
+  }
+  M.bandes.set(k, poses);
+}
+
+// ---------- L'interface ----------
+
+function dessinerHud(e) {
+  const missions = listeMissions(), faites = missions.filter((m) => m.faite).length;
+  const st = statut(M.courant, e), def = niveau(M.courant);
+  $('.rt-solde b', racine).textContent = modeDev() ? '∞' : solde();
+  $('#rt-missions', racine).innerHTML = `<span class="rt-ic">${ICONE.coche}</span><span>Missions</span><b>${faites}/3</b>`;
+  $('#rt-missions', racine).classList.toggle('finies', coffreOuvert());
+  const jouer = $('#rt-jouer', racine);
+  jouer.classList.toggle('attente', st !== 'ouvert');
+  jouer.innerHTML = st === 'ouvert'
+    ? `<span>Jouer le jour ${M.courant}</span><small>${def.nomJeu}</small>`
+    : `<span>Jour ${M.courant} : demain</span><small>Rejouez un jour passé !</small>`;
+}
+
+/** À chaque glissement : le nom du paysage, les bandes à peindre, le bouton pour revenir à son jour. */
+function suivre() {
+  attenteImage = 0;
+  if (!racine || !M) return;
+  const v = vue();
+  ambiance.defiler((dernierHaut - v.scrollTop) / M.px);
+  dernierHaut = v.scrollTop;
+  const n = Math.max(1, Math.min(M.total, Math.round((M.hautMonde - (v.scrollTop + v.clientHeight * 0.5) / M.px) / PAS + 1)));
+  const t = themeDuJour(n), plaque = $('.rt-plaque', racine);
+  if (plaque.dataset.theme !== t.id) {
+    const premiere = !plaque.dataset.theme;
+    plaque.dataset.theme = t.id;
+    $('b', plaque).textContent = t.nom;
+    if (!premiere) pop(plaque, 1.06);
+    ambiance.theme(t.id);
+  }
+  $('small', plaque).textContent = `${totalEtoilesCarte()} ★ sur la route`;
+  const y = yEcran(altitude(M.courant)) - v.scrollTop, retour = $('#rt-retour', racine);
+  retour.hidden = y > 60 && y < v.clientHeight - 90;
+  retour.classList.toggle('bas', y > v.clientHeight / 2);
+  monterJours();
+  peindreAutour();
+}
+const demanderSuivi = () => { if (!attenteImage) attenteImage = requestAnimationFrame(suivre); };
+
+function viser(n, comportement = 'auto') {
+  const v = vue();
+  v.scrollTo({ top: Math.max(0, yEcran(altitude(n)) - v.clientHeight * 0.52), behavior: mouvementReduit() ? 'auto' : comportement });
+  monterJours();
 }
 
 // ---------- Fenêtres ----------
@@ -124,7 +214,7 @@ function fenetre(html) {
   return new Promise((resoudre) => {
     const fond = document.createElement('div');
     fond.className = 'sheet temp';
-    fond.innerHTML = `<div class="sheet-box" role="dialog" aria-modal="true">${html}</div>`;
+    fond.innerHTML = `<div class="sheet-box rt-fenetre" role="dialog" aria-modal="true">${html}</div>`;
     document.body.append(fond);
     animer(fond.firstElementChild, [{ transform: 'translateY(50px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300 });
     fond.addEventListener('click', (ev) => {
@@ -137,29 +227,37 @@ function fenetre(html) {
   });
 }
 
-async function ouvrirNiveau(n) {
-  const e = etat();
-  const def = niveau(n), st = statut(n, e), best = e.etoiles[n] || 0;
+async function ouvrirJour(n) {
+  const e = etat(), def = niveau(n), st = statut(n, e), best = st === 'gagne' ? e.etoiles[n] || 0 : 0;
+  const tete = `<p class="rt-theme">${def.nomTheme}</p><h3>Jour ${n}${def.grandDefi ? ' · Grand défi' : ''}</h3>`;
+  const cadeaux = [def.cadeau ? `${def.cadeau === 'coffre' ? 'un coffre' : 'un cadeau'} de ${def.etoilesCadeau} ★` : '', def.pieces ? `${def.pieces} pièces de puzzle` : ''].filter(Boolean).join(' et ');
+  const promesse = cadeaux && st !== 'gagne' ? `<p class="rt-note">Au bout : ${cadeaux} !</p>` : '';
+  if (st === 'verrouille') {
+    const reste = n - M.courant;
+    await fenetre(`${tete}<p class="rt-ferme"><i>${ICONE.cadenas}</i>Ce jour est encore fermé.</p>
+      <p class="rt-note">Un nouveau jour s’ouvre chaque jour, l’un après l’autre. Vous en êtes au jour ${M.courant} : encore ${reste} jour${reste > 1 ? 's' : ''} de route.</p>${promesse}
+      <div class="sheet-actions"><button class="btn primary" data-r="">D’accord</button></div>`);
+    return;
+  }
+  if (st === 'demain') {
+    const r = await fenetre(`${tete}<p class="rt-ferme"><i>${ICONE.horloge}</i>Ce jour s’ouvre demain.</p>
+      <p class="rt-note">Belle étape aujourd’hui ! En attendant, rejouez un jour passé pour gagner les étoiles qui manquent.</p>${promesse}
+      <div class="sheet-actions">${modeDev() ? '<button class="btn" data-r="ouvrir">Ouvrir tout de suite (essais)</button>' : ''}<button class="btn primary" data-r="">D’accord</button></div>`);
+    if (r === 'ouvrir') { ouvrirDemain(); redessiner(); }
+    return;
+  }
   const criteres = [{ texte: def.jeu === 'backgammon' && def.longueur > 1 ? 'Gagner le match' : 'Gagner' }, ...def.bonus]
     .map((b, k) => `<li class="${k < best ? 'ok' : ''}"><i>${ETOILE}</i>${b.texte}</li>`).join('');
-  let pied;
-  if (st === 'verrouille') pied = `<p class="note">Réussissez d’abord le niveau ${niveauCourant(e)}.</p><div class="sheet-actions"><button class="btn primary" data-r="">D’accord</button></div>`;
-  else if (st === 'demain') pied = '<p class="note">Ce niveau s’ouvrira <b>demain</b>. En attendant, rejouez un niveau déjà réussi pour gagner plus d’étoiles !</p><div class="sheet-actions"><button class="btn primary" data-r="">D’accord</button></div>';
-  else pied = `<div class="sheet-actions"><button class="btn" data-r="">Fermer</button><button class="btn primary" data-r="jouer">${st === 'gagne' ? 'Rejouer' : 'Jouer'}</button></div>`;
-  const r = await fenetre(`
-    <p class="niveau-chapitre">Chapitre ${def.chapitre + 1} · ${def.nomChapitre}</p>
-    <h3>Niveau ${n}${def.grandDefi ? ' · Grand défi' : ''}</h3>
-    <p class="niveau-objectif">${def.objectif}</p>
-    <ul class="criteres">${criteres}</ul>
-    ${def.cadeau && st !== 'gagne' ? `<p class="note">${def.cadeau === 'coffre' ? 'Un coffre de 10 ★' : 'Un cadeau de 3 ★'} vous attend en réussissant ce niveau.</p>` : ''}
-    ${def.pieces && st !== 'gagne' ? `<p class="note">Un lot de ${def.pieces} pièces de puzzle vous attend aussi.</p>` : ''}
-    ${pied}`);
+  const jeu = JEUX.find((j) => j.id === def.jeu);
+  const r = await fenetre(`<div class="rt-entete">${jeu?.icone || ''}<div>${tete}</div></div>
+    <p class="rt-objectif">${def.objectif}</p>
+    <ul class="rt-criteres">${criteres}</ul>${promesse}
+    <div class="sheet-actions"><button class="btn" data-r="">Fermer</button><button class="btn primary" data-r="jouer">${st === 'gagne' ? 'Rejouer' : 'Jouer'}</button></div>`);
   if (r === 'jouer') location.hash = `#/niveau/${n}`;
 }
 
 async function montrerMissions() {
-  const missions = listeMissions();
-  const lignes = missions.map((m) => `
+  const lignes = listeMissions().map((m) => `
     <li class="${m.faite ? 'ok' : ''}">
       <span class="m-texte">${m.texte}</span>
       <span class="m-recompense">+${m.etoiles} ★</span>
@@ -168,50 +266,56 @@ async function montrerMissions() {
     </li>`).join('');
   await fenetre(`
     <h3>Missions du jour</h3>
-    <ul class="missions">${lignes}</ul>
-    <p class="note">${coffreOuvert() ? 'Le coffre du jour est ouvert. De nouvelles missions arrivent demain !' : `Les trois missions faites ouvrent le coffre du jour : +${BONUS_COFFRE} ★.`}</p>
+    <ul class="rt-missions">${lignes}</ul>
+    <p class="rt-note">${coffreOuvert() ? 'Le coffre du jour est ouvert. De nouvelles missions arrivent demain !' : `Les trois missions faites ouvrent le coffre du jour : +${BONUS_COFFRE} ★.`}</p>
     <div class="sheet-actions"><button class="btn primary" data-r="">Fermer</button></div>`);
 }
 
-// ---------- Animations d'arrivée ----------
+// ---------- Arrivée : les étoiles s'allument, puis on marche jusqu'au jour suivant ----------
 
-async function animerProgression({ points, courant }, derniere) {
-  const carte = $('.carte', racine);
-  const noeud = (n) => carte.querySelector(`.noeud[data-n="${n}"]`);
-  const viser = (n, comportement) => {
-    const p = points[Math.max(0, Math.min(n, points.length) - 1)];
-    const haut = carte.getBoundingClientRect().top + window.scrollY + p.y - window.innerHeight * 0.55;
-    window.scrollTo({ top: Math.max(0, haut), behavior: comportement });
-  };
-  if (!derniere || mouvementReduit()) {
-    viser(courant, 'auto');
-    return;
-  }
-  viser(derniere.numero, 'auto');
-  await attendre(350);
-  // les nouvelles étoiles apparaissent une à une
-  const etoiles = noeud(derniere.numero)?.querySelectorAll('.etoiles i.on') || [];
+async function arriver(derniere) {
+  if (!derniere || mouvementReduit()) return viser(M.courant);
+  const jour = (n) => $(`.rt-jour[data-n="${n}"]`, racine), n = derniere.numero, suite = M.courant;
+  const marche = derniere.nouveau && suite === n + 1;
+  viser(n);
+  if (marche) { $('.rt-voyageuse', racine).innerHTML = voyageuse(n); placerVoyageuse(n); }
+  await attendre(450);
+  if (!racine) return;
+  const etoiles = jour(n)?.querySelectorAll('.rt-etoiles i.on') || [];
   for (let k = derniere.avant; k < etoiles.length; k++) {
-    animer(etoiles[k], [{ transform: 'scale(0) rotate(-60deg)' }, { transform: 'scale(1.5)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 420, easing: COURBE_REBOND });
+    animer(etoiles[k], [{ transform: 'scale(0) rotate(-60deg)' }, { transform: 'scale(1.6)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 420, easing: COURBE_REBOND });
     await attendre(220);
   }
-  if (!derniere.nouveau) return;
-  // le bateau navigue jusqu'au niveau suivant en suivant le chemin
-  const bateau = carte.querySelector('.bateau');
-  const a = points[derniere.numero - 1], b = points[Math.min(courant, points.length) - 1];
-  if (!bateau || !a || !b || a === b) return;
-  const segment = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  segment.setAttribute('d', cheminSvg([a, b]));
-  const longueur = segment.getTotalLength();
-  const images = [];
-  for (let k = 0; k <= 16; k++) {
-    const q = segment.getPointAtLength((longueur * k) / 16);
-    images.push({ transform: `translate(${q.x - b.x}px, ${q.y - b.y}px) rotate(${Math.sin(k) * 4}deg)` });
-  }
-  viser(courant, 'smooth');
-  await animer(bateau, images, { duration: 1400, easing: 'ease-in-out' });
-  const n = noeud(courant);
-  if (n) pop(n.querySelector('.pastille'), 1.3);
+  if (!marche || !racine) return;
+  await attendre(200);
+  const el = $('.rt-voyageuse', racine), depart = placeVoyageuse(n), but = placeVoyageuse(suite), duree = 2200, t0 = performance.now();
+  viser(suite, 'smooth');
+  await new Promise((fini) => {
+    let image = -1;
+    const pas = (t) => {
+      if (!racine || !el.isConnected) return fini();
+      const f = Math.min(1, (t - t0) / duree), g = f * f * (3 - 2 * f);
+      // elle rejoint la route, la suit, puis s'arrête à côté de l'étape
+      const a = depart.a + (but.a - depart.a) * g, surRoute = Math.min(1, Math.min(g, 1 - g) * 6);
+      const cote = depart.x + (but.x - depart.x) * g, x = cote + (route(a, M.l).x - cote) * surRoute;
+      el.style.left = `${xEcran(x)}px`;
+      el.style.top = `${yEcran(a)}px`;
+      const i = Math.floor(t / 150) % 2;
+      if (i !== image && f < 1) { image = i; el.innerHTML = voyageuse(f < 0.5 ? n : suite, 1 + i); }
+      if (f < 1) requestAnimationFrame(pas); else fini();
+    };
+    requestAnimationFrame(pas);
+  });
+  if (!racine) return;
+  el.innerHTML = voyageuse(suite);
+  pop(jour(suite), 1.2);
+}
+
+function redessiner() {
+  const n = M?.courant;
+  construireMonde();
+  if (n) viser(M.courant);
+  suivre();
 }
 
 // ---------- Module ----------
@@ -219,24 +323,51 @@ async function animerProgression({ points, courant }, derniere) {
 export default {
   id: 'niveaux',
   nom: 'Aventure',
+  pleinEcran: true,
 
   monter(conteneur) {
     racine = conteneur;
+    document.documentElement.classList.add('rt-ouverte');
     racine.innerHTML = `
-      <div class="carte-entete"></div>
-      <div class="carte-mer"><div class="carte"></div></div>`;
-    const infos = dessiner();
-    $('.carte', racine).addEventListener('click', (e) => {
-      const b = e.target.closest('.noeud');
-      if (b) ouvrirNiveau(Number(b.dataset.n));
-    });
-    animerProgression(infos, prendreDerniere());
-    surRedimension = () => { if (racine) dessiner(); };
+      <div class="rt-scene">
+        <div class="rt-vue"><div class="rt-monde"></div></div>
+        <canvas class="rt-ambiance" aria-hidden="true"></canvas>
+        <div class="rt-haut">
+          <button class="rt-rond" id="rt-accueil" aria-label="Retour à l’accueil">${ICONE.maison}</button>
+          <div class="rt-plaque" aria-live="polite"><b></b><small></small></div>
+          <span class="rt-solde" aria-label="Vos étoiles">${ETOILE}<b></b></span>
+        </div>
+        <button class="rt-rond" id="rt-retour" aria-label="Revenir à mon jour" hidden>${ICONE.monter}</button>
+        <div class="rt-pied">
+          <button class="rt-bouton" id="rt-missions"></button>
+          <button class="rt-bouton principal" id="rt-jouer"></button>
+        </div>
+      </div>`;
+    ambiance = creerAmbiance($('.rt-ambiance', racine));
+    construireMonde();
+    const v = vue();
+    v.addEventListener('scroll', demanderSuivi, { passive: true });
+    $('.rt-monde', racine).addEventListener('click', (e) => { const b = e.target.closest('.rt-jour'); if (b) ouvrirJour(Number(b.dataset.n)); });
+    $('#rt-accueil', racine).addEventListener('click', () => revenir(''));
+    $('#rt-retour', racine).addEventListener('click', () => viser(M.courant, Math.abs(yEcran(altitude(M.courant)) - v.scrollTop) < 5000 ? 'smooth' : 'auto'));
+    $('#rt-missions', racine).addEventListener('click', montrerMissions);
+    $('#rt-jouer', racine).addEventListener('click', () => ouvrirJour(M.courant));
+    const derniere = prendreDerniere();
+    // les styles arrivent parfois après le contenu : on vise une fois la hauteur connue
+    const pret = () => { if (!racine) return; if (v.clientHeight < 50 || getComputedStyle(v).overflowY === 'visible') return requestAnimationFrame(pret); redessiner(); dernierHaut = v.scrollTop; arriver(derniere); };
+    pret();
+    surRedimension = () => { if (racine) redessiner(); };
     window.addEventListener('resize', surRedimension);
   },
 
   demonter() {
     window.removeEventListener('resize', surRedimension);
+    document.documentElement.classList.remove('rt-ouverte');
+    cancelAnimationFrame(attenteImage);
+    attenteImage = 0;
+    ambiance?.arreter();
+    ambiance = null;
     racine = null;
+    M = null;
   },
 };

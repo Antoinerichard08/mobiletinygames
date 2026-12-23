@@ -2,6 +2,7 @@
 //   sprites.png      villageois animés, animaux, chantiers, décor (cases de 16 px, 16 colonnes × 12 rangées)
 //   batiments*.png   les bâtiments, leurs cinq niveaux, leurs variantes de toits et leur neige (scripts/pixels/batiments.mjs)
 //   chemin.png, eau.png, haie.png…   les raccords (scripts/pixels/raccords.mjs)
+//   route.png        les étapes et les décors de la route des jours (scripts/pixels/route.mjs)
 //   phare.png, rose.png   le grand phare et le portrait de Rose (scripts/pixels/personnages.mjs)
 // Tout est dans la palette de « Tiny Islands » (Majadroid, CC0), et comme lui SANS CONTOUR NOIR : le volume vient
 // des teintes (ombre à gauche, soleil à droite). tests/sprites.test.js le vérifie pour chaque dessin.
@@ -11,6 +12,7 @@ import { dessinerBatiments } from './pixels/batiments.mjs';
 import { dessinerRaccords } from './pixels/raccords.mjs';
 import { dessinerDecor } from './pixels/decor.mjs';
 import { dessinerPhare, dessinerRose } from './pixels/personnages.mjs';
+import { dessinerRoute } from './pixels/route.mjs';
 
 const planche = new Planche(16, 12);
 const point = (c, r, x, y, couleur, alpha) => planche.case(c, r).point(x, y, couleur, alpha);
@@ -130,3 +132,4 @@ dessinerBatiments();
 dessinerRaccords();
 dessinerPhare();
 dessinerRose();
+dessinerRoute();

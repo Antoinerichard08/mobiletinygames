@@ -96,6 +96,7 @@ function nouvelleManche() {
   sel = null;
   conseil = null;
   sauver();
+  placerPions(); // ils (re)gagnent leur place de départ
   dessiner();
   lancerDeDepart();
 }
@@ -154,17 +155,18 @@ async function rouler(valeurs, camp) {
 function mesurer() {
   const zone = $('.bg-zone-plateau', racine);
   const paysage = matchMedia('(orientation: landscape) and (max-height: 560px)').matches;
-  const largeurDispo = zone.clientWidth || 360;
+  const largeurDispo = (zone.clientWidth || 372) - 12; // le cadre du plateau : 6 px de chaque côté
+  const haut = zone.getBoundingClientRect().top + window.scrollY; // sous la barre, et la bannière du jour s'il y en a une
   let W, H, verticale;
   if (paysage) {
     verticale = false;
-    H = Math.max(240, window.innerHeight - 24);
+    H = Math.max(240, window.innerHeight - haut - 24);
     W = Math.min(largeurDispo, H * 1.5);
     H = Math.min(H, W / 1.25);
   } else {
     verticale = largeurDispo < 640;
     W = largeurDispo;
-    H = verticale ? Math.min(W * 1.45, Math.max(window.innerHeight * 0.66, 420)) : W / 1.35;
+    H = verticale ? Math.min(W * 1.45, Math.max(window.innerHeight - haut - 215, 420)) : W / 1.35;
   }
   return { W: Math.floor(W), H: Math.floor(H), verticale };
 }
@@ -486,6 +488,7 @@ async function tourOrdinateur(desImposes = null) {
   B.restants = desAJouer(a, b);
   dessiner();
   if (!desImposes) await rouler([a, b], NOIR);
+  if (monJeton !== jeton || !racine) return; // on a quitté l'écran pendant le lancer
   const debut = Date.now();
   const { coups } = await cerveau.calculer({ pos: B.pos, camp: NOIR, des: B.restants, niveau: B.niveau });
   await attendre(Math.max(0, 450 - (Date.now() - debut)));
@@ -511,9 +514,10 @@ async function tourOrdinateur(desImposes = null) {
 
 async function lancerDeDepart() {
   occupe = true;
+  const monJeton = jeton; // il change si l'on quitte l'écran, ou si l'on recommence, pendant le lancer
   let moi, lui;
   do {
-    if (!racine || !B) return; // on a quitté l'écran pendant le lancer
+    if (monJeton !== jeton || !racine) return;
     moi = tirer();
     lui = tirer();
     B.des = null;
@@ -521,6 +525,7 @@ async function lancerDeDepart() {
     const zone = $('#bg-des', racine);
     if (zone) {
       await rouler([moi, lui], BLANC);
+      if (monJeton !== jeton || !racine) return;
       zone.children[1]?.classList.add('rouge');
     }
     if (moi === lui) {
@@ -528,6 +533,7 @@ async function lancerDeDepart() {
       await attendre(1200);
     }
   } while (moi === lui);
+  if (monJeton !== jeton || !racine) return;
   B.des = [moi, lui];
   B.restants = desAJouer(moi, lui);
   occupe = false;
@@ -542,6 +548,7 @@ async function lancerDeDepart() {
     sauver();
     dessiner(`Votre dé : ${moi}, celui de l’ordinateur : ${lui}. L’ordinateur commence.`);
     await attendre(1400);
+    if (monJeton !== jeton || !racine) return;
     tourOrdinateur([moi, lui]);
   }
 }
@@ -680,10 +687,10 @@ function construire() {
     dessiner();
   };
   window.addEventListener('resize', surRedimension);
+  construirePlateau(); // toujours : un match lancé depuis la route ne passe ni par reprendre() ni par le choix du match
 }
 
 function reprendre() {
-  construirePlateau();
   placerPions(new Map(), { glisser: false });
   dessiner();
   if (B.phase === 'ordi') tourOrdinateur();
@@ -718,8 +725,6 @@ export default {
     if (B && B.phase !== 'match') return reprendre();
     if (options.defi) return nouveauMatch();
     // premier lancement : on choisit le niveau et la durée
-    B = null;
-    construirePlateau();
     const pos = positionInitiale();
     B = { pos, piles: pilesInitiales(pos), score: { 1: 0, '-1': 0 }, phase: 'match', manche: 0, niveau: 'facile', longueur: 1, restants: [], historique: [], des: null, indices: 0, annulations: 0 };
     placerPions(new Map(), { glisser: false });

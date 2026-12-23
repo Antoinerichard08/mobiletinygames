@@ -1,57 +1,93 @@
-// Mode Aventure : la carte des niveaux (façon « carte saga »). Sans dépendance au navigateur (testé avec Node).
+// Mode Aventure : la route des jours. Sans dépendance au navigateur (testé avec Node).
 //
-// Les niveaux sont fabriqués à la demande : 8 chapitres de 12 niveaux, puis on continue sans fin.
-// Chaque niveau : un jeu, une difficulté, un objectif ; 1 étoile pour la victoire, +1 par objectif bonus réussi.
-// Rythme : quelques NOUVEAUX niveaux par jour (« jetons ») ; les niveaux déjà gagnés se rejouent à volonté.
+// Les jours sont fabriqués à la demande : un thème tous les 10 jours pendant un an, puis on continue sans fin.
+// Chaque jour : un jeu, une difficulté, un objectif ; 1 étoile pour la victoire, +1 par objectif bonus réussi.
+// Rythme : UN nouveau jour par jour. Le suivant s'ouvre le lendemain de la victoire ; les jours déjà gagnés se
+// rejouent à volonté, et rien ne se perd si l'on s'absente. Les autres jours sont fermés, même en mode développeur.
 import { lire, ecrire } from '../core/stockage.js';
-import { modeDev } from '../core/config.js';
 import { ajouterPieces } from '../core/pieces.js';
 
-export const PAR_CHAPITRE = 12;
-export const JETONS_PAR_JOUR = 3;
-/** Pièces de puzzle offertes tous les 10 niveaux de la carte (la première fois qu'on les réussit). */
+/** Un thème (un décor) tous les 10 jours. */
+export const PAR_THEME = 10;
+/** Pièces de puzzle offertes tous les 10 jours (la première fois qu'on les réussit). */
 export const LOT_PIECES = 4;
-export const JETONS_MAX = 6;
-export const JETONS_PREMIER_JOUR = 5;
 
-export const CHAPITRES = [
-  { nom: 'Le Jardin', teinte: 'jardin' },
-  { nom: 'La Rivière', teinte: 'riviere' },
-  { nom: 'Le Village', teinte: 'village' },
-  { nom: 'La Forêt', teinte: 'foret' },
-  { nom: 'Les Collines', teinte: 'collines' },
-  { nom: 'Le Port', teinte: 'port' },
-  { nom: 'La Montagne', teinte: 'montagne' },
-  { nom: 'Le Château', teinte: 'chateau' },
+/**
+ * Les paysages traversés, de bas en haut : de la plage aux étoiles, puis de la Lune à la fête du 365ᵉ jour.
+ * Au-delà, elle recommence à la plage ; pour la prolonger, ajouter un thème ici et son décor dans decors-suite.js.
+ */
+export const THEMES = [
+  { id: 'plage', nom: 'La Plage' },
+  { id: 'prairie', nom: 'La Prairie fleurie' },
+  { id: 'lavande', nom: 'Les Lavandes' },
+  { id: 'foret', nom: 'La Grande Forêt' },
+  { id: 'lac', nom: 'Le Lac aux nénuphars' },
+  { id: 'automne', nom: 'Les Vergers d’automne' },
+  { id: 'canyon', nom: 'Le Canyon' },
+  { id: 'neige', nom: 'Les Neiges' },
+  { id: 'nuages', nom: 'Au-dessus des nuages' },
+  { id: 'etoiles', nom: 'Les Étoiles' },
+  { id: 'lune', nom: 'La Lune' },
+  { id: 'rose', nom: 'La Planète rose' },
+  { id: 'bonbons', nom: 'Le Pays des bonbons' },
+  { id: 'aurores', nom: 'Les Aurores boréales' },
+  { id: 'fjord', nom: 'Le Grand Fjord' },
+  { id: 'tulipes', nom: 'Les Champs de tulipes' },
+  { id: 'vignes', nom: 'Les Vignobles' },
+  { id: 'tournesols', nom: 'Les Tournesols' },
+  { id: 'cerisiers', nom: 'Les Cerisiers en fleurs' },
+  { id: 'bambous', nom: 'La Forêt de bambous' },
+  { id: 'rizieres', nom: 'Les Rizières' },
+  { id: 'jungle', nom: 'La Jungle' },
+  { id: 'savane', nom: 'La Savane' },
+  { id: 'desert', nom: 'Le Désert' },
+  { id: 'orient', nom: 'Le Marché d’Orient' },
+  { id: 'iles', nom: 'Les Îles du soleil' },
+  { id: 'recif', nom: 'Le Récif de corail' },
+  { id: 'abysses', nom: 'Les Grands Fonds' },
+  { id: 'volcan', nom: 'L’Île au volcan' },
+  { id: 'dinosaures', nom: 'La Vallée des dinosaures' },
+  { id: 'champignons', nom: 'Le Bois aux champignons' },
+  { id: 'fees', nom: 'Le Jardin des fées' },
+  { id: 'citrouilles', nom: 'Le Village des citrouilles' },
+  { id: 'noel', nom: 'Le Village de Noël' },
+  { id: 'ville', nom: 'La Ville lumière' },
+  { id: 'chateau', nom: 'Les Jardins du château' },
+  { id: 'fete', nom: 'La Fête foraine' },
 ];
+/** La route est dessinée pour une année entière ; le dernier thème la termine en fête, le 365ᵉ jour. */
+export const JOURS_PREVUS = 365;
+export const themeDuJour = (n) => THEMES[Math.floor((n - 1) / PAR_THEME) % THEMES.length];
 
-// Le premier chapitre garde les 4 jeux d'origine (les niveaux déjà joués ne changent pas) ;
-// les bulles rejoignent le cycle à partir du chapitre 2.
+// Le premier thème garde les 4 jeux d'origine (les jours déjà joués ne changent pas) ;
+// les bulles rejoignent le cycle à partir du deuxième.
 const ORDRE_JEUX = ['sudoku', 'solitaire', 'dames', 'backgammon'];
 const ORDRE_JEUX_2 = ['sudoku', 'bulles', 'solitaire', 'dames', 'backgammon'];
 const NOMS_JEUX = { sudoku: 'Sudoku', solitaire: 'Solitaire', dames: 'Dames', backgammon: 'Backgammon', bulles: 'Bulles' };
 const NOMS_DIFF = { facile: 'facile', moyen: 'moyen', difficile: 'difficile' };
 
 function difficulte(c, k) {
-  if (k === PAR_CHAPITRE - 1) return c === 0 ? 'moyen' : 'difficile'; // grand défi de fin de chapitre
+  if (k === PAR_THEME - 1) return c === 0 ? 'moyen' : 'difficile'; // grand défi de fin de thème
   if (c === 0) return 'facile';
-  if (c === 1) return k < 6 ? 'facile' : 'moyen';
+  if (c === 1) return k < 5 ? 'facile' : 'moyen';
   if (c === 2) return 'moyen';
   if (c === 3) return k % 3 === 2 ? 'difficile' : 'moyen';
   return k % 3 === 0 ? 'moyen' : 'difficile';
 }
 
-/** Définition du niveau n (n ≥ 1). */
+/** Ce qu'il y a à jouer le jour n (n ≥ 1). */
 export function niveau(n) {
-  const c = Math.floor((n - 1) / PAR_CHAPITRE), k = (n - 1) % PAR_CHAPITRE;
-  const chapitre = CHAPITRES[c % CHAPITRES.length];
+  const c = Math.floor((n - 1) / PAR_THEME), k = (n - 1) % PAR_THEME;
+  const theme = themeDuJour(n);
   const ordre = c === 0 ? ORDRE_JEUX : ORDRE_JEUX_2;
   const jeu = ordre[(k + c) % ordre.length];
   const diff = difficulte(c, k);
-  const def = { numero: n, id: `n${n}`, chapitre: c, rang: k, nomChapitre: chapitre.nom, teinte: chapitre.teinte, jeu, niveau: diff };
-  def.grandDefi = k === PAR_CHAPITRE - 1;
-  def.cadeau = k === 5 ? 'cadeau' : def.grandDefi ? 'coffre' : null;
-  def.pieces = n % 10 === 0 ? LOT_PIECES : 0; // un lot de pièces de puzzle tous les 10 niveaux
+  const def = { numero: n, id: `n${n}`, theme: theme.id, nomTheme: theme.nom, rang: k, jeu, niveau: diff };
+  const anniversaire = n % JOURS_PREVUS === 0; // une année entière !
+  def.grandDefi = k === PAR_THEME - 1 || anniversaire;
+  def.cadeau = def.grandDefi ? 'coffre' : k === 4 ? 'cadeau' : null;
+  def.pieces = n % 10 === 0 ? LOT_PIECES : 0; // un lot de pièces de puzzle tous les 10 jours
+  def.etoilesCadeau = def.cadeau === 'cadeau' ? 3 : def.cadeau ? (anniversaire ? 100 : n % 100 === 0 ? 50 : 10) : 0; // les centièmes jours, un grand coffre
   let objectif, bonus;
   if (jeu === 'sudoku') {
     objectif = `Sudoku ${NOMS_DIFF[diff]} : terminer la grille`;
@@ -111,37 +147,42 @@ export function jourDe(date = new Date()) {
   return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
 }
 
+/** gagneLe : le jour (réel) de la dernière étape franchie ; la suivante attend le lendemain. */
 export function etat(aujourdhui = jourDe()) {
-  const e = lire(CLE, null) || { etoiles: {}, jetons: JETONS_PREMIER_JOUR, jour: aujourdhui, derniere: null };
-  if (e.jour !== aujourdhui) {
-    // un nouveau jour : de nouveaux niveaux à découvrir (on peut en garder un peu d'avance)
-    e.jetons = Math.min(JETONS_MAX, Math.max(e.jetons, 0) + JETONS_PAR_JOUR);
-    e.jour = aujourdhui;
-  }
+  const e = lire(CLE, null) || { etoiles: {}, derniere: null };
+  e.jour = aujourdhui;
+  e.gagneLe ??= null;
+  delete e.jetons; // (l'ancien rythme : trois niveaux par jour)
   ecrire(CLE, e);
   return e;
 }
 
 const sauver = (e) => ecrire(CLE, e);
 
-/** Le prochain niveau jamais gagné. */
+/** Le prochain jour jamais gagné. */
 export function niveauCourant(e = etat()) {
   let n = 1;
   while ((e.etoiles[n] || 0) > 0) n++;
   return n;
 }
 
-/** 'gagne' (déjà réussi), 'ouvert' (jouable maintenant), 'demain' (pas de nouveau niveau aujourd'hui), 'verrouille'. */
+/** 'gagne' (déjà réussi), 'ouvert' (à jouer maintenant), 'demain' (le suivant, il s'ouvre demain), 'verrouille'. */
 export function statut(n, e = etat()) {
-  if ((e.etoiles[n] || 0) > 0) return 'gagne';
-  if (modeDev()) return 'ouvert'; // mode développeur : tout est ouvert
   const courant = niveauCourant(e);
+  if (n < courant) return 'gagne';
   if (n > courant) return 'verrouille';
-  return e.jetons > 0 ? 'ouvert' : 'demain';
+  return e.gagneLe === e.jour ? 'demain' : 'ouvert';
+}
+
+/** Pour les essais (mode développeur) : le jour suivant s'ouvre sans attendre demain. */
+export function ouvrirDemain() {
+  const e = etat();
+  e.gagneLe = null;
+  sauver(e);
 }
 
 /**
- * Enregistre le résultat d'une partie jouée sur le niveau `def`.
+ * Enregistre le résultat d'une partie jouée sur le jour `def`.
  * @returns {{ etoilesNiveau, etoilesGagnees, nouveau, cadeau, titre, texte }}
  *   etoilesGagnees : étoiles ajoutées à la tirelire (amélioration du record + cadeaux + encouragement)
  */
@@ -153,9 +194,8 @@ export function enregistrer(def, resultat, aujourdhui = jourDe()) {
   let gain = Math.max(0, obtenues - avant);
   let cadeau = 0;
   if (nouveau) {
-    e.jetons = Math.max(0, e.jetons - 1);
-    if (def.cadeau === 'cadeau') cadeau = 3;
-    if (def.cadeau === 'coffre') cadeau = 10;
+    e.gagneLe = aujourdhui;
+    cadeau = def.etoilesCadeau;
     gain += cadeau;
     if (def.pieces) ajouterPieces(def.pieces, 'aventure');
   }
@@ -166,9 +206,9 @@ export function enregistrer(def, resultat, aujourdhui = jourDe()) {
   let titre, texte;
   if (!resultat.gagne) {
     titre = 'Pas cette fois';
-    texte = 'Ce n’est que partie remise : réessayez ce niveau quand vous voulez.';
+    texte = 'Ce n’est que partie remise : réessayez quand vous voulez.';
   } else {
-    titre = obtenues === 3 ? 'Parfait !' : 'Niveau réussi !';
+    titre = obtenues === 3 ? 'Parfait !' : `Jour ${def.numero} réussi !`;
     const manquants = def.bonus.filter((b) => !b.reussi(resultat.details || {})).map((b) => b.texte.toLowerCase());
     texte = obtenues === 3
       ? 'Les trois étoiles ! Bravo.'
@@ -179,7 +219,7 @@ export function enregistrer(def, resultat, aujourdhui = jourDe()) {
   return { etoilesNiveau: obtenues, etoilesGagnees: gain, nouveau, cadeau, pieces: nouveau ? def.pieces : 0, titre, texte };
 }
 
-/** Pour l'animation de la carte : la dernière progression, une seule fois. */
+/** Pour l'animation de la route : la dernière progression, une seule fois. */
 export function prendreDerniere() {
   const e = etat();
   const d = e.derniere;

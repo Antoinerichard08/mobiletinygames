@@ -171,6 +171,7 @@ button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .screen.game[data-paysage] > .bar { position: absolute; top: 0; right: 0; width: var(--cote); z-index: 2; }
   .screen.game[data-paysage] > .bar .btn { width: 100%; }
   .screen.game[data-paysage] > .bar h2 { display: none; }
+  .screen.game[data-paysage] > .defi-banner { margin-right: calc(var(--cote) + 12px); }
 }
 
 /* ---------- Mouvement : boutons, accueil, transitions d'écran ---------- */
@@ -190,18 +191,62 @@ button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .seg button { transition: background-color .2s, color .2s; }
 
   /* Changement d'écran : glissement léger (API View Transitions) */
-  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .38s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
   html[data-sens="avant"]::view-transition-old(root) { animation-name: vt-sortie-gauche; }
   html[data-sens="avant"]::view-transition-new(root) { animation-name: vt-entree-droite; }
   html[data-sens="arriere"]::view-transition-old(root) { animation-name: vt-sortie-droite; }
   html[data-sens="arriere"]::view-transition-new(root) { animation-name: vt-entree-gauche; }
-  @keyframes vt-sortie-gauche { to { opacity: 0; transform: translateX(-30px); } }
-  @keyframes vt-entree-droite { from { opacity: 0; transform: translateX(30px); } }
-  @keyframes vt-sortie-droite { to { opacity: 0; transform: translateX(30px); } }
-  @keyframes vt-entree-gauche { from { opacity: 0; transform: translateX(-30px); } }
+  @keyframes vt-sortie-gauche { to { opacity: 0; transform: translateX(-35%) scale(.92); } }
+  @keyframes vt-entree-droite { from { opacity: 0; transform: translateX(60%); } }
+  @keyframes vt-sortie-droite { to { opacity: 0; transform: translateX(60%); } }
+  @keyframes vt-entree-gauche { from { opacity: 0; transform: translateX(-35%) scale(.92); } }
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
+
+/* ---------- Le rideau : l'écran de passage quand on change de jeu (core/rideau.js) ---------- */
+.rideau { position: fixed; inset: 0; z-index: 900; overflow: hidden; }
+.rideau canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rideau-carte {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 220px; max-width: calc(100% - 40px); padding: 20px 30px 22px; border-radius: 28px;
+  display: grid; justify-items: center; gap: 6px; text-align: center; background: #FFFAF0; color: #4A3218; box-shadow: 0 6px 0 #E2C8A4, 0 16px 36px rgba(20, 20, 40, .35);
+}
+.rideau-carte svg { width: 84px; height: 84px; }
+.rideau-carte b { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; line-height: 1.15; }
+.rideau-carte small { font-size: 1.05rem; color: #7A5D3A; }
+.rideau-barre { width: 150px; height: 10px; margin-top: 6px; border-radius: 99px; background: #EBDCC4; overflow: hidden; }
+.rideau-barre i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(180deg, #8FE85C, #3F9F24); transform-origin: 0 50%; }
+
+/* ---------- L'écran de démarrage (index.html, demarrage.js) ---------- */
+#demarrage { position: fixed; inset: 0; z-index: 1000; overflow: hidden; background: linear-gradient(180deg, #7DB3F3, #BFE3FF 55%, #8FD07A); color: #4A3218; text-align: center; user-select: none; -webkit-user-select: none; }
+#demarrage p { margin: 0; }
+#demarrage canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+.dm-decor { opacity: 0; }
+#demarrage.peint .dm-decor { opacity: 1; }
+.dm-panneau {
+  position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(330px, calc(100% - 40px)); padding: 20px 22px 24px; border-radius: 30px;
+  background: #FFFAF0; box-shadow: 0 7px 0 #E2C8A4, 0 18px 40px rgba(20, 30, 50, .35); font-size: 1.08rem;
+}
+.dm-panneau img { display: block; margin: 0 auto 8px; border-radius: 24px; }
+.dm-nom { font-family: var(--font-display); font-size: 2.2rem; line-height: 1.15; }
+.dm-bas { position: absolute; left: 50%; bottom: calc(max(26px, env(safe-area-inset-bottom)) + 18px); transform: translateX(-50%); width: min(340px, calc(100% - 56px)); display: grid; justify-items: center; gap: 12px; }
+.dm-barre { --vu: 0; position: relative; width: 100%; height: 26px; padding: 4px; border-radius: 99px; background: #7A4A22; box-shadow: inset 0 3px 0 #5C3516, 0 4px 0 rgba(60, 35, 10, .45); }
+.dm-barre i { display: block; height: 100%; width: calc(max(18px, 100% * var(--vu))); border-radius: 99px; background: linear-gradient(180deg, #FFE98A, #FFC02E 60%, #E89A14); }
+.dm-perso { position: absolute; bottom: 15px; left: calc((100% - 24px) * var(--vu) - 12px); width: 48px; height: 48px; background: url('../../assets/ile/sprites.png') -48px -96px / 768px auto no-repeat; image-rendering: pixelated; }
+.dm-texte { padding: 5px 16px; border-radius: 99px; background: rgba(255, 250, 240, .92); font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) {
+  .dm-decor { transition: opacity .35s; }
+  .dm-perso { animation: dm-marche .36s steps(1) infinite; }
+  @keyframes dm-marche { 50% { background-position-x: -96px; } }
+  .dm-panneau img { animation: dm-saute 1.1s ease-in-out infinite; }
+  @keyframes dm-saute { 50% { transform: translateY(-6px); } }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .dm-panneau { top: 38%; padding: 12px 20px 16px; }
+  .dm-panneau img { width: 72px; height: 72px; margin-bottom: 4px; }
+  .dm-nom { font-size: 1.8rem; }
+  .dm-bas { bottom: 14px; gap: 8px; }
 }
 #sheet-text { white-space: pre-line; }
 

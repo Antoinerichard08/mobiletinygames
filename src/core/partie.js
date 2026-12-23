@@ -1,5 +1,5 @@
 // Fin de partie commune à tous les jeux : calcul des étoiles, victoires, missions, écran de résultat.
-// Les jeux appellent finirPartie() ; la carte des niveaux et les missions s'y branchent avec
+// Les jeux appellent finirPartie() ; la route et les missions s'y branchent avec
 // definirGestionDefi() et ajouterAnalyse(), sans que les jeux aient à les connaître.
 import { ajouterVictoire } from './stockage.js';
 import { ajouterEtoiles, etoilesPartie } from './etoiles.js';
@@ -54,7 +54,7 @@ export async function finirPartie(r) {
   const texte = niveau?.texte || r.texte || (r.gagne ? 'Vous avez gagné la partie.' : 'On refait une partie ?');
   const boutons = r.defi
     ? [
-        { action: 'carte', texte: 'Retour à la carte', principal: true },
+        { action: 'carte', texte: 'Continuer la route', principal: true },
         { action: 'rejouer', texte: 'Rejouer ce niveau' },
       ]
     : [

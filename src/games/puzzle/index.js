@@ -94,7 +94,7 @@ function dessinerAccueil() {
       <p class="pz-aide">Placez vos pièces sur le tableau de votre choix. Quand il les a toutes, assemblez-le : le tableau se révèle !</p>
       <p class="status pz-message" id="pz-message" aria-live="polite" hidden></p>
       <div class="pz-cartes">${etat.emplacements.map(carte).join('')}</div>
-      <p class="pz-note">Les pièces se fabriquent à l’<b>Atelier du puzzle</b>, sur votre île. Chaque partie gagnée et chaque mission le font avancer, et l’Aventure en offre tous les 10 niveaux.</p>
+      <p class="pz-note">Les pièces se fabriquent à l’<b>Atelier du puzzle</b>, sur votre île. Chaque partie gagnée et chaque mission le font avancer, et l’Aventure en offre tous les 10 jours.</p>
       <p class="pz-note petit">Seules les images des tableaux sont téléchargées, depuis le site de l’appli, sans identifiant ni envoi de données. Une fois reçues, elles restent sur ce téléphone.</p>
     </div>`;
   $$('.pz-carte', racine).forEach((el, n) => apparaitre(el, { delai: 40 + n * 50 }));

@@ -137,7 +137,7 @@ export function simuler({ joursParSemaine = 6, parties = 4, visites = 2, chance 
         visite();
         for (let p = 0; p < parties / visites; p++) {
           const voulus = buts(e).filter((b) => b.t === 'gagner' && !b.ok).map((b) => b.jeu);
-          const defi = aventures < 3 && (voulus.length === 0 || alea() < 0.6);
+          const defi = aventures < 1 && (voulus.length === 0 || alea() < 0.6);
           const jeu = voulus.length && !defi ? voulus[0] : aime[Math.floor(alea() * aime.length)];
           const gagne = alea() < chance;
           if (gagne) { gagnees++; if (defi) aventures++; }

@@ -362,37 +362,93 @@ export function dessinerBulle(ctx, x, y, r, b, t = 0, dpr = 1) {
   }
 }
 
-/** Fond du plateau : dégradé violet-rose, reflets en diagonale et petites étincelles (dessiné une fois). */
-export function fabriquerFond(largeur, hauteur, dpr) {
+/** Les décors, un tous les 10 niveaux : le ciel (haut, milieu, bas), trois rangs de collines, et ce qui pousse dessus. */
+const DECORS = [
+  { ciel: ['#3B2D92', '#8350CC', '#F29BD2'], collines: ['#C77BDD', '#A65CCB', '#8443B4'], motif: 'sucettes', astre: '#FFE3F3' },
+  { ciel: ['#11407F', '#1E7DB5', '#76D3D6'], collines: ['#3FA9BE', '#2587A6', '#176A8E'], motif: 'coraux', astre: null },
+  { ciel: ['#12505C', '#23907E', '#A6DE9C'], collines: ['#5DB987', '#3B9A74', '#247B62'], motif: 'sapins', astre: '#F6FFD8' },
+  { ciel: ['#4B2B7E', '#C4517F', '#FFB56C'], collines: ['#D97A62', '#B95B5E', '#92455E'], motif: 'cactus', astre: '#FFE6A0' },
+  { ciel: ['#141B4E', '#3C3E9A', '#8B74D8'], collines: ['#7F7FD0', '#6062B4', '#474A98'], motif: 'sapins', astre: '#FFF6D0' },
+  { ciel: ['#2A5FBC', '#4E93E2', '#9BCBF5'], collines: ['#79C06A', '#57A455', '#3F8848'], motif: 'fleurs', astre: '#FFFBE0' },
+];
+
+function pousse(ctx, motif, x, y, s, c, k) {
+  ctx.fillStyle = c;
+  if (motif === 'sapins') {
+    for (let e = 0; e < 3; e++) { ctx.beginPath(); ctx.moveTo(x, y - s * (2.6 - e * 0.55)); ctx.lineTo(x + s * (0.42 + e * 0.2), y - s * (1.55 - e * 0.6)); ctx.lineTo(x - s * (0.42 + e * 0.2), y - s * (1.55 - e * 0.6)); ctx.closePath(); ctx.fill(); }
+    ctx.fillRect(x - s * 0.1, y - s * 0.45, s * 0.2, s * 0.6);
+  } else if (motif === 'cactus') {
+    ctx.lineCap = 'round'; ctx.strokeStyle = c; ctx.lineWidth = s * 0.42;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - s * 1.9); ctx.stroke();
+    ctx.lineWidth = s * 0.3;
+    ctx.beginPath(); ctx.moveTo(x, y - s * 0.7); ctx.lineTo(x + s * 0.65, y - s * 0.8); ctx.lineTo(x + s * 0.65, y - s * 1.4); ctx.moveTo(x, y - s); ctx.lineTo(x - s * 0.6, y - s * 1.1); ctx.lineTo(x - s * 0.6, y - s * 1.6); ctx.stroke();
+  } else if (motif === 'coraux') {
+    ctx.lineCap = 'round'; ctx.strokeStyle = c; ctx.lineWidth = s * 0.26;
+    for (const [dx, h] of [[-0.6, 1.2], [-0.15, 1.9], [0.35, 1.5], [0.8, 1]]) { ctx.beginPath(); ctx.moveTo(x + dx * s * 0.4, y); ctx.quadraticCurveTo(x + dx * s * (k % 2 ? 1.4 : 0.4), y - h * s * 0.6, x + dx * s, y - h * s); ctx.stroke(); }
+  } else { // sucettes et fleurs : une tige et un rond
+    ctx.fillRect(x - s * 0.07, y - s * 1.5, s * 0.14, s * 1.6);
+    ctx.beginPath(); ctx.arc(x, y - s * 1.75, s * 0.55, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y - s * 1.75, s * (motif === 'fleurs' ? 0.22 : 0.32), 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, .28)'; ctx.fill();
+  }
+}
+
+/**
+ * Le décor de tout l'écran : un ciel, un astre, des nuages ou des étoiles, des collines derrière les bocaux.
+ * Il reste doux et assez sombre : ce sont les bonbons qu'on doit voir. `terrain` : { x, y, l, h } en pixels.
+ */
+export function fabriquerFond(largeur, hauteur, dpr, numero = 0, terrain = { x: 0, y: 0, l: largeur, h: hauteur }) {
   const can = nouveauCanvas(1);
   can.width = Math.round(largeur * dpr);
   can.height = Math.round(hauteur * dpr);
-  const ctx = can.getContext('2d');
+  const ctx = can.getContext('2d'), D = DECORS[numero % DECORS.length];
   ctx.scale(dpr, dpr);
-  const g = ctx.createLinearGradient(0, 0, largeur * 0.4, hauteur);
-  g.addColorStop(0, '#4A2BA8');
-  g.addColorStop(0.55, '#9B4FD6');
-  g.addColorStop(1, '#F08BD8');
+  const g = ctx.createLinearGradient(0, 0, 0, hauteur);
+  D.ciel.forEach((c, i) => g.addColorStop([0, 0.5, 0.92][i], c));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, largeur, hauteur);
-  ctx.globalAlpha = 0.12;
-  ctx.fillStyle = '#fff';
-  for (let i = -2; i < 6; i++) {
+  const u = Math.max(largeur, hauteur) / 100, sol = Math.min(hauteur * 0.86, terrain.y + terrain.h * 0.86);
+  if (D.astre) { // une grande lueur derrière le lanceur
+    const y = sol - 13 * u, x = largeur * 0.5, r = 17 * u;
+    const a = ctx.createRadialGradient(x, y, r * 0.1, x, y, r * 2.2);
+    a.addColorStop(0, `${D.astre}77`); a.addColorStop(1, `${D.astre}00`);
+    ctx.fillStyle = a;
+    ctx.fillRect(0, y - r * 2.2, largeur, r * 4.4);
+  }
+  // des étoiles ou des bulles d'air, discrètes
+  for (let i = 0; i < 46; i++) {
+    const x = (((i * 97 + 31) % 211) / 211) * largeur, y = (((i * 61 + 13) % 173) / 173) * sol, s = 0.7 + (i % 4) * 0.45;
     ctx.beginPath();
-    const x = i * largeur * 0.28;
-    ctx.moveTo(x, 0); ctx.lineTo(x + largeur * 0.08, 0); ctx.lineTo(x + largeur * 0.08 + hauteur * 0.5, hauteur); ctx.lineTo(x + hauteur * 0.5, hauteur);
-    ctx.closePath();
+    if (D.motif === 'coraux') { ctx.arc(x, y, s * 2.2, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255, 255, 255, .2)'; ctx.lineWidth = 1; ctx.stroke(); continue; }
+    ctx.moveTo(x, y - s * 2.4); ctx.quadraticCurveTo(x, y, x + s * 2.4, y); ctx.quadraticCurveTo(x, y, x, y + s * 2.4); ctx.quadraticCurveTo(x, y, x - s * 2.4, y); ctx.quadraticCurveTo(x, y, x, y - s * 2.4);
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.18 + (i % 3) * 0.12})`;
     ctx.fill();
   }
-  ctx.globalAlpha = 1;
-  for (let i = 0; i < 26; i++) {
-    const x = ((i * 97) % 100) / 100 * largeur, y = ((i * 61) % 100) / 100 * hauteur, s = 1.2 + (i % 3);
-    ctx.fillStyle = `rgba(255, 255, 255, ${0.25 + (i % 4) * 0.12})`;
+  // quelques nuages
+  if (D.motif !== 'coraux') for (const [fx, fy, s] of [[0.14, 0.52, 1], [0.88, 0.6, 1.25], [0.32, 0.7, 0.8]]) {
+    ctx.fillStyle = 'rgba(255, 255, 255, .13)';
+    const x = fx * largeur, y = fy * hauteur, r = 2.6 * u * s;
+    ctx.beginPath(); ctx.arc(x - r * 1.3, y, r * 0.8, 0, 7); ctx.arc(x, y - r * 0.5, r * 1.15, 0, 7); ctx.arc(x + r * 1.4, y, r * 0.85, 0, 7); ctx.rect(x - r * 1.3, y, r * 2.7, r * 0.8); ctx.fill();
+  }
+  // trois rangs de collines, avec ce qui pousse dessus
+  D.collines.forEach((c, k) => {
+    const base = sol + (k - 1) * 4.6 * u, crete = (x) => base + Math.sin(x / (15 * u) * (1 + k * 0.25) + k * 2.1 + numero) * 2.3 * u + Math.sin(x / (6 * u) + k) * 0.6 * u;
+    for (let x = (3 + k * 4) * u, i = 0; x < largeur; x += (9 + ((i * 7 + k * 3) % 6)) * u, i++) pousse(ctx, D.motif, x, crete(x) + 0.4 * u, (2.6 + ((i * 5 + k) % 3) * 0.7) * u * 0.8, c, i);
     ctx.beginPath();
-    ctx.moveTo(x, y - s * 2); ctx.lineTo(x + s * 0.6, y - s * 0.6); ctx.lineTo(x + s * 2, y); ctx.lineTo(x + s * 0.6, y + s * 0.6);
-    ctx.lineTo(x, y + s * 2); ctx.lineTo(x - s * 0.6, y + s * 0.6); ctx.lineTo(x - s * 2, y); ctx.lineTo(x - s * 0.6, y - s * 0.6);
+    ctx.moveTo(0, hauteur);
+    for (let x = 0; x <= largeur + 4; x += 4) ctx.lineTo(x, crete(x));
+    ctx.lineTo(largeur, hauteur);
     ctx.closePath();
+    ctx.fillStyle = c;
     ctx.fill();
+  });
+  // le terrain : un léger voile, et deux rails de verre s'il n'occupe pas toute la largeur
+  if (terrain.x > 6) {
+    ctx.beginPath();
+    ctx.rect(terrain.x, -10, terrain.l, hauteur + 20);
+    ctx.fillStyle = 'rgba(20, 10, 60, .2)';
+    ctx.fill();
+    for (const x of [terrain.x - 3, terrain.x + terrain.l]) { ctx.fillStyle = 'rgba(255, 255, 255, .45)'; ctx.fillRect(x, 0, 3, hauteur); }
   }
   return can;
 }

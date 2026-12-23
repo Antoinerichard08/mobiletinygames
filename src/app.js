@@ -1,8 +1,8 @@
 // Point d'entrée : accueil, navigation entre écrans, installation, mises à jour.
 //   #/            accueil
 //   #/<jeu>       un jeu en partie libre (sudoku, solitaire, dames, backgammon)
-//   #/niveaux     la carte de l'Aventure
-//   #/niveau/<n>  le niveau n de la carte (un jeu en mode défi)
+//   #/niveaux     la route de l'Aventure
+//   #/niveau/<n>  le jour n de la route (un jeu en mode défi)
 //   #/ile         Mon île (on construit avec ses étoiles)
 import { JEUX } from './registre.js';
 import { VERSION } from './version.js';
@@ -15,9 +15,10 @@ import { ecouter } from './core/evenements.js';
 import { definirNavigation } from './core/navigation.js';
 import { animer, apparaitre, mouvementReduit, pop } from './core/mouvement.js';
 import { ICONES } from './core/icones.js';
+import { passerRideau, aUnRideau, annulerRideau } from './core/rideau.js';
 import './progression/branchement.js';
 import carte from './progression/carte.js';
-import { niveau, etat as etatAventure, niveauCourant, statut } from './progression/niveaux.js';
+import { niveau, etat as etatAventure, niveauCourant, statut, themeDuJour } from './progression/niveaux.js';
 import { liste as listeMissions } from './progression/missions.js';
 import ile, { apercuIle } from './ile/index.js';
 import { portrait } from './ile/rose.js';
@@ -62,12 +63,18 @@ function revenirA(cible) {
 }
 definirNavigation(revenirA);
 
-/** Change d'écran avec une transition douce (vers la gauche en avançant, vers la droite en revenant). */
-function changerEcran(dessinerEcran, sens) {
+/**
+ * Change d'écran. Vers un jeu, l'île ou la route : un rideau à leurs couleurs (`passage` : { id, icone, nom, sousTitre }),
+ * plus bref quand on revient ; vers l'accueil : un glissement (vers la gauche en avançant, vers la droite en revenant).
+ */
+function changerEcran(dessinerEcran, sens, passage = null) {
   const surPlace = () => {
     window.scrollTo(0, 0); // avant le dessin : un écran peut ensuite défiler où il veut (la carte, vers le niveau en cours)
     dessinerEcran();
   };
+  annulerRideau();
+  if (document.getElementById('demarrage')) return surPlace(); // l'écran de démarrage est encore devant
+  if (passage && aUnRideau(passage.id)) return passerRideau(passage.id, { ...passage, bref: sens === 'arriere' }, surPlace);
   if (mouvementReduit() || !document.startViewTransition || document.visibilityState !== 'visible') {
     surPlace();
     const ecran = $('.screen', app);
@@ -94,21 +101,25 @@ function route() {
   else if (precedent !== id) parcours.push(id);
   const sens = precedent === undefined || profondeur(id) >= profondeur(precedent) ? 'avant' : 'arriere';
 
-  let dessin;
+  let dessin, passage = null;
+  const versJeu = (jeu, sousTitre = '') => { passage = { id: jeu.id, icone: jeu.icone, nom: jeu.nom, sousTitre }; };
+  const versRoute = () => { passage = { id: 'niveaux', icone: ICONE_AVENTURE, nom: 'Aventure', sousTitre: themeDuJour(niveauCourant()).nom }; };
   const m = id.match(/^niveau\/(\d+)$/);
   if (m) {
     const def = niveau(Number(m[1]));
     const jeu = JEUX.find((j) => j.id === def.jeu);
-    // un niveau pas encore ouvert ramène à la carte
-    if (!jeu || statut(def.numero) === 'verrouille' || statut(def.numero) === 'demain') dessin = () => afficherEcran(carte, 'Aventure', '');
-    else dessin = () => afficherJeu(jeu, { defi: { id: def.id, numero: def.numero, niveau: def.niveau, taille: def.taille, longueur: def.longueur, objectif: def.objectif } });
+    // un jour pas encore ouvert ramène à la route
+    if (!jeu || statut(def.numero) === 'verrouille' || statut(def.numero) === 'demain') { dessin = () => afficherEcran(carte, 'Aventure', ''); versRoute(); }
+    else { versJeu(jeu, `Jour ${def.numero}`); dessin = () => afficherJeu(jeu, { defi: { id: def.id, numero: def.numero, niveau: def.niveau, taille: def.taille, longueur: def.longueur, objectif: def.objectif } }); }
   } else if (ECRANS[id]) {
     dessin = () => afficherEcran(ECRANS[id], id === 'ile' ? 'Mon île' : 'Aventure', '');
+    if (id === 'ile') passage = { id: 'ile', icone: ICONE_ILE, nom: 'Mon île' }; else versRoute();
   } else {
     const jeu = JEUX.find((j) => j.id === id);
+    if (jeu) versJeu(jeu);
     dessin = jeu ? () => afficherJeu(jeu) : afficherAccueil;
   }
-  changerEcran(dessin, sens);
+  changerEcran(dessin, sens, passage);
 }
 
 // ---------- Accueil ----------
@@ -120,6 +131,8 @@ function texteTuile(jeu) {
 }
 
 const ICONE_AVENTURE = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect class="ic-mer" x="4" y="4" width="56" height="56" rx="12"/><path d="M14 46c6-10 14 4 20-6s12-14 18-22" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="1 6" stroke-linecap="round"/><circle cx="14" cy="46" r="6" fill="#1D5C48" stroke="#fff" stroke-width="2.5"/><circle cx="52" cy="18" r="7" fill="#F2B705" stroke="#fff" stroke-width="2.5"/><path d="M30 33h12l-2 5H32z" fill="#7A3E1D"/><path d="M36 22v11M36 22l6 8h-6" fill="#fff" stroke="#fff" stroke-width="1.5"/></svg>`;
+
+const ICONE_ILE = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="12" fill="#5B97F5"/><ellipse cx="32" cy="46" rx="22" ry="8" fill="#F3DDA8"/><ellipse cx="32" cy="43" rx="18" ry="6" fill="#5CA53C"/><path d="M20 42V31h15v11z" fill="#FFFAF0"/><path d="M17 32l10.5-10L38 32z" fill="#D9553F"/><path d="M25 36h5v6h-5z" fill="#7A4A22"/><path d="M44 42c0-8 0-12-2-17" stroke="#8C6D49" stroke-width="3" fill="none"/><path d="M42 25c-5-4-9-2-11 1 5-1 8 0 11 0zm0 0c4-5 9-4 12 0-5-1-8 0-12 0zm0 0c0-5 3-8 8-8-2 3-4 5-8 8z" fill="#3F9A4A"/></svg>';
 
 const ICONE_QR = '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 3h8v8H3zm2 2v4h4V5zM13 3h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4z"/><path d="M13 13h3v3h-3zM18 13h3v3h-3zM16 16h2v2h-2zM13 18h3v3h-3zM18 18h3v3h-3z"/></svg>';
 
@@ -152,7 +165,7 @@ function afficherAccueil() {
         <div class="home-droite"><span class="star-chip" aria-label="Vos étoiles">★ <b>${soldeTexte()}</b></span>
           <button class="btn bouton-options" id="options">${ICONES.reglages}Options</button></div>
       </div>
-      ${modeDev() ? `<div class="dev-bandeau"><span><b>Mode développeur</b> : étoiles et ressources illimitées, tout est ouvert.</span>${DEV_TOUJOURS ? '' : '<button class="btn" id="dev-quitter">Quitter ce mode</button>'}</div>` : ''}
+      ${modeDev() ? `<div class="dev-bandeau"><span><b>Mode développeur</b> : étoiles et ressources illimitées.</span>${DEV_TOUJOURS ? '' : '<button class="btn" id="dev-quitter">Quitter ce mode</button>'}</div>` : ''}
       <div class="install-zone">
         <button class="btn primary install" id="install" hidden>Installer sur le téléphone</button>
         <button class="btn install-aide" id="install-aide" hidden>Comment installer l’appli sur le téléphone ?</button>
@@ -169,7 +182,7 @@ function afficherAccueil() {
       </button>
       <div class="tiles grandes">
         <button class="tile mode" data-aller="niveaux">${ICONE_AVENTURE}<span><span class="t-name">Aventure</span>
-          <span class="t-desc">${ouvert ? `Niveau ${courant} vous attend · ${e.jetons} nouveau${e.jetons > 1 ? 'x' : ''} aujourd’hui` : `Niveau ${courant} : ouvert demain. Rejouez pour plus d’étoiles !`}</span></span></button>
+          <span class="t-desc">${ouvert ? `Jour ${courant} : ${themeDuJour(courant).nom}. À vous de jouer !` : `Le jour ${courant} s’ouvre demain. Rejouez un jour passé pour plus d’étoiles !`}</span></span></button>
       </div>
       <div class="missions-accueil">
         <p class="titre-section">Missions du jour <b>${faites}/3</b></p>
@@ -219,7 +232,7 @@ function proposerTutoriel() {
   const home = $('#home', app);
   setTimeout(() => {
     if (!home.isConnected || visiteVue('accueil')) return;
-    if (document.querySelector('.visite, .sheet:not([hidden])')) proposerTutoriel();
+    if (document.querySelector('#demarrage, .rideau, .visite, .sheet:not([hidden])')) proposerTutoriel();
     else tutoriel();
   }, 900);
 }
@@ -237,7 +250,7 @@ async function tutoriel() {
       etape('.tiles:not(.grandes) .tile', 'Vos jeux sont ici : Sudoku, Solitaire, Dames et les autres. Une partie commencée vous attend toujours où vous l’avez laissée.'),
       etape('.star-chip', 'Chaque partie vous fait gagner des étoiles.'),
       etape('.ile-heros', 'Avec vos étoiles, bâtissez votre île ! Je vous y attends : c’est là que j’habite.'),
-      etape('.tile.mode', 'L’Aventure : une carte à parcourir, avec 3 nouveaux niveaux chaque jour.'),
+      etape('.tile.mode', 'L’Aventure : une longue route, de la plage jusqu’aux étoiles. Un nouveau jour s’ouvre chaque jour.'),
       etape('.missions-accueil', 'Et trois petites missions par jour, pour quelques étoiles de plus.'),
       etape('#options', 'Les sons, les vibrations, et ce tutoriel si vous voulez le revoir : tout est dans les options. Amusez-vous bien !', { humeur: 'rit' }),
     ],
@@ -270,23 +283,28 @@ function enveloppe(id, titre, retour, avecPaysage, banniere, surMenu = null) {
 
 /**
  * @param {object} jeu     module du jeu (registre)
- * @param {object} options { defi } quand le jeu est lancé depuis la carte des niveaux
+ * @param {object} options { defi } quand le jeu est lancé depuis la route
  */
 function afficherJeu(jeu, options = {}) {
   document.title = `${jeu.nom} · Mom's games`;
-  const corps = enveloppe(jeu.id, jeu.nom, options.defi ? '← Carte' : parent(jeu.id) === 'ile' ? '← Mon île' : '← Accueil', jeu.paysage,
-    options.defi ? `Niveau ${options.defi.numero} : ${options.defi.objectif}` : '', jeu.menu ? () => jeu.menu() : null);
+  if (jeu.pleinEcran) return ecranEntier(jeu, options);
+  const corps = enveloppe(jeu.id, jeu.nom, options.defi ? '← Route' : parent(jeu.id) === 'ile' ? '← Mon île' : '← Accueil', jeu.paysage,
+    options.defi ? `Jour ${options.defi.numero} : ${options.defi.objectif}` : '', jeu.menu ? () => jeu.menu() : null);
   actif = jeu;
   jeu.monter(corps, options);
+}
+
+/** L'écran prend tout : pas de barre de titre, il a ses propres boutons. */
+function ecranEntier(module, options) {
+  app.innerHTML = `<section class="screen plein" id="${module.id}"><div class="game-body"></div></section>`;
+  actif = module;
+  module.monter($('.game-body', app), options);
 }
 
 function afficherEcran(module, titre) {
   document.title = `${titre} · Mom's games`;
   if (module.pleinEcran) {
-    // l'écran prend tout : pas de barre de titre, il a ses propres boutons
-    app.innerHTML = `<section class="screen plein" id="${module.id}"><div class="game-body"></div></section>`;
-    actif = module;
-    module.monter($('.game-body', app));
+    ecranEntier(module);
     return;
   }
   const corps = enveloppe(module.id, titre, '← Accueil', false, '');

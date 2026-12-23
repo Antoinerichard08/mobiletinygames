@@ -2,7 +2,7 @@
 // À chaque nouvelle version, « npm run nouvelle-version -- X.Y.Z » change VERSION (et la liste des fichiers) :
 // le navigateur voit que ce fichier a changé, télécharge la nouvelle version et efface l'ancienne.
 
-const VERSION = '3.0.0';
+const VERSION = '3.1.0';
 const CACHE = `salon-de-jeux-${VERSION}`;
 
 // FICHIERS-DEBUT (liste générée par scripts/nouvelle-version.mjs, vérifiée par les tests)
@@ -38,6 +38,7 @@ const FICHIERS = [
   'assets/ile/prairie.png',
   'assets/ile/rails.png',
   'assets/ile/rose.png',
+  'assets/ile/route.png',
   'assets/ile/sprites.png',
   'assets/ile/tuiles.png',
   'assets/qr/installer.svg',
@@ -58,11 +59,13 @@ const FICHIERS = [
   'src/core/partie.js',
   'src/core/pieces.js',
   'src/core/resultat.js',
+  'src/core/rideau.js',
   'src/core/stockage.js',
   'src/core/travail.js',
   'src/core/tuiles.js',
   'src/core/visite.css',
   'src/core/visite.js',
+  'src/demarrage.js',
   'src/games/backgammon/backgammon.css',
   'src/games/backgammon/ia-worker.js',
   'src/games/backgammon/ia.js',
@@ -118,11 +121,16 @@ const FICHIERS = [
   'src/ile/science.js',
   'src/ile/vie.js',
   'src/installation.js',
+  'src/progression/ambiance.js',
   'src/progression/branchement.js',
   'src/progression/carte.css',
   'src/progression/carte.js',
+  'src/progression/decors-suite.js',
+  'src/progression/matiere.js',
   'src/progression/missions.js',
   'src/progression/niveaux.js',
+  'src/progression/paysage.js',
+  'src/progression/vivants.js',
   'src/registre.js',
   'src/styles/base.css',
   'src/styles/jeu.css',
