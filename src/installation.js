@@ -8,7 +8,7 @@ import { retourFerme } from './core/retour.js';
 import { animer } from './core/mouvement.js';
 
 // Dans l'APK (Capacitor), les fichiers sont déjà dans l'appli : pas de service worker ni d'installation.
-const dansApk = Boolean(window.Capacitor);
+export const dansApk = Boolean(window.Capacitor);
 // En local (npm start), pas de cache pour voir ses modifications tout de suite ; ajouter ?sw=1 pour tester le hors-ligne.
 const enLocal = /^(localhost|127\.0\.0\.1|\[::1\]|192\.168\.)/.test(location.hostname) && !location.search.includes('sw=1');
 const avecCache = !dansApk && !enLocal && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol);
@@ -131,13 +131,14 @@ async function chercherMiseAJour(dire) {
 
 // ---------- Fenêtres ----------
 
-function ouvrir(titre, corps) {
+/** Une fenêtre avec un titre, du HTML et un bouton pour fermer. */
+export function ouvrirFenetre(titre, corps, fermeture = 'Fermer') {
   fenetre?.remove();
   const avant = document.activeElement;
   const f = document.createElement('div');
   f.className = 'sheet temp'; // « temp » : retirée par la navigation si l'on change d'écran
   f.innerHTML = `<div class="sheet-box inst" role="dialog" aria-modal="true" aria-label="${titre}">
-      <h3>${titre}</h3>${corps}<button class="btn inst-fermer">Fermer</button></div>`;
+      <h3>${titre}</h3>${corps}<button class="btn inst-fermer">${fermeture}</button></div>`;
   const fermer = () => { f.remove(); if (avant?.isConnected) avant.focus(); };
   f.addEventListener('click', (e) => { if (e.target === f || e.target.closest('.inst-fermer')) fermer(); });
   f.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermer(); });
@@ -166,7 +167,7 @@ function brancherVersion(f) {
 
 /** Comment installer l'appli (depuis l'accueil, ou en arrivant par le QR code). */
 export function ouvrirInstallation() {
-  const f = ouvrir('Installer Mom’s games', `
+  const f = ouvrirFenetre('Installer Mom’s games', `
     <p>Gratuit, sans publicité, et ça marche même sans internet.</p>
     <button class="btn primary install inst-bouton" hidden>Installer sur le téléphone</button>
     <div class="inst-etapes"><ol>${ETAPES.map((e) => `<li><span>${e}</span></li>`).join('')}</ol><p class="inst-note">${NOTE}</p></div>
@@ -177,7 +178,7 @@ export function ouvrirInstallation() {
 
 /** Le QR code à montrer à un autre téléphone, et la recherche de mise à jour. */
 export function ouvrirPartage() {
-  const f = ouvrir('Partager ou mettre à jour', `
+  const f = ouvrirFenetre('Partager ou mettre à jour', `
     <div class="inst-qr"><img src="assets/qr/installer.svg" alt="QR code qui ouvre Mom’s games"><img class="inst-logo" src="assets/icons/logo-256.png" alt=""></div>
     <p>Visez ce code avec l’<b>appareil photo</b> d’un autre téléphone : le jeu s’ouvre, prêt à être installé.</p>
     ${navigator.share && !dansApk ? '<button class="btn inst-envoyer">Envoyer le lien</button>' : ''}
@@ -211,9 +212,9 @@ export function accueillir() {
     try { sessionStorage.setItem('salon.maj', VERSION); } catch { /* rien */ } // si une mise à jour arrive dans la foulée, on l'annoncera
   }
   if (avant && avant !== VERSION) {
-    ouvrir('C’est à jour !', `<p>Mom’s games est passé à la <b>version ${VERSION}</b>. Vos parties et votre île sont toujours là.</p>`);
+    ouvrirFenetre('C’est à jour !', `<p>Mom’s games est passé à la <b>version ${VERSION}</b>. Vos parties et votre île sont toujours là.</p>`);
   } else if (parCode && dejaEnAppli()) {
-    const f = ouvrir('Mise à jour', BLOC_VERSION);
+    const f = ouvrirFenetre('Mise à jour', BLOC_VERSION);
     brancherVersion(f)();
   } else if (parCode) {
     ouvrirInstallation();

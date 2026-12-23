@@ -11,6 +11,7 @@ import { Planche } from './pixels/outils.mjs';
 import { dessinerBatiments } from './pixels/batiments.mjs';
 import { dessinerRaccords } from './pixels/raccords.mjs';
 import { dessinerDecor } from './pixels/decor.mjs';
+import { dessinerFetes } from './pixels/fetes.mjs';
 import { dessinerPhare, dessinerRose } from './pixels/personnages.mjs';
 import { dessinerRoute } from './pixels/route.mjs';
 
@@ -124,6 +125,7 @@ for (const [x, y] of [[3, 7], [10, 5], [7, 10]]) motif(7, 6, x, y, ['.H.', 'bHd'
 
 // ---------- Décor (rangées 7 à 11), outils, pièce de puzzle et buissons ----------
 dessinerDecor(planche);
+dessinerFetes(planche);
 // une étoile (récoltes des maisons de jeux)
 motif(7, 10, 2, 2, ['.....OO.....', '.....YO.....', '....YYYO....', 'OYYYYYYYYYOO', '.OYvvYYYYOO.', '..OYvYYYYO..', '..OYYYYYYO..', '.OYYYYYYYOO.', '.OYYOOOYYOO.', 'OYYO....OYOO', 'OOO......OOO']);
 planche.ecrire('sprites.png');

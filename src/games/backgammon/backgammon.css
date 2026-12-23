@@ -77,6 +77,10 @@ body:has(#backgammon.game) {
 .bg-label { font-weight: 700; margin-top: 4px; }
 .seg.vertical { grid-auto-flow: row; }
 .seg.vertical button + button { border-inline-start: 0; border-top: 2px solid var(--line); }
+@media (orientation: landscape) and (max-height: 560px) {
+  .seg.vertical { grid-auto-flow: column; }
+  .seg.vertical button + button { border-inline-start: 2px solid var(--line); border-top: 0; }
+}
 #backgammon .coach { min-height: 52px; }
 
 /* Dés, et le bouton qui fait avancer la partie : toujours au même endroit */

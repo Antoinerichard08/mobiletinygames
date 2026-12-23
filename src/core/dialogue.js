@@ -50,7 +50,7 @@ export function demander({ titre, texte = '', oui = 'OK', non = '' }) {
   // la fenêtre monte du bas de l'écran
   animer(fond, [{ opacity: 0 }, { opacity: 1 }], { duration: 180 });
   animer(fond.firstElementChild, [{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320 });
-  btnOui.focus();
+  btnOui.focus({ preventScroll: true });
   return new Promise((resoudre) => {
     terminer = resoudre;
   });

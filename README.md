@@ -1,7 +1,7 @@
 # Mom's games
 
 Des jeux classiques **sans aucune publicité**, sans compte et sans internet une fois installés :
-Sudoku, Solitaire, Dames, Backgammon et **Bulles**. Plus une **Aventure** (une longue route, un nouveau jour
+Sudoku, Solitaire, Dames, Backgammon, **Bulles**, **Mahjong** et **Memory**. Plus une **Aventure** (une longue route, un nouveau jour
 chaque jour pendant un an) et **Mon île**, où l'on construit avec les étoiles gagnées en jouant.
 
 ---
@@ -52,6 +52,13 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
 - **Solitaire** : **glissez** les cartes du doigt (les places possibles brillent), ou touchez-les comme avant.
   Dans le menu : quatre jeux de cartes, quatre tapis, et « Un seul toucher suffit ».
 - **Dames** : glissez le pion, ou touchez-le puis touchez la case qui brille. Un trait doré montre ce que l'ordinateur vient de jouer.
+- **Mahjong** : enlevez les tuiles deux par deux, quand elles portent le même dessin. Une tuile est libre (claire) si rien n'est
+  posé dessus et si son côté gauche ou droit est dégagé. Chaque donne peut se terminer ; plus de paire ? « Rebattre » mélange
+  ce qui reste. Huit formes, de 36 à 96 tuiles.
+- **Memory** : retrouvez les paires parmi 16, 24 ou 36 cartes. Deux « coups d'œil » par partie montrent tout un instant.
+- **Changer de téléphone** : Accueil → **Options** → **Sauvegarder ou transférer**. « Envoyer la copie » (ou « Enregistrer »)
+  fait un petit fichier avec toute la progression ; sur le nouveau téléphone, « Choisir le fichier » la reprend.
+- **Textes trop petits ?** Accueil → **Options** → **Taille des textes** : Normal, Grand ou Très grand, partout dans l'appli.
 - Chaque partie gagnée rapporte des **étoiles** ★ (1 en facile, 2 en moyen, 3 en difficile ; 1 d'encouragement si l'on perd).
 - **Aventure** : une longue route à remonter du doigt, de la plage aux étoiles, puis de la Lune à la fête foraine. **Un nouveau
   jour s'ouvre chaque jour** (le lendemain d'une étape réussie ; une absence ne fait rien perdre), et le paysage change
@@ -89,6 +96,9 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
   - **Chemins, pavés, haies, barrières, murets et étangs se relient tout seuls** quand on les pose côte à côte.
   - Touchez un bâtiment puis **Couleur** pour repeindre son toit. Dans « Construire », « L'île » : le **troc** avec les
     bateaux, et la **saison** (celle du calendrier, ou votre préférée). Le soir, les fenêtres s'allument.
+  - **Les fêtes** : Nouvel An, Saint-Valentin, Pâques, 1er mai, fête des mères, fête de la musique, 14 juillet, Halloween et
+    Noël. Pendant quelques jours, l'île se pare (neige, cœurs, feux d'artifice…) et chaque partie finie rapproche d'une
+    décoration qu'on ne trouve nulle part ailleurs (après 2, 5, 9 et 14 parties). Le calendrier est dans les options de l'île.
   - Chaque partie gagnée fait avancer les **chantiers** en cours de 30 minutes.
   - **Agrandir** : dans « Construire », onglet « L'île ». Les cases d'eau au bord de l'île sont marquées d'un « + » :
     touchez-en une, puis la coche ✓. Elle sort de l'eau, en herbe. Une case à la fois, comme on veut.
@@ -114,7 +124,7 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
   seule. « Annuler » reprend la dernière. Le tableau terminé rejoint la **Bibliothèque**, un nouveau prend sa place.
 - Les **pièces de puzzle** se fabriquent à l'**Atelier du puzzle**, sur l'île (il se débloque à 15 de beauté).
   Chaque partie gagnée et chaque mission du jour le font avancer, et l'Aventure offre 4 pièces tous les 10 niveaux.
-- Le **Solitaire**, les **Dames**, le **Sudoku**, le **Backgammon**, les **Bulles** et le **Puzzle** se jouent aussi téléphone tourné à l'horizontale.
+- Le **Solitaire**, les **Dames**, le **Sudoku**, le **Backgammon**, les **Bulles**, le **Mahjong**, le **Memory** et le **Puzzle** se jouent aussi téléphone tourné à l'horizontale.
 - Le bouton **Retour** du téléphone ferme d'abord la fenêtre ouverte (menu, règles, pause) avant de quitter l'écran.
 - Une partie gagnée est comptée **dès le dernier coup** : on peut quitter pendant l'animation sans rien perdre (`conclure()` dans `src/core/partie.js`).
 - Une fois l'appli installée, elle demande au téléphone de **ne jamais effacer les parties**, même s'il manque de place.
@@ -141,12 +151,14 @@ src/core/rideau.js                        l'écran de passage aux couleurs de ch
 src/core/retour.js                        le bouton Retour d'Android ferme d'abord la fenêtre ouverte
 src/core/visite.js                        le tutoriel (projecteur et bulle), à l'accueil et sur l'île
 src/installation.js                       installation sur le téléphone, mises à jour, partage par QR code
+src/transfert.js                          garder ou reprendre une copie de sa progression (règles : core/sauvegarde.js)
 src/registre.js                           LA liste des jeux : l'accueil est généré depuis elle
 src/core/                                 outils, stockage, dialogues, animations (mouvement.js), étoiles,
                                           fin de partie commune (partie.js), calculs en arrière-plan (travail.js)
                                           jeux de table : ambiance.js (sons, vibrations), fete.js (particules), menu.js,
-                                          icones.js, chrono.js (temps de jeu, records)
-src/styles/                               base.css (toute l'appli), jeu.css (Sudoku, Solitaire, Dames)
+                                          icones.js, chrono.js (temps de jeu, records), motifs.js (dessins du Memory et du
+                                          Mahjong), textes.js (taille des textes)
+src/styles/                               base.css (toute l'appli), jeu.css (les jeux de table)
 src/progression/                          Aventure : niveaux.js (thèmes, jours, rythme quotidien ; testé), missions.js, carte.js (écran),
                                           paysage.js (le décor infini, peint par bandes ; 10 premiers thèmes),
                                           decors-suite.js (les 27 suivants), matiere.js (bruit, semis, chemins),
@@ -154,7 +166,8 @@ src/progression/                          Aventure : niveaux.js (thèmes, jours,
 src/ile/                                  Mon île (plein écran) : regles.js (règles, temps réel ; testé), conseil.js (le conseil du moment),
                                           science.js (ères, savoir, découvertes ; testé),
                                           campagne.js (les 48 chapitres ; testé), rose.js (Rose, son carnet, l'aide), journal.js
-                                          (ce que les autres jeux font avancer), saisons.js, raccords.js (tuiles qui se
+                                          (ce que les autres jeux font avancer), saisons.js, fetes.js (dates et cadeaux des
+                                          fêtes ; testé), calendrier.js (leurs fenêtres), raccords.js (tuiles qui se
                                           joignent), peintre.js (images des cases, sol des îles),
                                           plan.js (l'archipel), camera.js, gestes.js, monde.js (rendu canvas),
                                           vie.js (habitants, animaux, bateaux), index.js (écran et interface)
@@ -202,7 +215,8 @@ et dos en SVG) ; les autres sont des **planches d'images** dans `assets/cartes/`
 
 Pour tout tester sans jouer des heures, ouvrez l'appli avec **`?dev=1`** à la fin de l'adresse, par exemple
 https://antoinerichard08.github.io/mobiletinygames/?dev=1 : étoiles infinies (affichées ∞), tous les niveaux des
-Bulles ouverts, bonus des Bulles gratuits, tout débloqué sur l'île avec des ressources pleines, pièces de puzzle illimitées.
+Bulles ouverts, bonus des Bulles gratuits, tout débloqué sur l'île avec des ressources pleines, pièces de puzzle illimitées, et un bouton « Essayer » à côté de
+chaque fête (options de l'île, « Les fêtes de l'année »).
 Le réglage est **mémorisé sur ce téléphone seulement** (les autres ne sont pas touchés). Pour revenir à la normale :
 le bouton « Quitter ce mode » du bandeau de l'accueil, ou `?dev=0` dans l'adresse. Les vraies étoiles gagnées
 entre-temps sont conservées, tout comme les vraies ressources de l'île ; les puzzles du mode développeur sont rangés à part.
@@ -410,7 +424,7 @@ npm run sprites
 
 Redessine toutes les planches de `assets/ile` (sauf `tuiles.png`) à partir de `assets/ile/tuiles.png` : `sprites.png` (habitants, animaux, décor), `batiments.png` (27 bâtiments, jusqu'à 8 niveaux ; les ères sont dans `scripts/pixels/eres.mjs`) et
 ses variantes de toits, `batiments-neige.png`, les raccords, `phare.png` (11 étapes), `rose.png` (6 expressions) et `route.png` (192 dessins de 32 × 32 pour la route des jours).
-Les dessins sont dans `scripts/pixels/`, leurs emplacements dans `src/core/tuiles.js` (constantes `S` et `BATIS`).
+Les dessins sont dans `scripts/pixels/` (les cadeaux des fêtes dans `fetes.mjs`), leurs emplacements dans `src/core/tuiles.js` (constantes `S` et `BATIS`).
 
 ### Icônes
 

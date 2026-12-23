@@ -12,6 +12,7 @@
 // }
 // La terre est un ensemble de cases, de forme libre ; elle s'agrandit case par case (on achète une case
 // d'eau collée à la terre). La mer qui la touche accueille les ports.
+import { fetesNeuves } from './fetes.js';
 import { aleaGraine, pluriel } from '../core/outils.js';
 import { ERES, DECOUVERTE_DE, connait, ere, ereDuNiveau, restantes, bonus, majBonus, scienceNeuve, actualiserScience, entrerDansEre } from './science.js';
 
@@ -281,12 +282,29 @@ export const DECORS = {
   citrouilles: { nom: 'Citrouilles', beaute: 4, saison: 'automne', aime: { champ: 1 }, cout: { ble: 12, etoiles: 1 }, chapitre: 2, desc: 'En automne seulement' },
   bonhomme: { nom: 'Bonhomme de neige', beaute: 4, saison: 'hiver', aime: { maison: 1 }, cout: { etoiles: 2 }, chapitre: 2, desc: 'En hiver seulement' },
   noel: { nom: 'Sapin décoré', beaute: 5, saison: 'hiver', aime: { maison: 1, village: 1 }, cout: { bois: 10, etoiles: 3 }, chapitre: 2, desc: 'En hiver seulement' },
+
+  // Les cadeaux des fêtes (fetes.js) : ils ne s'achètent pas, ils se gagnent en jouant pendant la fête. e.fetes.stock : ceux qui restent à poser.
+  fusees: { nom: 'Fusées du Nouvel An', beaute: 8, fete: 'nouvelan', aime: { fontaine: 1, paves: 1 }, cout: {}, desc: 'Cinq, quatre, trois, deux, un…' },
+  coeur: { nom: 'Cœur de roses', beaute: 8, fete: 'valentin', aime: { banc: 1, rosiers: 1 }, cout: {}, desc: 'Des roses taillées en cœur' },
+  lapin: { nom: 'Lapin en chocolat', beaute: 8, fete: 'paques', aime: { fleurs: 1, maison: 1 }, cout: {}, desc: 'Il cache des œufs partout' },
+  cloche: { nom: 'Cloche de Pâques', beaute: 9, fete: 'paques', aime: { chapelle: 1, oeufs: 1 }, cout: {}, desc: 'Tout droit revenue de Rome' },
+  muguet: { nom: 'Pot de muguet', beaute: 8, fete: 'muguet', aime: { maison: 1, foret: 1 }, cout: {}, desc: 'Un brin de bonheur pour l’année' },
+  bouquet: { nom: 'Grand bouquet', beaute: 9, fete: 'meres', aime: { maison: 1, banc: 1 }, cout: {}, desc: 'Pour la plus gentille des mamans' },
+  balancelle: { nom: 'Balancelle', beaute: 10, fete: 'meres', aime: { maison: 1, rosiers: 1 }, cout: {}, desc: 'Aujourd’hui, on se repose !' },
+  gramophone: { nom: 'Gramophone', beaute: 9, fete: 'musique', aime: { kiosque: 2, theatre: 1 }, cout: {}, desc: 'On entend sa musique jusqu’au port' },
+  fanions: { nom: 'Mât tricolore', beaute: 8, fete: 'quatorze', aime: { village: 1, paves: 1 }, cout: {}, desc: 'Bleu, blanc, rouge, au vent du large' },
+  lampions: { nom: 'Lampions du bal', beaute: 10, fete: 'quatorze', aime: { kiosque: 1, banc: 1 }, cout: {}, desc: 'Ils s’allument le soir, pour danser' },
+  fantome: { nom: 'Petit fantôme', beaute: 8, fete: 'halloween', aime: { chateau: 1, citrouilles: 1 }, cout: {}, desc: 'Il dit « bouh », mais tout doucement' },
+  chaudron: { nom: 'Chaudron magique', beaute: 10, fete: 'halloween', aime: { champignons: 1, foret: 1 }, cout: {}, desc: 'Ça bouillonne ! Une soupe aux orties ?' },
+  traineau: { nom: 'Traîneau du Père Noël', beaute: 10, fete: 'noel', aime: { sapin: 1, bonhomme: 1 }, cout: {}, desc: 'Garé là, le temps d’un chocolat chaud' },
+  cadeaux: { nom: 'Pile de cadeaux', beaute: 8, fete: 'noel', aime: { noel: 2, maison: 1 }, cout: {}, desc: 'À poser au pied d’un sapin décoré' },
 };
 export const ORDRE_DECORS = [
   'chemin', 'barriere', 'fleurs', 'buisson', 'arbre', 'noel', 'bonhomme', 'oeufs', 'citrouilles', 'automne', 'sapin', 'champignons', 'ruche', 'puits', 'panneau',
   'banc', 'tulipes', 'pont', 'nenuphars', 'lampadaire', 'paves', 'haie', 'rosiers', 'muret', 'charrette', 'epouvantail', 'statue',
   'topiaire', 'cerisier', 'pique', 'arche', 'kiosque', 'doree',
   'cadran', 'montgolfiere', 'rails', 'telegraphe', 'reverbere', 'auto', 'antenne', 'panneaux', 'eolienne', 'robot', 'bulle',
+  'fusees', 'coeur', 'lapin', 'cloche', 'muguet', 'bouquet', 'balancelle', 'gramophone', 'fanions', 'lampions', 'fantome', 'chaudron', 'traineau', 'cadeaux',
 ];
 /** Les couleurs de toit : gratuites, on en change quand on veut. chapitre : quand elles arrivent. */
 export const TEINTES = {
@@ -424,7 +442,7 @@ function ileRectangle(ext) {
 }
 
 export function etatVide() {
-  return { version: 3, active: 0, ressources: { bois: 0, pierre: 0, ble: 0 }, iles: ILES.map((_, n) => ileNeuve(n)), campagne: campagneNeuve(), science: scienceNeuve() };
+  return { version: 3, active: 0, ressources: { bois: 0, pierre: 0, ble: 0 }, iles: ILES.map((_, n) => ileNeuve(n)), campagne: campagneNeuve(), science: scienceNeuve(), fetes: fetesNeuves() };
 }
 /** L'état de la campagne (voir campagne.js) : le chapitre en cours, ce qui a été compté, et le compte au début du chapitre. */
 export const campagneNeuve = () => ({ chapitre: 1, compteurs: {}, base: {}, livre: {}, jeux: {}, dernierJour: null });
@@ -432,6 +450,7 @@ export const campagneNeuve = () => ({ chapitre: 1, compteurs: {}, base: {}, livr
 function completer(e) {
   while (e.iles.length < ILES.length) e.iles.push(ileNeuve(e.iles.length));
   if (!e.science) e.science = scienceNeuve();
+  e.fetes = { ...fetesNeuves(), ...e.fetes };
   majBonus(e);
   if (!e.campagne) {
     e.campagne = campagneNeuve();
@@ -509,8 +528,11 @@ let toutOuvert = false;
 export const ouvrirTout = (oui) => { toutOuvert = Boolean(oui); };
 export const toutEstOuvert = () => toutOuvert;
 export const ilesOuvertes = (e) => (toutOuvert ? ILES.length : Math.max(e.acquises || 1, ILES.filter((ile) => chapitre(e) >= ile.chapitre).length));
+/** Les cadeaux de fête d'un type qui restent à poser. */
+export const cadeauxEnReserve = (e, type) => e.fetes?.stock[type] || 0;
 export function estDebloque(e, type) {
   const def = BATIMENTS[type] || DECORS[type];
+  if (def.fete) return toutOuvert || cadeauxEnReserve(e, type) > 0;
   const id = DECOUVERTE_DE[type];
   return toutOuvert || (beauteTotale(e) >= (def.debloque || 0) && chapitre(e) >= (def.chapitre || 1) && (!id || connait(e, id)));
 }
@@ -866,6 +888,7 @@ export function decorer(e, n, x, y, type, etoiles, payerEtoiles) {
   if (!peutPayer(e, etoiles, def.cout)) return { ok: false, raison: 'cout', manque: manque(e, etoiles, def.cout) };
   const avant = beauteIle(ile);
   if (!payer(e, def.cout, payerEtoiles)) return { ok: false, raison: 'cout' };
+  if (def.fete && cadeauxEnReserve(e, type)) e.fetes.stock[type]--;
   ile.cases[cle(x, y)] = { type, niveau: 1, chantier: null };
   return { ok: true, gain: beauteIle(ile) - avant };
 }
@@ -875,7 +898,10 @@ export function retirer(e, n, x, y) {
   const ile = e.iles[n], k = cle(x, y), c = ile.cases[k];
   if (!c) return null;
   let rendu = {};
-  if (DECORS[c.type]) rendu = { ...DECORS[c.type].cout };
+  if (DECORS[c.type]) {
+    rendu = { ...DECORS[c.type].cout };
+    if (DECORS[c.type].fete) e.fetes.stock[c.type] = cadeauxEnReserve(e, c.type) + 1; // un cadeau retourne dans la réserve
+  }
   else {
     const niveauxPayes = c.chantier ? c.chantier.vers : c.niveau;
     for (let i = 0; i < niveauxPayes; i++) rendu = somme(rendu, BATIMENTS[c.type].cout[i]);

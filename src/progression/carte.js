@@ -225,7 +225,7 @@ function fenetre(html) {
       fond.remove();
       resoudre(b ? b.dataset.r : '');
     });
-    fond.querySelector('.btn.primary, .btn')?.focus();
+    fond.querySelector('.btn.primary, .btn')?.focus({ preventScroll: true });
   });
 }
 

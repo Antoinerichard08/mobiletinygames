@@ -645,7 +645,7 @@ function construire() {
 export default {
   id: 'dames',
   nom: 'Dames',
-  description: 'Contre l’ordinateur, 8 × 8 ou 10 × 10',
+  description: 'Contre l’ordinateur, 8 × 8 ou 10 × 10',
   paysage: true,
   menu,
   icone: `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="13" fill="#5B3119"/><path d="M8 8h24v24H8zM32 32h24v24H32z" fill="#EACFA2"/><path d="M32 8h24v24H32zM8 32h24v24H8z" fill="#7F4E2F"/><circle cx="44" cy="21.5" r="11" fill="#641A10"/><circle cx="44" cy="19" r="11" fill="#C9483A"/><circle cx="44" cy="19" r="6.5" fill="none" stroke="#641A10" stroke-width="1.6"/><circle cx="20" cy="45.5" r="11" fill="#B9A67C"/><circle cx="20" cy="43" r="11" fill="#FBF3DF"/><circle cx="20" cy="43" r="6.5" fill="none" stroke="#B9A67C" stroke-width="1.6"/></svg>`,

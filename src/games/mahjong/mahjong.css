@@ -1,0 +1,70 @@
+/* Mahjong : des tuiles d'ivoire et de bambou, empilées sur un tapis vert. */
+body:has(#mahjong.game) {
+  background: radial-gradient(ellipse 110% 70% at 50% 35%, #E9F3DF, #C6DDBB) fixed;
+  --bg: #C6DDBB; --ink: #1F3420; --muted: #435C42; --surface: #FFFDF6; --surface-2: #EDF4E4; --line: #B1CBA5;
+  --brand: #9A3B28; --on-brand: #FFFFFF; --soft: #E2EFD6;
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+}
+#mahjong.game { color: var(--ink); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body:has(#mahjong.game) {
+    background: radial-gradient(ellipse 110% 70% at 50% 35%, #263B2A, #121D14) fixed;
+    --bg: #121D14; --ink: #F0F7EA; --muted: #BCD0B5; --surface: #2F4632; --surface-2: #3A533D; --line: #55704F;
+    --brand: #F3A88F; --on-brand: #37120A; --soft: #41603F;
+  }
+}
+
+.mj-corps { display: flex; flex-direction: column; gap: 10px; }
+.mj-tapis {
+  margin: 0 -8px; padding: 16px 8px 12px; border-radius: 20px; display: grid; place-items: center;
+  background: radial-gradient(ellipse at 50% 30%, #3F7F5A, #25573C); border: 5px solid #7B4A28;
+  box-shadow: inset 0 3px 14px rgba(0, 20, 5, .5), 0 4px 0 #55311A, 0 10px 20px rgba(20, 40, 15, .25);
+}
+/* une tuile : --t de large, 1,16 fois plus haute ; chaque étage la décale vers le haut et la gauche */
+.mj-table {
+  --t: min(calc((100vw - 58px) / 7), calc((100dvh - 5rem - 255px) / (1.16 * var(--h) + .12 * var(--e) + .16)), 74px);
+  position: relative; touch-action: manipulation;
+  width: calc(var(--t) * (var(--l) + .08)); height: calc(var(--t) * (1.16 * var(--h) + .12 * var(--e) + .16));
+}
+.mj-tuile {
+  position: absolute; padding: 0; border: 0; background: none; cursor: pointer; width: var(--t); height: calc(var(--t) * 1.16);
+  left: calc(var(--t) * (var(--x) - .05 * var(--z) + .05 * var(--e)));
+  top: calc(var(--t) * (1.16 * var(--y) - .12 * var(--z) + .12 * var(--e)));
+}
+.mj-tuile[hidden] { display: none; }
+.mj-face {
+  position: absolute; inset: 0 1px 1px 0; border-radius: calc(var(--t) * .13); display: grid; place-items: center;
+  background: linear-gradient(160deg, #FFFFFF, #FBF1DA 75%); box-shadow: inset 0 0 0 1px #D9C79E, 0 calc(var(--t) * .05) 0 #E3D2A9, 0 calc(var(--t) * .12) 0 #3E8A5B, 0 calc(var(--t) * .15) 3px rgba(0, 25, 5, .55);
+  transition: transform .14s, background-color .2s;
+}
+.mj-face .motif { width: 86%; }
+/* bloquée : grisée, sans perdre le dessin */
+.mj-tuile.prise { cursor: default; }
+.mj-tuile.prise .mj-face { background: linear-gradient(160deg, #C9C6B8, #B5B09C 75%); box-shadow: inset 0 0 0 1px #989379, 0 calc(var(--t) * .05) 0 #A39C80, 0 calc(var(--t) * .12) 0 #2F6A46, 0 calc(var(--t) * .15) 3px rgba(0, 25, 5, .55); }
+.mj-tuile.prise .motif { opacity: .55; }
+.mj-tuile.choisie .mj-face { transform: translateY(-9%); background: linear-gradient(160deg, #FFF7CF, #FFDF74 80%); box-shadow: inset 0 0 0 3px #E09A00, 0 calc(var(--t) * .05) 0 #D9A93A, 0 calc(var(--t) * .12) 0 #3E8A5B, 0 calc(var(--t) * .26) 8px rgba(0, 25, 5, .5); }
+.mj-tuile.conseil .mj-face { box-shadow: inset 0 0 0 4px #1F7AE0, 0 calc(var(--t) * .05) 0 #E3D2A9, 0 calc(var(--t) * .12) 0 #3E8A5B, 0 0 0 3px #A9D2FF; }
+.mj-tuile:focus-visible { outline: none; }
+.mj-tuile:focus-visible .mj-face { outline: 4px solid #1F7AE0; }
+.mj-tuile.envol { z-index: 900 !important; pointer-events: none; }
+
+.mj-cote { display: flex; flex-direction: column; gap: 8px; }
+.mj-score { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: 16px; padding: 6px 16px; }
+.mj-score p { margin: 0; line-height: 1.1; text-align: center; flex: none; }
+.mj-score small { display: block; color: var(--muted); font-size: .9rem; }
+.mj-score b { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.mj-barre { flex: 1; height: 12px; border-radius: 9px; background: var(--surface-2); overflow: hidden; }
+.mj-barre i { display: block; height: 100%; width: 0; border-radius: 9px; background: var(--gold); transition: width .4s; }
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .mj-corps { flex-direction: row; align-items: flex-start; gap: 12px; }
+  .mj-tapis { flex: 1; margin: 0; padding: 10px; min-height: calc(100dvh - 28px); }
+  .mj-table { --t: min(calc((100dvh - 62px) / (1.16 * var(--h) + .12 * var(--e) + .16)), 74px); }
+  .mj-cote { flex: none; width: var(--cote); padding-top: 62px; }
+  .mj-score { padding: 6px 10px; gap: 8px; }
+  .mj-barre { display: none; }
+  .mj-cote .outils { gap: 6px; }
+  .mj-cote .coach.actif { flex-direction: column; align-items: stretch; text-align: center; padding: 8px; gap: 6px; }
+  .mj-cote .outil { font-size: min(.8rem, 13px); letter-spacing: -.01em; }
+  .mj-score { justify-content: space-around; }
+}

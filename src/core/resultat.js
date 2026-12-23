@@ -85,7 +85,7 @@ export function afficherResultat({ titre, texte, etoiles, etoilesNiveau = null, 
   })();
 
   const premier = fond.querySelector('.btn.primary') || fond.querySelector('.btn');
-  premier.focus();
+  premier.focus({ preventScroll: true });
   return new Promise((resoudre) => {
     fond.querySelectorAll('.sheet-actions .btn').forEach((b) => {
       b.addEventListener('click', () => {

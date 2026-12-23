@@ -91,6 +91,31 @@ const MATIERES = {
       g.beginPath(); g.ellipse(cx - r * 0.32, cy - r * 0.42, r * 0.32, r * 0.18, -0.6, 0, 7); g.fillStyle = '#fff'; g.globalAlpha = 0.8; g.fill(); g.globalAlpha = 1;
     });
   },
+  memory(g, L, H, p) {
+    const T = ['#CDE9B5', '#BFE1F7', '#FBDDA6', '#F9CFDA', '#D9CFF3', '#BDEAE0'];
+    if (p > 0.6) { g.fillStyle = '#2F5EA3'; g.globalAlpha = borne((p - 0.6) / 0.3); g.fillRect(0, 0, L, H); g.globalAlpha = 1; }
+    grille(L, H, 7, (x, y, c, i, j, r) => { // les cartes se retournent l'une après l'autre
+      const q = part(p, r), tour = Math.cos((1 - q) * Math.PI), l = c * 0.9 * Math.abs(tour), face = tour > 0 && alea(i + j * 9) > 0.45;
+      if (q <= 0) return;
+      arrondi(g, x + (c - l) / 2, y + c * 0.05, l, c * 0.9, c * 0.14);
+      g.fillStyle = face ? T[(i + j * 2) % 6] : '#5B8FD6'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = c * 0.05; g.stroke();
+      if (l > c * 0.3) { g.save(); g.translate(x + c / 2, y + c / 2); g.scale(Math.abs(tour), 1); if (face) texte(g, '★♥●◆'[(i * 3 + j) % 4], 0, c * 0.03, c * 0.5, ['#E2574C', '#2B5C9E', '#3E8A5B'][(i + j) % 3]); else { g.beginPath(); g.arc(0, 0, c * 0.2, 0, 7); g.strokeStyle = 'rgba(255, 255, 255, .6)'; g.stroke(); } g.restore(); }
+    });
+  },
+  mahjong(g, L, H, p, sortie) {
+    if (p > 0.5) { g.fillStyle = '#25573C'; g.globalAlpha = borne((p - 0.5) / 0.35); g.fillRect(0, 0, L, H); g.globalAlpha = 1; }
+    const n = Math.max(6, Math.round(L / 70)), l = L / n, h = l * 1.2, r = Math.ceil(H / h) + 1;
+    for (let j = 0; j < r; j++) for (let i = 0; i < n; i++) { // les tuiles tombent en rangs, puis glissent vers le bas
+      const q = part(p, (sortie ? j / r : 1 - j / r) * 0.7 + alea(i + j * 7) * 0.3);
+      if (q <= 0) continue;
+      const x = i * l, y = j * h - l * 0.1 + (1 - q) * (sortie ? 1 : -1) * H * 0.7, e = l * 0.09;
+      arrondi(g, x + 1, y + e, l - 2, h, l * 0.13); g.fillStyle = '#3E8A5B'; g.fill();
+      arrondi(g, x + 1, y, l - 2, h - e * 0.4, l * 0.13); g.fillStyle = '#FFF9EA'; g.fill(); g.strokeStyle = '#D9C79E'; g.lineWidth = 1.5; g.stroke();
+      const k = Math.floor(alea(i * 3 + j * 5, 2) * 4), c = ['#C23A2E', '#2F8D5B', '#2B5C9E', '#E09A00'][k];
+      g.fillStyle = c;
+      for (const [a, b] of [[[0.5, 0.5]], [[0.5, 0.3], [0.5, 0.7]], [[0.32, 0.3], [0.68, 0.3], [0.32, 0.7], [0.68, 0.7]], [[0.5, 0.26], [0.32, 0.66], [0.68, 0.66]]][k]) { g.beginPath(); g.arc(x + l * a, y + h * b, l * (k ? 0.13 : 0.24), 0, 7); g.fill(); }
+    }
+  },
   puzzle(g, L, H, p, sortie) {
     const T = ['#F2B705', '#E8806A', '#5DA9C9', '#7FB069', '#B98AD0'];
     grille(L, H, 7, (x, y, c, i, j, r) => { // les pièces tombent en place

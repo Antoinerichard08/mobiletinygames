@@ -926,7 +926,7 @@ async function panneauDebut(premier) {
     ${nouvelles.map((k) => `<p class="bl-aide">${AIDE[k]}</p>`).join('')}
     ${premier ? '<p class="bl-aide">Posez le doigt là où vous voulez envoyer la bulle : la ligne montre le début de son chemin. Levez le doigt pour tirer. Trois bonbons de la même couleur éclatent !</p>' : ''}
     ${astuce ? '<p class="bl-aide">Ce qui tombe atterrit dans les bocaux du bas : ceux des bords rapportent le plus. Un ricochet sur le bord avant d’éclater : × 1,5 ! Cinq tirs réussis d’affilée, et les bocaux deviennent en or.</p>' : ''}
-    <div class="bl-boutons"><button class="bl-rond grand" data-r="go"><span class="ic">▶</span><span>C’est parti !</span></button></div>`);
+    <div class="bl-boutons"><button class="bl-rond grand" data-r="go"><span class="ic">▶</span><span>C’est parti !</span></button></div>`);
   await choixPanneau(el, 'go');
 }
 

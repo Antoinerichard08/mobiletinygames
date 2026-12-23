@@ -593,6 +593,7 @@ export function creerRendu(toile) {
 
   /** Flocons en hiver, pétales au printemps, feuilles en automne : quelques-uns, au gré du vent. */
   function meteo(s) {
+    if (s.fete) return effetFete(s);
     const style = { hiver: { n: 46, c: ['#ffffff', '#ffffff'], v: 0.07, t: 2.4 }, printemps: { n: 10, c: ['#ffc7dd', '#fff0f6'], v: 0.05, t: 3 }, automne: { n: 9, c: ['#e39a35', '#c4672a'], v: 0.06, t: 3.6 } }[tenue.saison];
     if (!style || s.reduit) return;
     const l = toile.width, h = toile.height;
@@ -603,6 +604,71 @@ export function creerRendu(toile) {
       ctx.globalAlpha = 0.85;
       ctx.fillStyle = style.c[i % 2];
       ctx.fillRect(Math.round(x), Math.round(y), t, tenue.saison === 'hiver' ? t : Math.max(dpr, Math.round(t * (0.5 + 0.5 * Math.abs(Math.sin(s.temps * 2 + i))))));
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /** Les fêtes : de petits dessins qui flottent (cœurs, notes, muguet…), ou des feux d'artifice. Discrets : jamais plus de vingt. */
+  const PETITS = {
+    coeur: ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'], note: ['..####', '..#..#', '..#..#', '..#..#', '###.##', '##..##'],
+    petale: ['.##', '###', '##.'], clochette: ['..#..', '.###.', '.###.', '#####', '#.#.#'], flocon: ['.#.', '###', '.#.'], point: ['#'], braise: ['.#.', '###', '###', '.#.'],
+  };
+  const FETES = {
+    coeurs: { n: 14, f: ['coeur'], c: ['#ff6b81', '#ffb3c6', '#ffffff'], v: -0.035 },
+    petales: { n: 18, f: ['petale'], c: ['#ffc7dd', '#fff0f6', '#ffe28a'], v: 0.045 },
+    muguet: { n: 14, f: ['clochette', 'petale'], c: ['#ffffff', '#d8f5b8'], v: 0.04 },
+    notes: { n: 13, f: ['note'], c: ['#ffffff', '#ffe066', '#a9d8ff', '#ffb3c6'], v: -0.04 },
+    lueurs: { n: 16, f: ['braise', 'point'], c: ['#ffb03b', '#b98af0', '#8fd05a'], v: -0.03, pulse: true },
+    neige: { n: 40, f: ['point', 'point', 'flocon'], c: ['#ffffff', '#ffffff', '#ffffff', '#ffe9a6'], v: 0.06 },
+  };
+  const petits = new Map(); // forme et couleur → un petit canvas
+  function petit(forme, couleur) {
+    const k = forme + couleur;
+    if (!petits.has(k)) {
+      const d = PETITS[forme], t = document.createElement('canvas');
+      t.width = d[0].length; t.height = d.length;
+      const g = t.getContext('2d');
+      g.fillStyle = couleur;
+      d.forEach((r, y) => [...r].forEach((c, x) => { if (c === '#') g.fillRect(x, y, 1, 1); }));
+      petits.set(k, t);
+    }
+    return petits.get(k);
+  }
+  function effetFete(s) {
+    if (s.reduit) return;
+    const l = toile.width, h = toile.height;
+    if (s.fete === 'feux' || s.fete === 'tricolore') return feux(s, s.fete === 'tricolore' ? ['#5b8be6', '#ffffff', '#ff5a4f'] : ['#ffe066', '#ff8fb0', '#8fe0ff', '#b8f08a', '#ffffff']);
+    const f = FETES[s.fete];
+    if (!f) return;
+    for (let i = 0; i < f.n; i++) {
+      const a = hash(i, 11), b = hash(i, 23), v = f.v * (0.6 + b * 0.8), im = petit(f.f[i % f.f.length], f.c[i % f.c.length]);
+      const x = ((a + Math.sin(s.temps * 0.5 + i) * 0.02 + s.temps * 0.006 + 1) % 1) * l, y = (((b + s.temps * v) % 1) + 1) % 1, e = Math.max(1, Math.round(dpr * (im.width > 1 ? 1.6 + a : 2 + a * 2)));
+      ctx.globalAlpha = (f.pulse ? 0.45 + 0.45 * Math.sin(s.temps * 2 + i * 1.7) : 0.88) * Math.min(1, y * 9, (1 - y) * 9); // ils naissent et s'effacent en douceur
+      ctx.drawImage(im, Math.round(x), Math.round(y * h), im.width * e, im.height * e);
+    }
+    ctx.globalAlpha = 1;
+  }
+  /** Une fusée toutes les deux secondes et demie, en haut de l'écran : elle monte, elle s'ouvre, elle retombe. */
+  function feux(s, couleurs) {
+    const RYTHME = 2.5, VIE = 2.9, l = toile.width, h = toile.height, n = Math.floor(s.temps / RYTHME), t = Math.max(1, Math.round(dpr * 2.4));
+    for (const k of [n, n - 1]) {
+      if (k < 0) continue;
+      const age = s.temps - k * RYTHME, cx = (0.15 + 0.7 * hash(k, 5)) * l, cy = (0.16 + 0.26 * hash(k, 9)) * h, r = Math.min(l, h) * (0.13 + 0.07 * hash(k, 3));
+      if (age < 0.6) { // elle monte
+        const q = age / 0.6;
+        ctx.fillStyle = '#fff3b0';
+        for (let j = 0; j < 4; j++) { ctx.globalAlpha = 0.9 - j * 0.22; ctx.fillRect(Math.round(cx), Math.round(h * 0.62 + (cy - h * 0.62) * Math.sqrt(Math.max(0, q - j * 0.05))), t, t); }
+        continue;
+      }
+      const q = (age - 0.6) / (VIE - 0.6);
+      if (q >= 1) continue;
+      const ouvert = 1 - (1 - q) ** 3;
+      for (let i = 0; i < 33; i++) {
+        const rang = i % 3, ang = (i / 33) * Math.PI * 2 + rang * 0.3, d = r * ouvert * (1 - rang * 0.3);
+        ctx.globalAlpha = (1 - q) * (q > 0.45 && (i + Math.floor(s.temps * 14)) % 3 === 0 ? 0.35 : 0.95);
+        ctx.fillStyle = couleurs[(rang + k) % couleurs.length];
+        ctx.fillRect(Math.round(cx + Math.cos(ang) * d), Math.round(cy + Math.sin(ang) * d + r * 0.45 * q * q), t, t);
+      }
     }
     ctx.globalAlpha = 1;
   }
@@ -619,7 +685,7 @@ export function creerRendu(toile) {
     gl.fillRect(0, 0, 64, 64);
   }
   const LUEURS = { lampadaire: [0.85, 0.35], maison: [0.6, 0.7], hameau: [0.5, 0.7], village: [0.9, 0.6], chateau: [0.8, 0.5], salon: [0.8, 0.6], bibliotheque: [0.7, 0.6], club: [0.7, 0.6], theatre: [0.9, 0.5], marche: [0.7, 0.6], chapelle: [0.6, 0.5], port: [0.6, 0.6], ferme: [0.6, 0.7], noel: [0.7, 0.5], kiosque: [0.7, 0.5],
-    academie: [0.8, 0.6], forge: [0.8, 0.7], serre: [0.8, 0.6], manufacture: [1, 0.5], gare: [0.9, 0.5], centrale: [0.8, 0.5], cinema: [1.2, 0.5], planetarium: [0.9, 0.4], fusee: [1, 0.4], reverbere: [1.3, 0.3], auto: [0.5, 0.6], antenne: [0.5, 0.1], bulle: [0.9, 0.5] };
+    academie: [0.8, 0.6], forge: [0.8, 0.7], serre: [0.8, 0.6], manufacture: [1, 0.5], gare: [0.9, 0.5], centrale: [0.8, 0.5], cinema: [1.2, 0.5], planetarium: [0.9, 0.4], fusee: [1, 0.4], reverbere: [1.3, 0.3], auto: [0.5, 0.6], antenne: [0.5, 0.1], bulle: [0.9, 0.5], lampions: [1, 0.35], chaudron: [0.7, 0.8], traineau: [0.5, 0.5], fusees: [0.5, 0.3], fantome: [0.6, 0.5] };
   function dessinerNuit(s) {
     const q = s.nuit;
     if (q > 0) {
@@ -671,7 +737,7 @@ export function creerRendu(toile) {
    * @param s { E, cam, t (heure), temps (secondes, pour les animations), ouvertes, vie, reduit,
    *            selection {n, cle}, propositions {n, gains: Map, meilleur}, fantome {n, cle, image, valide, gain},
    *            deplacement {n, de}, agrandir (n | null), agrandirChoix (cle | null), guide {n, cle},
-   *            saison, nuit (0 à 1), phare (étape 0 à 10), appelPhare }
+   *            saison, nuit (0 à 1), fete (l'effet de la fête en cours, ou null), phare (étape 0 à 10), appelPhare }
    */
   function dessiner(s) {
     s0 = s;

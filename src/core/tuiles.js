@@ -34,6 +34,8 @@ export const S = {
     epouvantail: [9, 8], nenuphars: [10, 8], pont: [11, 8], kiosque: [13, 8], doree: [14, 8], pique: [15, 8],
     cadran: [0, 11], montgolfiere: [1, 11], telegraphe: [2, 11], reverbere: [3, 11], auto: [4, 11], antenne: [5, 11], panneaux: [6, 11], eolienne: [7, 11], robot: [8, 11], bulle: [9, 11],
     bonhomme: [0, 9], noel: [1, 9], citrouilles: [2, 9], oeufs: [3, 9],
+    fusees: [10, 9], coeur: [11, 9], lapin: [12, 9], cloche: [13, 9], muguet: [14, 9], bouquet: [15, 9],
+    balancelle: [8, 10], gramophone: [9, 10], fanions: [10, 10], lampions: [11, 10], fantome: [12, 10], chaudron: [13, 10], traineau: [14, 10], cadeaux: [15, 10],
   },
   pontVertical: [12, 8],
   outils: { hache: [8, 7], pioche: [9, 7], pelle: [10, 7], fourche: [11, 7], seau: [13, 7] },

@@ -21,11 +21,17 @@ import carte from './progression/carte.js';
 import { niveau, jourDe, etat as etatAventure, niveauCourant, statut, themeDuJour } from './progression/niveaux.js';
 import { liste as listeMissions } from './progression/missions.js';
 import ile, { apercuIle } from './ile/index.js';
+import { phraseFete } from './ile/calendrier.js';
+import { avancement } from './ile/fetes.js';
+import { S, sprite } from './core/tuiles.js';
 import { portrait } from './ile/rose.js';
 import { visiter, arreterVisite, visiteVue, noterVisite } from './core/visite.js';
 import { ouvrirMenu, rubriqueAmbiance } from './core/menu.js';
+import { appliquerTextes, rubriqueTextes } from './core/textes.js';
+import { ouvrirTransfert, transfertPossible } from './transfert.js';
 import { accueillir, demarrerCache, verifierMiseAJour, installer, majZoneInstallation, ouvrirInstallation, ouvrirPartage } from './installation.js';
 
+appliquerTextes(); // la taille choisie dans les options
 lireModeDevDansAdresse(); // « ?dev=1 » active le mode développeur sur ce téléphone
 const app = $('#app');
 /** Le solde affiché : ∞ en mode développeur. */
@@ -148,6 +154,7 @@ function afficherAccueil() {
   const missions = listeMissions();
   const faites = missions.filter((x) => x.faite).length;
   const monIle = apercuIle();
+  const { fete } = monIle;
   const nouvelles = [
     monIle.chapitrePret ? 'Rose vous attend !' : '',
     monIle.bouteille ? 'Une bouteille sur la plage !' : '',
@@ -171,6 +178,7 @@ function afficherAccueil() {
         <button class="btn install-aide" id="install-aide" hidden>Comment installer l’appli sur le téléphone ?</button>
         <p class="status" id="install-msg" aria-live="polite" hidden></p>
       </div>
+      ${fete ? `<button class="fete-accueil" data-aller="ile">${sprite(S.decor[avancement(monIle.etat, fete).prochain?.type || fete.decors[0]], 56)}<span><b>${fete.salut}</b><span>${phraseFete(monIle.etat, fete)}</span></span></button>` : ''}
       <button class="ile-heros" data-aller="ile">
         <span class="ile-heros-mer">${monIle.miniature}</span>
         <span class="ile-heros-texte">
@@ -206,7 +214,7 @@ function afficherAccueil() {
   }
   app.querySelectorAll('[data-aller]').forEach((b) => b.addEventListener('click', () => { location.hash = '#/' + b.dataset.aller; }));
   // les blocs arrivent l'un après l'autre
-  [...app.querySelectorAll('.ile-heros, .tile, .missions-accueil')].forEach((el, n) => apparaitre(el, { delai: 40 + n * 60 }));
+  [...app.querySelectorAll('.fete-accueil, .ile-heros, .tile, .missions-accueil')].forEach((el, n) => apparaitre(el, { delai: 40 + n * 60 }));
   $('#install', app).addEventListener('click', installer);
   $('#dev-quitter', app)?.addEventListener('click', () => { definirModeDev(false); location.replace(location.pathname); });
   $('#install-aide', app).addEventListener('click', ouvrirInstallation);
@@ -220,8 +228,10 @@ function afficherAccueil() {
 
 function ouvrirOptions() {
   ouvrirMenu('Options', [
+    rubriqueTextes(),
     ...rubriqueAmbiance(),
-    { type: 'action', nom: 'Revoir le tutoriel', icone: 'indice', principal: true, surClic: tutoriel },
+    ...(transfertPossible ? [{ type: 'action', nom: 'Sauvegarder ou transférer', icone: 'sauver', principal: true, surClic: ouvrirTransfert }] : []),
+    { type: 'action', nom: 'Revoir le tutoriel', icone: 'indice', surClic: tutoriel },
     { type: 'action', nom: 'Revoir le tutoriel de l’île', icone: 'indice', surClic: () => { noterVisite('ile', false); location.hash = '#/ile'; } },
     { type: 'action', nom: 'Partager ou mettre à jour', icone: 'recommencer', surClic: ouvrirPartage },
   ]);
@@ -252,7 +262,7 @@ async function tutoriel() {
       etape('.ile-heros', 'Avec vos étoiles, bâtissez votre île ! Je vous y attends : c’est là que j’habite.'),
       etape('.tile.mode', 'L’Aventure : une longue route, de la plage jusqu’aux étoiles. Un nouveau jour s’ouvre chaque jour.'),
       etape('.missions-accueil', 'Et trois petites missions par jour, pour quelques étoiles de plus.'),
-      etape('#options', 'Les sons, les vibrations, et ce tutoriel si vous voulez le revoir : tout est dans les options. Amusez-vous bien !', { humeur: 'rit' }),
+      etape('#options', 'La taille des textes, les sons, une copie de sauvegarde, et ce tutoriel : tout est dans les options. Amusez-vous bien !', { humeur: 'rit' }),
     ],
   }).fini;
   if (fini === null) return; // on a changé d'écran en route

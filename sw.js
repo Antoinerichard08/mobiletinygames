@@ -2,7 +2,7 @@
 // À chaque nouvelle version, « npm run nouvelle-version -- X.Y.Z » change VERSION (et la liste des fichiers) :
 // le navigateur voit que ce fichier a changé, télécharge la nouvelle version et efface l'ancienne.
 
-const VERSION = '3.2.0';
+const VERSION = '3.3.0';
 const CACHE = `salon-de-jeux-${VERSION}`;
 
 // FICHIERS-DEBUT (liste générée par scripts/nouvelle-version.mjs, vérifiée par les tests)
@@ -53,6 +53,7 @@ const FICHIERS = [
   'src/core/fete.js',
   'src/core/icones.js',
   'src/core/menu.js',
+  'src/core/motifs.js',
   'src/core/mouvement.js',
   'src/core/navigation.js',
   'src/core/outils.js',
@@ -61,7 +62,9 @@ const FICHIERS = [
   'src/core/resultat.js',
   'src/core/retour.js',
   'src/core/rideau.js',
+  'src/core/sauvegarde.js',
   'src/core/stockage.js',
+  'src/core/textes.js',
   'src/core/travail.js',
   'src/core/tuiles.js',
   'src/core/visite.css',
@@ -86,6 +89,13 @@ const FICHIERS = [
   'src/games/dames/ia.js',
   'src/games/dames/index.js',
   'src/games/dames/moteur.js',
+  'src/games/mahjong/formes.js',
+  'src/games/mahjong/index.js',
+  'src/games/mahjong/mahjong.css',
+  'src/games/mahjong/moteur.js',
+  'src/games/memory/index.js',
+  'src/games/memory/memory.css',
+  'src/games/memory/moteur.js',
   'src/games/puzzle/images.js',
   'src/games/puzzle/index.js',
   'src/games/puzzle/moteur.js',
@@ -103,10 +113,12 @@ const FICHIERS = [
   'src/games/sudoku/moteur.js',
   'src/games/sudoku/sudoku.css',
   'src/ile/atelier.js',
+  'src/ile/calendrier.js',
   'src/ile/camera.js',
   'src/ile/campagne.js',
   'src/ile/conseil.js',
   'src/ile/cote.js',
+  'src/ile/fetes.js',
   'src/ile/gestes.js',
   'src/ile/icones.js',
   'src/ile/ile.css',
@@ -135,6 +147,7 @@ const FICHIERS = [
   'src/registre.js',
   'src/styles/base.css',
   'src/styles/jeu.css',
+  'src/transfert.js',
   'src/version.js',
 ];
 // FICHIERS-FIN

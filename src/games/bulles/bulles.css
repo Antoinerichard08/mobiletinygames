@@ -99,9 +99,10 @@ html.bl-ouverte, html.bl-ouverte body { overflow: hidden; overscroll-behavior: n
 .bl-bonus { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; width: 100%; }
 .bl-bonus li { background: #f3e8fa; border-radius: 12px; padding: 6px 10px; font-weight: 700; font-size: .95rem; }
 .bl-boutons { display: flex; justify-content: center; align-items: flex-start; gap: 14px; margin-top: 8px; flex-wrap: wrap; }
+.bl-boite:has(.bl-aide) .bl-boutons { position: sticky; bottom: -22px; width: 100%; padding: 6px 0 10px; background: linear-gradient(180deg, #fffaf000, #fffaf0 24%); }
 .bl-rond {
   display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; cursor: pointer; color: #4a2470;
-  font-weight: 700; font-size: 1rem; max-width: 120px;
+  font-weight: 700; font-size: 1rem; max-width: 130px;
 }
 .bl-rond .ic {
   width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; font-size: 1.9rem; color: #fff;

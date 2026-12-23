@@ -17,7 +17,7 @@ import {
 import { plusGrandGroupe } from './raccords.js';
 import { ERES, ere, nbConnues, savoirDePartie } from './science.js';
 
-export const JEUX_CAMPAGNE = { sudoku: 'Sudoku', solitaire: 'Solitaire', dames: 'Dames', backgammon: 'Backgammon', bulles: 'Bulles' };
+export const JEUX_CAMPAGNE = { sudoku: 'Sudoku', solitaire: 'Solitaire', dames: 'Dames', backgammon: 'Backgammon', bulles: 'Bulles', mahjong: 'Mahjong', memory: 'Memory' };
 
 // Les buts, en raccourci
 const batir = (type, n = 1, niveau = 1) => ({ t: 'batir', type, n, niveau });
@@ -287,7 +287,7 @@ export function texteBut(b) {
     case 'habitants': return `Accueillir ${b.n} habitants`;
     case 'terre': return `Gagner ${b.n} cases sur la mer`;
     case 'livrer': return `Donner ${quantite(b.n, b.res)} pour ${b.pour || 'le phare'}`;
-    case 'gagner': return `Gagner ${b.n > 1 ? `${b.n} parties` : 'une partie'} ${{ sudoku: 'de Sudoku', solitaire: 'de Solitaire', dames: 'de Dames', backgammon: 'de Backgammon', bulles: 'de Bulles' }[b.jeu]}`;
+    case 'gagner': return `Gagner ${b.n > 1 ? `${b.n} parties` : 'une partie'} ${{ sudoku: 'de Sudoku', solitaire: 'de Solitaire', dames: 'de Dames', backgammon: 'de Backgammon', bulles: 'de Bulles', mahjong: 'de Mahjong', memory: 'de Memory' }[b.jeu]}`;
     case 'parties': return b.n > 1 ? `Jouer ${b.n} parties, au choix` : 'Jouer une partie, au choix';
     case 'aventure': return `Gagner ${b.n} parties sur la route`;
     case 'missions': return b.n > 1 ? `Accomplir ${b.n} missions du jour` : 'Accomplir une mission du jour';
