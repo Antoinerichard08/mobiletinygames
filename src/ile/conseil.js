@@ -10,7 +10,7 @@ import { DECOUVERTES, ere, restantes, empechement, ERES } from './science.js';
 import {
   BATIMENTS, DECORS, ORDRE_BATIMENTS, ORDRE_DECORS, quantite, cle, coord, estDebloque, peutPayer, apercu,
   stock, plafond, produit, batisseursLibres, chantiers, niveauMax, ilesOuvertes, terrainDe,
-  dejaConstruit, verrouNiveau, trouver,
+  dejaConstruit, verrouNiveau, trouver, estCadeau,
 } from './regles.js';
 
 const duree = (ms) => {
@@ -128,7 +128,7 @@ export function conseil(e, etoiles, t, n = 0) {
 
   // 6. une décoration qui embellit
   for (const type of ORDRE_DECORS) {
-    if (!estDebloque(e, type) || DECORS[type].saison || DECORS[type].fete || !peutPayer(e, etoiles, DECORS[type].cout)) continue;
+    if (!estDebloque(e, type) || DECORS[type].saison || estCadeau(type) || !peutPayer(e, etoiles, DECORS[type].cout)) continue;
     const place = meilleureCase(ile, type);
     if (place && place.gain >= 2) {
       return { texte: `Une décoration ferait plaisir : « ${DECORS[type].nom} » (+${place.gain} de beauté). Touchez « Construire ».`, cible: { genre: 'bouton', id: 'construire' }, suggestion: { type, n, cle: place.cle } };

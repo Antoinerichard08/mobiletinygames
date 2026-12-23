@@ -2,7 +2,7 @@
 // À chaque nouvelle version, « npm run nouvelle-version -- X.Y.Z » change VERSION (et la liste des fichiers) :
 // le navigateur voit que ce fichier a changé, télécharge la nouvelle version et efface l'ancienne.
 
-const VERSION = '3.3.0';
+const VERSION = '3.4.0';
 const CACHE = `salon-de-jeux-${VERSION}`;
 
 // FICHIERS-DEBUT (liste générée par scripts/nouvelle-version.mjs, vérifiée par les tests)
@@ -112,10 +112,12 @@ const FICHIERS = [
   'src/games/sudoku/index.js',
   'src/games/sudoku/moteur.js',
   'src/games/sudoku/sudoku.css',
+  'src/ile/activites.js',
   'src/ile/atelier.js',
   'src/ile/calendrier.js',
   'src/ile/camera.js',
   'src/ile/campagne.js',
+  'src/ile/ciel.js',
   'src/ile/conseil.js',
   'src/ile/cote.js',
   'src/ile/fetes.js',
@@ -124,7 +126,11 @@ const FICHIERS = [
   'src/ile/ile.css',
   'src/ile/index.js',
   'src/ile/journal.js',
+  'src/ile/journee.js',
+  'src/ile/meteo.js',
   'src/ile/monde.js',
+  'src/ile/musee.js',
+  'src/ile/nature.js',
   'src/ile/peintre.js',
   'src/ile/plan.js',
   'src/ile/raccords.js',
@@ -132,6 +138,7 @@ const FICHIERS = [
   'src/ile/rose.js',
   'src/ile/saisons.js',
   'src/ile/science.js',
+  'src/ile/services.js',
   'src/ile/vie.js',
   'src/installation.js',
   'src/progression/ambiance.js',

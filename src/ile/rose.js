@@ -23,6 +23,9 @@ const AIDE = [
   ['Comment revenir en arrière ?', 'Aucun souci : touchez le bâtiment, puis « Déplacer » (c’est gratuit) ou « Retirer » (tout vous est rendu).', null],
   ['Un jeu ne me plaît pas', 'Dans le carnet, touchez « Un autre jeu » à côté de la demande : vous choisissez celui que vous préférez.', 'carnet', 'Ouvrir le carnet'],
   ['Et si je ne joue pas pendant des semaines ?', 'Rien ne se perd et rien ne s’abîme. L’île vous attend, et les réserves se remplissent toutes seules.', null],
+  ['Que faire quand je n’ai pas envie de jouer ?', 'Touchez le petit ciel, en haut : « Ma journée ». Deux voisins vous y demandent un petit service, et vous pouvez pêcher, jardiner ou chercher les papillons du jour.', 'journee', 'Ma journée'],
+  ['Où trouver de nouvelles décorations ?', 'À chaque niveau de l’île, une nouvelle décoration se débloque : il y en a trente-huit ! Plus l’île est belle, plus vite elle grandit.', 'decors', 'Les voir'],
+  ['À quoi sert le musée ?', 'Il expose vos poissons, vos papillons, les plantes de votre potager et les tableaux finis dans le Puzzle. Quand une salle se remplit, il vous offre un cadeau.', 'musee', 'Mes collections'],
   ['Il n’y a plus de place', 'Touchez « Construire », puis « L’île » et « Agrandir l’île ». On peut aussi abattre une forêt ou combler un étang.', 'agrandir', 'Agrandir l’île'],
 ];
 
@@ -174,6 +177,8 @@ export function creerRose(o) {
     if (suite === 'recherche') return o.recherche();
     if (suite === 'agrandir') return o.agrandir();
     if (suite === 'carnet') return carnet();
+    if (suite === 'journee') return o.journee();
+    if (suite === 'musee') return o.musee();
     if (suite === 'decors') return o.boutique({ onglet: 'decors', montrer: 'chemin' });
   }
 

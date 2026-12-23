@@ -4,6 +4,8 @@ import { lire, ecrire } from '../core/stockage.js';
 import { jourDe } from '../progression/niveaux.js';
 import { DECORS, migrer, avancerChantiers, actualiser, trouver } from './regles.js';
 import { noterFete } from './fetes.js';
+import { gagnerAppat } from './nature.js';
+import { avancementService, noterPartieService } from './services.js';
 import { avancerRecherche } from './science.js';
 import { noterPartie, noterPuzzle, buts, avancees } from './campagne.js';
 
@@ -21,6 +23,9 @@ export function analyseCampagne(r, bonus = [], t = Date.now(), jour = jourDe()) 
   const n = r.gagne ? avancerChantiers(e, AVANCE_CHANTIER, t) : 0;
   const recherche = r.gagne && avancerRecherche(e, AVANCE_CHANTIER, t);
   if (trouver(e, 'academie')) lignes.push({ texte: `+${savoir} savoir pour vos savants${recherche ? `, et leur recherche avance de ${AVANCE_CHANTIER} minutes` : ''}`, etoiles: 0, genre: 'savoir' });
+  gagnerAppat(e); // un appât de plus pour la pêche
+  noterPartieService(e, r.jeu);
+  if (e.services.liste.some((x) => x.t === 'jouer' && x.jeu === r.jeu && avancementService(e, x).pret)) lignes.push({ texte: 'Un voisin attendait cette partie : passez le voir sur l’île !', etoiles: 0, genre: 'campagne' });
   const cadeau = noterFete(e, new Date(t));
   if (cadeau) lignes.unshift({ texte: `Un cadeau de fête pour votre île : ${DECORS[cadeau].nom} !`, etoiles: 0, genre: 'fete' });
   if (n) lignes.push({ texte: `Sur l’île, ${n > 1 ? 'vos chantiers ont' : 'votre chantier a'} avancé de ${AVANCE_CHANTIER} minutes`, etoiles: 0, genre: 'chantier' });

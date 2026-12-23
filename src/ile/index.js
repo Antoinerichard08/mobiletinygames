@@ -22,20 +22,26 @@ import {
   ilesOuvertes, estDebloque, apercu, habitants, peutPayer, manque, niveauMax, pointsCase, ouvrirTout, batisseurs,
   batisseursLibres, chantiers, prixBatisseur, engagerBatisseur, prixFinir, finir, peutDeplacer, apercuDeplacement,
   deplacer, ramasserTresor, paliers, progressionIle, dureeChantier, voisinsDe, dejaConstruit, quantite,
-  verrouNiveau, teindre, teinteOuverte, TEINTES, TEINTABLES, troquer, trocMax, tauxTroc, cadeauNiveau, cadeauxEnReserve, chapitre, toutEstOuvert, trouver, prixAcceleration, MODERNISABLES,
+  estCadeau, peutPoser, DECORS_NIVEAU, verrouNiveau, teindre, teinteOuverte, TEINTES, TEINTABLES, troquer, trocMax, tauxTroc, cadeauNiveau, cadeauxEnReserve, chapitre, toutEstOuvert, trouver, prixAcceleration, MODERNISABLES,
 } from './regles.js';
 import { ERES, NB_ERES, DECOUVERTES, DECOUVERTE_DE, decouvertesDe, restantes, connait, ere, nbConnues, empechement, chercher, actualiserScience } from './science.js';
 import { conseil } from './conseil.js';
 import { JEUX_CAMPAGNE, etapePhare, chapitreActuel, pret as chapitrePret } from './campagne.js';
 import { creerRose, portrait } from './rose.js';
 import { creerCalendrier } from './calendrier.js';
+import { creerJournee } from './journee.js';
+import { creerActivites } from './activites.js';
+import { creerMusee } from './musee.js';
+import { matin, attraper, pluieAuJardin, papillonsRestants } from './nature.js';
+import { demanderServices } from './services.js';
+import { tempsDe } from './meteo.js';
 import { feteDe, essayerFete } from './fetes.js';
 import { SAISONS, saisonDe, saisonDuJour, nuit } from './saisons.js';
 import { camera, versEcran, versMonde, borner, zoomAutour, zoomPourVoir, centrePourVoir, entre } from './camera.js';
 import { rectIle, rectMonde, caseSous, ileProche, centreCase, surRocher, ROCHER } from './plan.js';
 import { creerRendu } from './monde.js';
 import { imageCase, imageType, morceaux, chargerPlanches, peindreSol, MARGE } from './peintre.js';
-import { creerVie } from './vie.js';
+import { creerVie, FLEURIS } from './vie.js';
 import { suivreGestes } from './gestes.js';
 import { ICONE } from './icones.js';
 
@@ -68,6 +74,9 @@ let horloge = null;
 let ui = null;
 let rose = null; // la voisine qui guide (rose.js)
 let fetes = null; // les fêtes de l'année (calendrier.js)
+let journee = null; // les services du jour, le temps, les activités (journee.js)
+let activites = null; // la pêche et le potager (activites.js)
+let musee = null; // les collections (musee.js)
 let surRedimension = null;
 let surTouche = null;
 let surVisibilite = null;
@@ -143,6 +152,8 @@ function texteVerrou(v) {
 function condition(type) {
   const def = BATIMENTS[type] || DECORS[type], id = DECOUVERTE_DE[type];
   if (def.fete) return 'Se gagne en jouant pendant la fête';
+  if (def.musee) return 'Se gagne au musée';
+  if (def.niveau) return `Niveau ${def.niveau} de l’île`;
   if (id) return `${DECOUVERTES[id].nom} (ère ${DECOUVERTES[id].ere})`;
   return (def.chapitre || 1) > chapitre(E) ? `Chapitre ${def.chapitre}` : `Beauté ${def.debloque}`;
 }
@@ -244,6 +255,7 @@ function etatDessin() {
     agrandir: ui.mode === 'agrandir' ? ui.agrandir : null,
     agrandirChoix: ui.mode === 'agrandir' ? ui.agrandirChoix : null,
     guide: ui.guide?.cible?.genre === 'case' ? ui.guide.cible : null,
+    ciel: ui.temps, arcVu: ui.arcVu, voeuFait: ui.voeuFait, demandes: ui.mode === 'libre' ? ui.demandes : [],
     saison: saison(), nuit: ui.nuit, fete: ui.fete, phare: etapePhare(E), appelPhare: ui.mode === 'libre' && ui.chapitrePret,
   };
 }
@@ -315,6 +327,7 @@ function deblocages() {
 async function tic() {
   if (!racine || document.hidden) return;
   majHeure();
+  if (nouveauJour()) sauver();
   // elle hésite depuis un moment ? Rose propose quelque chose (pas plus d'une fois toutes les deux minutes)
   if (ui.mode === 'libre' && !ui.visite && !ui.fenetre && !ui.guide && !ui.selection && performance.now() - Math.max(derniereAction, ui.dernierConseil || 0) > 40000 && performance.now() - (ui.dernierConseil || 0) > 120000) { ui.dernierConseil = performance.now(); donnerConseil(); }
   // pendant une fenêtre ou une pose, on attend : tout se calcule à partir de l'heure, rien n'est perdu
@@ -336,6 +349,18 @@ async function tic() {
 function majHeure() {
   const d = new Date();
   ui.nuit = E.jour === 'clair' ? 0 : nuit(d.getHours() + d.getMinutes() / 60);
+  ui.temps = tempsDe(E, d, saison());
+  if (ui.temps.essai && ui.temps.id === 'etoiles') ui.nuit = 1; // à l'essai (mode développeur) : les étoiles veulent la nuit
+  ui.arcVu = E.meteo.arc === E.nature.jour;
+  ui.voeuFait = E.meteo.voeu === E.nature.jour;
+}
+/** Un nouveau matin : des appâts, des papillons, et deux voisins qui passent. Et s'il pleut, le potager est arrosé. Vrai si quelque chose a changé. */
+function nouveauJour() {
+  const d = new Date(), fleurs = E.iles.reduce((s, ile) => s + Object.values(ile.cases).filter((c) => FLEURIS.has(c.type)).length, 0);
+  const change = matin(E, d, saison(), fleurs), demandes = demanderServices(E, d, saison());
+  const arrosees = ui.temps.id === 'pluie' ? pluieAuJardin(E, maintenant()) : 0;
+  if (arrosees && !ui.fenetre) dire('La pluie arrose votre potager : tout poussera deux fois plus vite.');
+  return change || demandes || arrosees > 0;
 }
 /** Au premier chapitre, Rose enchaîne : une chose faite, elle montre la suivante. */
 function suivreRose() {
@@ -397,7 +422,7 @@ async function annoncerIle(n) {
 
 async function annoncerDeblocages(avant) {
   if (!scene) return;
-  const nouveaux = [...ORDRE_BATIMENTS, ...ORDRE_DECORS].filter((t) => estDebloque(E, t) && !avant.debloques.includes(t) && !DECOUVERTE_DE[t] && !DECORS[t]?.fete); // les découvertes ont leur propre annonce
+  const nouveaux = [...ORDRE_BATIMENTS, ...ORDRE_DECORS].filter((t) => estDebloque(E, t) && !avant.debloques.includes(t) && !DECOUVERTE_DE[t] && !estCadeau(t) && !DECORS[t]?.niveau); // les découvertes et les niveaux ont leur propre annonce
   for (const t of nouveaux) {
     const def = BATIMENTS[t] || DECORS[t];
     rendu.gerbe(cam.x, cam.y, 'confettis', temps);
@@ -415,18 +440,21 @@ async function annoncerDeblocages(avant) {
 /** L'île passe un niveau : un petit cadeau d'étoiles. */
 async function annoncerNiveau() {
   if (toutEstOuvert() || !scene) return;
-  const c = cadeauNiveau(E);
+  const vu = E.niveauVu, c = cadeauNiveau(E);
   sauver();
   if (!c) return;
+  const neufs = DECORS_NIVEAU.filter((t) => DECORS[t].niveau > vu && DECORS[t].niveau <= c.niveau);
   ajouterEtoiles(c.etoiles, 'niveau');
   sauver();
   rendu.gerbe(cam.x, cam.y, 'confettis', temps);
-  await fenetre({
+  const r = await fenetre({
     classe: 'nouveau', titre: `Île de niveau ${c.niveau} !`,
-    corps: `<div class="rayons" aria-hidden="true"></div><div class="cadeau"><b>+${c.etoiles}</b> ${icone('etoiles', 44)}</div><p>Votre archipel est de plus en plus beau. Voici un petit cadeau !</p>`,
-    boutons: [{ id: 'ok', texte: 'Merci !', classe: 'vert' }],
+    corps: `<div class="rayons" aria-hidden="true"></div><div class="cadeau"><b>+${c.etoiles}</b> ${icone('etoiles', 44)}</div>
+      ${neufs.length ? `<p>${neufs.length > 1 ? 'Et de nouvelles décorations' : 'Et une nouvelle décoration'} à poser quand vous voulez :</p><div class="niveau-neufs">${neufs.map((t) => `<span>${sprite(S.decor[t], neufs.length > 3 ? 56 : 84)}<b>${DECORS[t].nom}</b></span>`).join('')}</div>` : '<p>Votre archipel est de plus en plus beau. Voici un petit cadeau !</p>'}`,
+    boutons: [...(neufs.length ? [{ id: 'voir', texte: 'La voir', classe: 'orange' }] : []), { id: 'ok', texte: 'Merci !', classe: 'vert' }].map((b) => (b.id === 'voir' && neufs.length > 1 ? { ...b, texte: 'Les voir' } : b)),
   });
   majHud();
+  if (r === 'voir' && scene) return ouvrirBoutique({ onglet: 'decors', montrer: neufs[neufs.length - 1] });
 }
 
 // ---------- L'interface (HUD) ----------
@@ -480,6 +508,12 @@ function majHud() {
   ui.fete = fetes.enCours()?.effet || null;
   bf.hidden = !fete;
   if (fete && bf.dataset.html !== fete.html) { bf.dataset.html = fete.html; bf.innerHTML = fete.html; bf.setAttribute('aria-label', fete.texte); }
+  // la journée : le temps qu'il fait, et les voisins qui attendent
+  ui.demandes = journee.demandes();
+  ui.arcVu = E.meteo.arc === E.nature.jour;
+  ui.voeuFait = E.meteo.voeu === E.nature.jour;
+  const jour = journee.pastille(), bj = $('#ile-jour', scene);
+  if (bj.dataset.html !== jour.html) { bj.dataset.html = jour.html; bj.innerHTML = jour.html; bj.setAttribute('aria-label', jour.texte); }
   // bâtisseurs
   const libres = batisseursLibres(E), total = batisseurs(E);
   $('#ile-batisseurs b', scene).textContent = `${libres}/${total}`;
@@ -553,6 +587,9 @@ function actionsPour(n, k) {
     const bat = BATIMENTS[c.type];
     out.push({ id: 'info', texte: 'Infos', icone: ICONE.info, couleur: 'bleu' });
     if (c.type === 'academie' && c.niveau > 0) out.push({ id: 'recherche', texte: 'Découvrir', image: sprite(S.fiole, 40), couleur: 'bleu' });
+    if (c.type === 'potager' && c.niveau > 0) out.push({ id: 'jardiner', texte: 'Jardiner', image: sprite(S.arrosoir, 40), couleur: 'vert' });
+    if (c.type === 'musee' && c.niveau > 0) out.push({ id: 'musee', texte: 'Visiter', icone: ICONE.livre, couleur: 'jaune' });
+    if (c.type === 'port' && c.niveau > 0) out.push({ id: 'pecher:mer', texte: 'Pêcher', image: sprite(S.bouchon, 40), couleur: 'bleu' });
     if (bat && c.niveau > 0 && !c.chantier && c.niveau < niveauMax(c.type)) out.push({ id: 'ameliorer', texte: c.type === 'academie' ? 'Nouvelle ère' : 'Améliorer', icone: ICONE.monter, couleur: 'vert', prix: bat.cout[c.niveau] });
     if (bat?.jeu && c.niveau > 0 && !c.chantier) out.push({ id: `jouer:${bat.jeu}`, texte: 'Jouer', icone: ICONE.etoile, couleur: 'jaune' });
     if (bat && stock(ile, x, y, t) > 0) out.push({ id: 'ramasser', texte: 'Ramasser', icone: ICONE.panier, couleur: 'vert' });
@@ -576,10 +613,13 @@ function actionsPour(n, k) {
     amenagement('creuser');
   } else if (terrain === 'foret') amenagement('abattre');
   else if (terrain === 'montagne') amenagement('casser');
-  else if (terrain === 'etang') amenagement('combler');
+  else if (terrain === 'etang') { out.push({ id: 'pecher:etang', texte: 'Pêcher', image: sprite(S.bouchon, 40), couleur: 'bleu' }, { id: 'construire-ici', texte: 'Décorer', icone: ICONE.marteau, couleur: 'orange' }); amenagement('combler'); }
   else if (terrain === 'buisson') amenagement('debroussailler');
   else if (terrain === 'caillou') amenagement('cailloux');
-  else if (estCote(ile, x, y) && estDebloque(E, 'port')) out.push({ id: 'construire-ici', texte: 'Un port', icone: ICONE.marteau, couleur: 'orange' });
+  else if (estCote(ile, x, y)) {
+    out.push({ id: 'pecher:mer', texte: 'Pêcher', image: sprite(S.bouchon, 40), couleur: 'bleu' });
+    if (estDebloque(E, 'port')) out.push({ id: 'construire-ici', texte: 'Un port', icone: ICONE.marteau, couleur: 'orange' });
+  }
   return out;
 }
 
@@ -640,6 +680,15 @@ async function toucher(p) {
   ui.inertie = null;
   const cible = cibleSous(p);
   if (cible?.genre === 'tresor') return ouvrirBouteille();
+  if (ui.mode === 'libre' && cible) {
+    if (cible.genre === 'papillon') return approcher(cible.i);
+    if (cible.genre === 'service') { deselectionner(); return journee.toucherVoisin(cible.i); }
+    if (cible.genre === 'jardin') { deselectionner(); return activites.jardiner(); }
+    if (cible.genre === 'voeu' || cible.genre === 'arc') {
+      if (cible.genre === 'arc') for (const g of ['etoiles', 'confettis']) rendu.gerbe(cible.x, cible.y, g, temps);
+      return journee.surpriseDuCiel(cible.genre);
+    }
+  }
   const w = versMonde(cam, p.x, p.y);
   const sous = cible?.genre === 'bulle' ? { n: cible.n, cle: cible.cle } : caseSous(E, ouvertes(), w.x, w.y);
   if (ui.mode === 'poser' || ui.mode === 'deplacer') return toucherEnPose(sous);
@@ -667,6 +716,34 @@ async function toucher(p) {
   choisir(sous.n, sous.cle);
 }
 
+/** Un papillon du jour qu'on touche : il rejoint la collection, et reprend son vol. */
+async function approcher(i) {
+  const a = vie.entites.find((x) => x.visiteur === i && x.espece), g = attraper(E, i, new Date());
+  if (!g) return;
+  if (a) { const n = a.n, ile = E.iles[n]; rendu.gerbe(ile ? a.x + centreCase(ile, n, 0, 0).x - 0.5 : cam.x, a.y + centreCase(ile, n, 0, 0).y - 0.9, 'etoiles', temps); }
+  vie.peupler(E);
+  await activites.papillonVu(g);
+  if (scene) majHud();
+}
+/** « Le voir » : la caméra va vers un papillon du jour. */
+function montrerPapillon() {
+  const a = vie.entites.find((x) => x.espece);
+  if (!a || !papillonsRestants(E)) return dire('Vous avez vu tous les papillons du jour. D’autres viendront demain matin !');
+  const c = centreCase(E.iles[a.n], a.n, 0, 0);
+  E.active = a.n;
+  volerVers({ x: c.x + a.x - 0.5, y: c.y + a.y - 0.5, z: Math.max(cam.z, 64) }, 800);
+  dire('Le voilà ! Touchez-le pour le regarder de près.');
+}
+/** Poser une décoration juste à côté d'un bâtiment (ce qu'un voisin a demandé). */
+function decorerPres(type, bat) {
+  for (let n = 0; n < ouvertes(); n++) for (const [k, c] of Object.entries(E.iles[n].cases)) {
+    if (c.type !== bat) continue;
+    const place = voisinsDe(...coord(k)).find(([x, y]) => peutPoser(E.iles[n], x, y, type));
+    if (place) return commencerPose('decorer', type, { n, cle: cle(...place) });
+  }
+  return ouvrirBoutique({ onglet: 'decors', montrer: type });
+}
+
 async function action(id) {
   const sel = ui.selection;
   if (!sel) return;
@@ -675,11 +752,14 @@ async function action(id) {
   if (id === 'teinte') return fenetreTeinte(n, k);
   if (id === 'recherche') return fenetreRecherche();
   if (id.startsWith('jouer:')) return allerJouer(id.split(':')[1]);
+  if (id === 'jardiner') return activites.jardiner();
+  if (id === 'musee') return musee.ouvrir();
+  if (id.startsWith('pecher:')) return activites.pecher(id.split(':')[1]);
   if (id === 'ameliorer') return fenetreAmelioration(n, k);
   if (id === 'ramasser') return recolter(n, k);
   if (id === 'deplacer') return commencerDeplacement(n, k);
   if (id === 'retirer') return retirerCase(n, k);
-  if (id === 'construire-ici') return ouvrirBoutique({ n, cle: k, onglet: terrainDe(ile, x, y) === 'eau' ? 'batiments' : null });
+  if (id === 'construire-ici') return ouvrirBoutique({ n, cle: k, onglet: { eau: 'batiments', etang: 'decors' }[terrainDe(ile, x, y)] || null });
   if (id === 'finir') {
     const prix = prixFinir(ile, x, y, t);
     if (!(await confirmer(`Finir tout de suite ?`, `Cela coûte ${pluriel(prix, 'étoile')}.`, `Finir (${prix} ★)`))) return;
@@ -1039,7 +1119,7 @@ async function acheter() {
 
 async function retirerCase(n, k) {
   const c = E.iles[n].cases[k], def = BATIMENTS[c.type] || DECORS[c.type];
-  if (!(await confirmer(`Retirer « ${def.nom} » ?`, def.fete ? 'Votre cadeau sera rangé : vous pourrez le reposer quand vous voulez.' : 'Vous récupérez tout ce qu’il a coûté.', 'Oui, retirer', 'rouge'))) return;
+  if (!(await confirmer(`Retirer « ${def.nom} » ?`, estCadeau(c.type) ? 'Votre cadeau sera rangé : vous pourrez le reposer quand vous voulez.' : 'Vous récupérez tout ce qu’il a coûté.', 'Oui, retirer', 'rouge'))) return;
   const ile = E.iles[n], [x, y] = coord(k), centre = centreCase(ile, n, x, y);
   const rendu2 = retirer(E, n, x, y);
   if (rendu2?.etoiles) ajouterEtoiles(rendu2.etoiles, 'remboursement');
@@ -1049,7 +1129,7 @@ async function retirerCase(n, k) {
   deselectionner();
   vie.peupler(E);
   majHud();
-  dire(def.fete ? 'C’est rangé ! Vous le retrouverez dans « Construire », « Décorations ».' : 'C’est retiré : tout vous a été rendu.');
+  dire(estCadeau(c.type) ? 'C’est rangé ! Vous le retrouverez dans « Construire », « Décorations ».' : 'C’est retiré : tout vous a été rendu.');
 }
 
 // ---------- Le bouton Retour du téléphone ferme d'abord ce qui est ouvert ----------
@@ -1251,11 +1331,16 @@ async function ouvrirBoutique(cible = null) {
       const liste = onglet === 'batiments' ? ORDRE_BATIMENTS : ORDRE_DECORS;
       // ce qu'on peut bâtir d'abord ; ce qui viendra plus tard ensuite, dans l'ordre de l'histoire
       const fete = fetes.enCours();
-      const rang = (type) => (DECORS[type]?.fete ? -1 : estDebloque(E, type) ? 0 : (BATIMENTS[type] || DECORS[type]).chapitre || 1);
+      const rang = (type) => {
+        const def = BATIMENTS[type] || DECORS[type];
+        if (estCadeau(type)) return -1;
+        if (estDebloque(E, type)) return def.niveau && !E.iles.some((ile) => Object.values(ile.cases).some((c) => c.type === type)) ? -def.niveau / 1000 : 0; // les dernières gagnées, jamais posées : devant
+        return def.niveau ? def.niveau / 10 : def.chapitre || 1;
+      };
       for (const type of [...liste].sort((a, b) => rang(a) - rang(b))) {
         const bat = BATIMENTS[type], def = bat || DECORS[type], ouvert = estDebloque(E, type);
         if (def.saison && def.saison !== saison()) continue; // de saison seulement
-        if (def.fete && !cadeauxEnReserve(E, type) && fete?.id !== def.fete) continue; // un cadeau : gagné, ou à gagner en ce moment
+        if (estCadeau(type) && !cadeauxEnReserve(E, type) && !(def.fete && fete?.id === def.fete)) continue; // un cadeau : gagné, ou à gagner en ce moment
         const cout = bat ? bat.cout[0] : def.cout;
         const nb = E.iles.reduce((s, ile) => s + Object.values(ile.cases).filter((c) => c.type === type).length, 0);
         if (bat?.unique && nb) {
@@ -1267,13 +1352,13 @@ async function ouvrirBoutique(cible = null) {
         const infos = bat
           ? [`${ICONE.etoile}<span>Beauté ${bat.base}+</span>`, `${ICONE.horloge}<span>${duree(dureeChantier(type, 1, E))}</span>`]
           : [`${ICONE.etoile}<span>Beauté ${def.beaute}+</span>`];
-        cartes += `<button class="carte ${ouvert ? '' : 'verrou'} ${def.fete ? 'de-fete' : ''} ${ouvert && !peutPayer(E, solde(), cout) ? 'cher' : ''}" data-genre="${bat ? 'construire' : 'decorer'}" data-type="${type}" ${ouvert ? '' : 'aria-disabled="true"'}>
+        cartes += `<button class="carte ${ouvert ? '' : 'verrou'} ${estCadeau(type) ? 'de-fete' : ''} ${ouvert && !peutPayer(E, solde(), cout) ? 'cher' : ''}" data-genre="${bat ? 'construire' : 'decorer'}" data-type="${type}" ${ouvert ? '' : 'aria-disabled="true"'}>
           <span class="carte-image">${imageHtml(imageType(type), 84)}</span>
           <span class="carte-nom">${def.nom}</span>
           <span class="carte-infos">${infos.map((i) => `<span>${i}</span>`).join('')}</span>
           <span class="carte-desc">${def.desc}</span>
           ${nb ? `<span class="carte-nb">${nb} sur l’île</span>` : ''}
-          <span class="carte-prix">${ouvert && def.fete ? `<b>${cadeauxEnReserve(E, type) ? `${cadeauxEnReserve(E, type)} à poser` : 'À l’essai'}</b>` : ouvert ? coutHtml(cout, 20) : `${ICONE.cadenas}<span>${condition(type)}</span>`}</span>
+          <span class="carte-prix">${ouvert && estCadeau(type) ? `<b>${cadeauxEnReserve(E, type) ? `${cadeauxEnReserve(E, type)} à poser` : 'À l’essai'}</b>` : ouvert ? coutHtml(cout, 20) : `${ICONE.cadenas}<span>${condition(type)}</span>`}</span>
         </button>`;
       }
     } else {
@@ -1286,6 +1371,10 @@ async function ouvrirBoutique(cible = null) {
         <span class="carte-desc">Tout ce que la beauté de l’île va débloquer.</span><span class="carte-prix"><b>Voir</b></span></button>`;
       cartes += `<button class="carte" data-special="troc"><span class="carte-image">${tuile(T.bateaux[0], 84)}</span><span class="carte-nom">Troc des bateaux</span>
         <span class="carte-desc">Échangez ce que vous avez en trop contre ce qui vous manque.</span><span class="carte-prix"><b>Échanger</b></span></button>`;
+      cartes = `<button class="carte" data-special="journee"><span class="carte-image">${sprite(S.habitant(4, 0), 84)}</span><span class="carte-nom">Ma journée</span>
+        <span class="carte-desc">Le temps qu’il fait, les services des voisins, la pêche et le potager.</span><span class="carte-prix"><b>Voir</b></span></button>
+        <button class="carte" data-special="musee"><span class="carte-image">${sprite(S.nature.paonjour, 84)}</span><span class="carte-nom">Mes collections</span>
+        <span class="carte-desc">Poissons, papillons, fleurs… et vos tableaux du Puzzle.</span><span class="carte-prix"><b>Regarder</b></span></button>${cartes}`;
       cartes += `<button class="carte" data-special="saison"><span class="carte-image">${sprite(S.decor[{ printemps: 'cerisier', ete: 'arbre', automne: 'automne', hiver: 'bonhomme' }[saison()]], 84)}</span><span class="carte-nom">Saison et lumière</span>
         <span class="carte-desc">Suivre le calendrier, ou garder votre saison préférée.</span><span class="carte-prix"><b>Choisir</b></span></button>`;
       cartes += `<button class="carte" data-special="fetes"><span class="carte-image">${sprite(S.decor[fetes.enCours()?.decors[0] || 'cadeaux'], 84)}</span><span class="carte-nom">Les fêtes</span>
@@ -1350,6 +1439,8 @@ async function ouvrirBoutique(cible = null) {
   if (suite === 'progression') return fenetreProgression();
   if (suite === 'troc') return fenetreTroc();
   if (suite === 'saison') return fenetreSaison();
+  if (suite === 'journee') return journee.ouvrir();
+  if (suite === 'musee') return musee.ouvrir();
   if (suite === 'fetes') return fetes.ouvrir();
   if (suite) return commencerPose(suite.genre, suite.type, ui.boutique.cible);
 }
@@ -1359,11 +1450,11 @@ function fenetreProgression() {
   const liste = paliers().map((x) => {
     const ok = p.beaute >= x.seuil;
     const img = imageHtml(imageType(x.type), 40);
-    return `<li class="${ok ? 'ok' : ''}">${img}<span><b>${x.nom}</b><small>${x.genre === 'decor' ? 'Décoration' : 'Bâtiment'}</small></span><em>${ok ? ICONE.coche : `${x.seuil}`}</em></li>`;
+    return `<li class="${ok ? 'ok' : ''}">${img}<span><b>${x.nom}</b><small>${x.genre === 'decor' ? 'Décoration' : 'Bâtiment'}${x.niveau ? `, niveau ${x.niveau}` : ''}</small></span><em>${ok ? ICONE.coche : `${x.seuil}`}</em></li>`;
   }).join('');
   fenetre({
     titre: `Île de niveau ${p.niveau}`,
-    corps: `<p>Chaque construction et chaque décoration rend l’île plus belle, surtout à côté des voisins qu’elle aime. À chaque niveau, un cadeau d’étoiles ! La beauté débloque les premiers bâtiments, l’histoire de Rose débloque les autres.</p>
+    corps: `<p>Chaque construction et chaque décoration rend l’île plus belle, surtout à côté des voisins qu’elle aime. À chaque niveau, un cadeau d’étoiles et une nouvelle décoration ! La beauté débloque les premiers bâtiments, l’histoire de Rose débloque les autres.</p>
       <div class="jauge-grande"><i style="width:${p.vers === null ? 100 : Math.round(((p.beaute - p.de) / (p.vers - p.de)) * 100)}%"></i><span>Beauté ${p.beaute}${p.vers !== null ? ` / ${p.vers}` : ''}</span></div>
       <ul class="paliers">${liste}</ul>`,
     boutons: [{ id: 'ok', texte: 'Fermer', classe: 'bleu' }],
@@ -1543,10 +1634,11 @@ async function fenetreSaison() {
   const r = await fenetre({
     titre: 'Saison et lumière', large: 'moyen',
     corps: `<div class="teintes">${carte('auto', 'Le calendrier', IMAGES[saisonDuJour(new Date())])}${Object.entries(SAISONS).map(([id, x]) => carte(id, x.nom, IMAGES[id])).join('')}</div>`,
-    boutons: [{ id: 'jour', texte: E.jour === 'clair' ? 'Le soir tombe : non' : 'Le soir tombe : oui', classe: E.jour === 'clair' ? 'gris' : 'violet' }, { id: 'ok', texte: 'Fermer', classe: 'bleu' }],
+    boutons: [{ id: 'jour', texte: E.jour === 'clair' ? 'Le soir tombe : non' : 'Le soir tombe : oui', classe: E.jour === 'clair' ? 'gris' : 'violet' }, { id: 'meteo', texte: `Pluie, brume… : ${E.meteo.off ? 'non' : 'oui'}`, classe: E.meteo.off ? 'gris' : 'violet' }, { id: 'ok', texte: 'Fermer', classe: 'bleu' }],
   });
   fond.removeEventListener('click', surClic);
   if (r === 'jour') { if (E.jour === 'clair') delete E.jour; else E.jour = 'clair'; majHeure(); sauver(); return fenetreSaison(); }
+  if (r === 'meteo') { E.meteo.off = !E.meteo.off; majHeure(); majHud(); sauver(); return fenetreSaison(); }
   if (!r.startsWith('s:')) return;
   if (r === 's:auto') delete E.saison; else E.saison = r.slice(2);
   sauver();
@@ -1680,6 +1772,7 @@ async function tutoriel(dejaBonjour = false) {
         avant: () => { const k = caseAMontrer(); if (k) choisir(E.active, k); return new Promise((ok) => setTimeout(ok, 350)); }, apres: deselectionner },
       { texte: 'La fiole, c’est votre savoir : chaque partie en donne. Avec la Maison des savants, vous ferez des découvertes, et la ville changera d’ère.', cible: sel('#ile-science') },
       { texte: 'Mon carnet : l’histoire du Grand Phare, chapitre après chapitre. Suivez-le à votre rythme.', cible: sel('#ile-chapitre') },
+      { texte: 'Ce petit ciel, c’est votre journée : le temps qu’il fait, deux voisins à aider, la pêche, le potager et les papillons.', cible: sel('#ile-jour') },
       { texte: 'Un doute ? Touchez mon portrait : je vous dis quoi faire, et je réponds à vos questions.', cible: sel('#ile-carnet'), humeur: 'rit' },
       { texte: 'C’est tout ! Pour revoir ce tutoriel, touchez cette roue : ce sont les options.', cible: sel('#ile-options'), humeur: 'rit' },
     ],
@@ -1707,6 +1800,7 @@ function construireScene() {
           <div class="pastilles"><button class="pastille-batisseurs" id="ile-batisseurs">${sprite(S.habitant(3, 3), 30)}<b>2/2</b></button>
           <button class="pastille-batisseurs pastille-chapitre" id="ile-chapitre" aria-label="Le carnet de Rose"></button>
           <button class="pastille-batisseurs pastille-science" id="ile-science" data-res="savoir" aria-label="Savoir"><span class="capsule-ic">${sprite(S.fiole, 28)}</span><b>0</b><i></i></button>
+          <button class="pastille-batisseurs pastille-jour" id="ile-jour" aria-label="Ma journée"></button>
           <button class="pastille-batisseurs pastille-fete" id="ile-fete" hidden></button>
             <button class="pastille-batisseurs pastille-options" id="ile-options" aria-label="Options">${ICONE.options}</button></div>
         </div>
@@ -1795,6 +1889,7 @@ function brancher() {
   sur('ile-chapitre', () => { fermerGuide(); rose.carnet(); });
   sur('ile-science', () => { fermerGuide(); fenetreRecherche(); });
   sur('ile-fete', () => { fermerGuide(); fetes.ouvrir(); });
+  sur('ile-jour', () => { fermerGuide(); journee.ouvrir(); });
   sur('ile-options', () => { fermerGuide(); fenetreOptions(); });
   sur('ile-ramasser', toutRecolter);
   sur('ile-construire', () => { fermerGuide(); deselectionner(); ouvrirBoutique(); });
@@ -1957,7 +2052,7 @@ export default {
     charger();
     actualiser(E, maintenant());
     E.active = Math.min(E.active || 0, ouvertes() - 1);
-    ui = { mode: 'libre', selection: null, pose: null, agrandir: null, agrandirChoix: null, guide: null, vol: null, inertie: null, fenetre: false };
+    ui = { mode: 'libre', selection: null, pose: null, agrandir: null, agrandirChoix: null, guide: null, vol: null, inertie: null, fenetre: false, demandes: [], temps: { id: 'clair', force: 1 } };
     dernieresRessources = null;
     signatureActions = '';
     majHeure();
@@ -1967,6 +2062,7 @@ export default {
       choisir: (n, k) => { choisir(n, k); montrerCase(n, k, Math.max(cam.z, 56)); },
       gagnerEtoiles: (n) => ajouterEtoiles(n, 'chapitre'),
       feter: () => { for (const dx of [-3, 0, 3]) rendu.gerbe(ROCHER.x + 2 + dx * 0.6, ROCHER.y - 1, 'confettis', temps + 0.7); vibrer(30); },
+      journee: () => journee.ouvrir(), musee: () => musee.ouvrir(),
       recherche: fenetreRecherche, texteVerrou, trouver: (type) => trouver(E, type),
       confettis: () => { for (const dx of [-2, 0, 2]) rendu.gerbe(cam.x + dx, cam.y - 1, 'confettis', temps + 0.2); vibrer(30); },
       decollage: () => { // le dernier chapitre : on regarde la fusée partir
@@ -1987,6 +2083,20 @@ export default {
       preparerBoutique: () => { ui.boutique = { onglet: 'decors' }; },
       poser: (type) => commencerPose('decorer', type),
     });
+    const crediter = ({ etoiles = 0, pieces = 0 }) => { if (etoiles) ajouterEtoiles(etoiles, 'ile'); if (pieces) ajouterPieces(pieces, 'ile'); };
+    const outils = {
+      etat: () => E, scene: () => scene, saison, temps: () => ui.temps, nuit: () => ui.nuit, reduit, fenetre, fermer: () => ui.fermerFenetre?.(''), dire, guider: montrerGuide,
+      sauver, majHud: () => { majHeure(); majHud(); }, vibrer, crediter, icone, duree, aller: allerJouer,
+      feter: () => { for (const dx of [-2, 0, 2]) rendu.gerbe(cam.x + dx, cam.y - 1, 'confettis', temps + 0.1); },
+      decorer: decorerPres, poser: (type) => commencerPose('decorer', type),
+      batir: (type) => { const b = trouver(E, type); if (b) { choisir(b.n, b.cle); return montrerCase(b.n, b.cle); } return ouvrirBoutique({ onglet: 'batiments', montrer: type }); },
+      pecher: (lieu) => activites.pecher(lieu), jardiner: () => activites.jardiner(), musee: (salle) => musee.ouvrir(salle), montrerPapillon,
+    };
+    journee = creerJournee(outils);
+    activites = creerActivites(outils);
+    musee = creerMusee(outils);
+    majHeure();
+    nouveauJour();
     construireScene();
     rendu = creerRendu(toile);
     vie = creerVie();
@@ -2004,7 +2114,7 @@ export default {
     horloge = setInterval(tic, 1000);
     accueillir();
     // pour tester (mode développeur) : l'état et les actions de l'écran
-    if (modeDev()) window.ileDebug = { cam: () => cam, E: () => E, ui: () => ui, finirVol: () => { if (ui.vol) { cam = ui.vol.vers; ui.vol = null; } }, cameraPourIle, CADRE_AGRANDIR, ouvrirBoutique, commencerPose, confirmerPose, commencerAgrandir, toucherEnAgrandissant, acheter, choisir, action, toucher, donnerConseil, rose: () => rose, fenetreTroc, fenetreSaison, fenetreTeinte, fenetreRose, fenetreOptions, fetes: () => fetes, tutoriel, suivreRose, volerVers, sauver, fenetreRecherche, annoncerScience, temps: () => temps, rendu: () => rendu, solde, fenetreProgression, fenetreBatisseurs, fenetreJouer, versEcran: (x, y) => versEcran(cam, x, y), centreCase: (n, x, y) => centreCase(E.iles[n], n, x, y) };
+    if (modeDev()) window.ileDebug = { cibles: () => rendu.cibles, voeu: () => rendu.cibles.some((c) => c.genre === 'voeu'), journee, activites, musee, approcher, tic, annoncerNiveau, saison, cam: () => cam, E: () => E, ui: () => ui, finirVol: () => { if (ui.vol) { cam = ui.vol.vers; ui.vol = null; } }, cameraPourIle, CADRE_AGRANDIR, ouvrirBoutique, commencerPose, confirmerPose, commencerAgrandir, toucherEnAgrandissant, acheter, choisir, action, toucher, donnerConseil, rose: () => rose, fenetreTroc, fenetreSaison, fenetreTeinte, fenetreRose, fenetreOptions, fetes: () => fetes, tutoriel, suivreRose, volerVers, sauver, fenetreRecherche, annoncerScience, temps: () => temps, rendu: () => rendu, solde, fenetreProgression, fenetreBatisseurs, fenetreJouer, versEcran: (x, y) => versEcran(cam, x, y), centreCase: (n, x, y) => centreCase(E.iles[n], n, x, y) };
   },
 
   demonter() {

@@ -23,5 +23,12 @@ export const ICONE = {
   pinceau: svg('<path d="M20.5 3.5c-1-1-2.4-.6-3.4.4L9.3 12l2.7 2.7 8-7.9c1-1 1.4-2.4.5-3.3zM8 13.2c-2.2 0-3.4 1.6-3.6 3.6-.1 1.4-.8 2.3-1.9 2.9 3.6 1.7 8.4.7 8.3-3.7z" fill="currentColor"/>'),
   livre: svg('<path d="M12 6.2C9.8 4.6 6.6 4 3 4.3v14.4c3.6-.3 6.8.3 9 1.9 2.2-1.6 5.4-2.2 9-1.9V4.3c-3.6-.3-6.8.3-9 1.9z" fill="currentColor"/><path d="M12 6.5v13" stroke="rgba(0,0,0,.4)" stroke-width="1.6"/>'),
   options: svg('<circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="4"/><path d="M12 2.4v2.8M12 18.8v2.8M2.4 12h2.8M18.8 12h2.8M5.2 5.2l2 2M16.8 16.8l2 2M5.2 18.8l2-2M16.8 7.2l2-2" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>'),
+  soleil: svg('<circle cx="12" cy="12" r="5" fill="#ffd23f"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1" stroke="#ffd23f" stroke-width="2.4" stroke-linecap="round"/>'),
+  lune: svg('<path d="M20 14.5A8.5 8.5 0 1 1 10 4a7 7 0 0 0 10 10.5z" fill="#ffe9a6"/>'),
+  pluie: svg('<path d="M6.5 14a4 4 0 0 1 .4-8 5.5 5.5 0 0 1 10.4 1.2A3.5 3.5 0 0 1 17 14z" fill="#e6eefb"/><path d="M8 17l-1 3M12.5 17l-1 3M17 17l-1 3" stroke="#8fc8ff" stroke-width="2.4" stroke-linecap="round"/>'),
+  neige: svg('<path d="M6.5 13a4 4 0 0 1 .4-8 5.5 5.5 0 0 1 10.4 1.2A3.5 3.5 0 0 1 17 13z" fill="#e6eefb"/><g fill="#fff"><circle cx="8" cy="17" r="1.6"/><circle cx="12.5" cy="20" r="1.6"/><circle cx="16.5" cy="17" r="1.6"/></g>'),
+  arcenciel: svg('<g fill="none" stroke-width="2.6"><path d="M3 18a9 9 0 0 1 18 0" stroke="#ff7a6a"/><path d="M5.6 18a6.4 6.4 0 0 1 12.8 0" stroke="#ffd84a"/><path d="M8.2 18a3.8 3.8 0 0 1 7.6 0" stroke="#6fb6ff"/></g>'),
+  brume: svg('<path d="M4 8h13M7 12h13M4 16h12" stroke="#e6eefb" stroke-width="2.8" stroke-linecap="round"/>'),
+  filante: svg('<path d="m15.5 4 1.6 3.5 3.9.4-2.9 2.6.8 3.8-3.4-1.9-3.4 1.9.9-3.8L10 7.9l3.9-.4z" fill="#ffe066"/><path d="M10.5 13.5 4 20M8 11l-4 4M13 16l-3.5 3.5" stroke="#ffe9a6" stroke-width="2.2" stroke-linecap="round"/>'),
   personne: svg('<circle cx="12" cy="7" r="4" fill="currentColor"/><path d="M4 21a8 8 0 0 1 16 0z" fill="currentColor"/>'),
 };

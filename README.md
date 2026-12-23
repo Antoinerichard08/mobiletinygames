@@ -99,6 +99,17 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
   - **Les fêtes** : Nouvel An, Saint-Valentin, Pâques, 1er mai, fête des mères, fête de la musique, 14 juillet, Halloween et
     Noël. Pendant quelques jours, l'île se pare (neige, cœurs, feux d'artifice…) et chaque partie finie rapproche d'une
     décoration qu'on ne trouve nulle part ailleurs (après 2, 5, 9 et 14 parties). Le calendrier est dans les options de l'île.
+  - **Ma journée** (le petit ciel, en haut à gauche) : le temps qu'il fait, et chaque matin **deux voisins** qui demandent un
+    petit service (donner du bois, poser des fleurs près d'une maison, pêcher, cueillir, faire une partie…). Cinq services :
+    un paquet de pièces de puzzle. Un jour sans y penser ? Rien n'est perdu, d'autres voisins passeront demain.
+  - **La pêche** (touchez le bord de mer, un étang ou le port) : on lance la ligne, et l'on tire quand le bouchon plonge. Un
+    poisson manqué ne coûte rien. **Le potager** : on sème, on arrose, on cueille, avec des graines différentes à chaque saison.
+    Des **papillons** arrivent chaque matin : touchez-les pour les connaître.
+  - **Le musée** (30 de beauté) expose les 16 poissons, les 12 papillons, les 20 plantes et les tableaux finis dans le
+    Puzzle. Une salle qui se remplit, c'est un cadeau, et une décoration unique quand elle est complète.
+  - **La météo** : petites pluies (elles arrosent le potager), arc-en-ciel, brume du matin, neige l'hiver, étoiles filantes
+    certains soirs (touchez-en une pour faire un vœu). On peut la couper dans « Saison et lumière ».
+  - **Une nouvelle décoration à chaque niveau de l'île** : 38 en tout, des pots fleuris jusqu'à la licorne.
   - Chaque partie gagnée fait avancer les **chantiers** en cours de 30 minutes.
   - **Agrandir** : dans « Construire », onglet « L'île ». Les cases d'eau au bord de l'île sont marquées d'un « + » :
     touchez-en une, puis la coche ✓. Elle sort de l'eau, en herbe. Une case à la fois, comme on veut.
@@ -167,7 +178,10 @@ src/ile/                                  Mon île (plein écran) : regles.js (r
                                           science.js (ères, savoir, découvertes ; testé),
                                           campagne.js (les 48 chapitres ; testé), rose.js (Rose, son carnet, l'aide), journal.js
                                           (ce que les autres jeux font avancer), saisons.js, fetes.js (dates et cadeaux des
-                                          fêtes ; testé), calendrier.js (leurs fenêtres), raccords.js (tuiles qui se
+                                          fêtes ; testé), calendrier.js (leurs fenêtres), nature.js (poissons, papillons,
+                                          potager, collections ; testé), meteo.js (le temps du jour ; testé), ciel.js (son dessin),
+                                          services.js (les demandes des voisins ; testé), journee.js (« Ma journée »),
+                                          activites.js (pêche et potager), musee.js (les collections), raccords.js (tuiles qui se
                                           joignent), peintre.js (images des cases, sol des îles),
                                           plan.js (l'archipel), camera.js, gestes.js, monde.js (rendu canvas),
                                           vie.js (habitants, animaux, bateaux), index.js (écran et interface)
@@ -216,7 +230,7 @@ et dos en SVG) ; les autres sont des **planches d'images** dans `assets/cartes/`
 Pour tout tester sans jouer des heures, ouvrez l'appli avec **`?dev=1`** à la fin de l'adresse, par exemple
 https://antoinerichard08.github.io/mobiletinygames/?dev=1 : étoiles infinies (affichées ∞), tous les niveaux des
 Bulles ouverts, bonus des Bulles gratuits, tout débloqué sur l'île avec des ressources pleines, pièces de puzzle illimitées, et un bouton « Essayer » à côté de
-chaque fête (options de l'île, « Les fêtes de l'année »).
+chaque fête (options de l'île, « Les fêtes de l'année ») et de chaque temps (en bas de « Ma journée »).
 Le réglage est **mémorisé sur ce téléphone seulement** (les autres ne sont pas touchés). Pour revenir à la normale :
 le bouton « Quitter ce mode » du bandeau de l'accueil, ou `?dev=0` dans l'adresse. Les vraies étoiles gagnées
 entre-temps sont conservées, tout comme les vraies ressources de l'île ; les puzzles du mode développeur sont rangés à part.
@@ -422,9 +436,9 @@ Il ouvre l'appli avec `?installer=1` ; la suite est dans `src/installation.js`.
 npm run sprites
 ```
 
-Redessine toutes les planches de `assets/ile` (sauf `tuiles.png`) à partir de `assets/ile/tuiles.png` : `sprites.png` (habitants, animaux, décor), `batiments.png` (27 bâtiments, jusqu'à 8 niveaux ; les ères sont dans `scripts/pixels/eres.mjs`) et
+Redessine toutes les planches de `assets/ile` (sauf `tuiles.png`) à partir de `assets/ile/tuiles.png` : `sprites.png` (habitants, animaux, décor), `batiments.png` (29 bâtiments, jusqu'à 8 niveaux ; les ères sont dans `scripts/pixels/eres.mjs`) et
 ses variantes de toits, `batiments-neige.png`, les raccords, `phare.png` (11 étapes), `rose.png` (6 expressions) et `route.png` (192 dessins de 32 × 32 pour la route des jours).
-Les dessins sont dans `scripts/pixels/` (les cadeaux des fêtes dans `fetes.mjs`), leurs emplacements dans `src/core/tuiles.js` (constantes `S` et `BATIS`).
+Les dessins sont dans `scripts/pixels/` (les cadeaux des fêtes dans `fetes.mjs`, les décorations des niveaux dans `niveaux.mjs`, la nature dans `nature.mjs`), leurs emplacements dans `src/core/tuiles.js` (constantes `S` et `BATIS`).
 
 ### Icônes
 

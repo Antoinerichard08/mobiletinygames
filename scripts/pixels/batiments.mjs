@@ -4,6 +4,7 @@
 // Les premiers niveaux sont ceux de « Tiny Islands » (Majadroid, CC0) ; la suite est dessinée dans la même palette.
 import { Planche, PAL, ROSE, BRIQUE, BLEU, VERT, ARDOISE, pignon, longere, tour, pin, grandPin } from './outils.mjs';
 import { BATIMENTS_ERES, MODERNES } from './eres.mjs';
+import { BATIMENTS_NATURE } from './batiments-nature.mjs';
 
 const B = 31; // dernière ligne
 /** Fleurs éparses au pied des bâtiments. */
@@ -261,7 +262,7 @@ export const nbNiveaux = (nom) => (MODERNES[nom] ? NIVEAUX : nom === 'academie' 
 export const NIVEAUX = 8;
 
 export function dessinerBatiments() {
-  const tous = { ...BATIMENTS, ...BATIMENTS_ERES }, noms = Object.keys(tous), p = new Planche(NIVEAUX, noms.length, 16, 32);
+  const tous = { ...BATIMENTS, ...BATIMENTS_ERES, ...BATIMENTS_NATURE }, noms = Object.keys(tous), p = new Planche(NIVEAUX, noms.length, 16, 32);
   noms.forEach((nom, r) => {
     const hauts = [];
     for (let n = 1; n <= nbNiveaux(nom); n++) {

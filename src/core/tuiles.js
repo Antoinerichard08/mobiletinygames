@@ -17,7 +17,7 @@ export const T = {
 };
 
 /**
- * Planche « assets/ile/sprites.png » (16 × 12 cases, fond transparent), dessinée par scripts/generer-sprites.mjs :
+ * Planche « assets/ile/sprites.png » (16 × 18 cases, fond transparent), dessinée par scripts/generer-sprites.mjs :
  * villageois animés, animaux, chantiers, décor et outils, tous dans la palette de Tiny Islands et sans contour noir.
  */
 export const S = {
@@ -36,7 +36,17 @@ export const S = {
     bonhomme: [0, 9], noel: [1, 9], citrouilles: [2, 9], oeufs: [3, 9],
     fusees: [10, 9], coeur: [11, 9], lapin: [12, 9], cloche: [13, 9], muguet: [14, 9], bouquet: [15, 9],
     balancelle: [8, 10], gramophone: [9, 10], fanions: [10, 10], lampions: [11, 10], fantome: [12, 10], chaudron: [13, 10], traineau: [14, 10], cadeaux: [15, 10],
+    pots: [0, 12], boite: [1, 12], nichoir: [2, 12], parasol: [3, 12], moulinet: [4, 12], brouette: [5, 12], vasque: [6, 12], nain: [7, 12], balancoire: [8, 12], tonnelle: [9, 12], mare: [10, 12], coq: [11, 12], toboggan: [12, 12], hamac: [13, 12], feu: [14, 12], lavande: [15, 12],
+    tournesols: [0, 13], transat: [1, 13], jet: [2, 13], barque: [3, 13], velo: [4, 13], niche: [5, 13], lessive: [6, 13], sable: [7, 13], horloge: [8, 13], manege: [9, 13], cabane: [10, 13], palmier: [11, 13], chatpierre: [12, 13], paon: [13, 13], longuevue: [14, 13], lanternes: [15, 13],
+    fontaine2: [0, 14], roue: [1, 14], minuscule: [2, 14], rose: [3, 14], etoiles: [4, 14], licorne: [5, 14], aquarium: [7, 14], voliere: [8, 14], corbeille: [9, 14], chevalet: [10, 14],
   },
+  // les collections (src/ile/nature.js), et le petit matériel de la pêche et du potager
+  nature: {
+    sardine: [0, 15], maquereau: [1, 15], dorade: [2, 15], bar: [3, 15], hareng: [4, 15], sole: [5, 15], crabe: [6, 15], etoilemer: [7, 15], hippocampe: [8, 15], pieuvre: [9, 15], lune: [10, 15], carpe: [11, 15], truite: [12, 15], brochet: [13, 15], perche: [14, 15], koi: [15, 15],
+    citron: [0, 16], aurore: [1, 16], pieride: [2, 16], machaon: [3, 16], tortue: [4, 16], azure: [5, 16], paonjour: [6, 16], vulcain: [7, 16], belledame: [8, 16], flambe: [9, 16], morio: [10, 16], phalene: [11, 16], tulipe: [12, 16], jonquille: [13, 16], pivoine: [14, 16], tournesol: [15, 16],
+    coquelicot: [0, 17], lavandebrin: [1, 17], rosefleur: [2, 17], chrysantheme: [3, 17], dahlia: [4, 17], cyclamen: [5, 17], perceneige: [6, 17], rosenoel: [7, 17], radis: [8, 17], fraise: [9, 17], tomate: [10, 17], carotte: [11, 17], aubergine: [12, 17], potiron: [13, 17], poireau: [14, 17], chou: [15, 17],
+  },
+  bouchon: [11, 14], arrosoir: [12, 14], graines: [13, 14], germe: [14, 14], pousseHaute: [15, 14],
   pontVertical: [12, 8],
   outils: { hache: [8, 7], pioche: [9, 7], pelle: [10, 7], fourche: [11, 7], seau: [13, 7] },
 };
@@ -74,6 +84,8 @@ export const BATIS = {
   cinema: { rang: 24, hauts: [15, 14, 12, 9, 0] },
   planetarium: { rang: 25, hauts: [16, 16, 12, 10, 8] },
   fusee: { rang: 26, hauts: [16, 15, 7, 5, 3] },
+  potager: { rang: 27, hauts: [16, 16, 14, 13, 13] },
+  musee: { rang: 28, hauts: [16, 16, 16, 14, 1] },
 };
 
 /** Un bâtiment en HTML, entier, dans un carré de `taille` pixels. */

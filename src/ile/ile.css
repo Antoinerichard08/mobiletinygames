@@ -303,11 +303,11 @@ button.capsule { cursor: pointer; font: inherit; color: #fff; }
 
 .panneau :not(.carte-image) > .bati-cadre { background: #7cbf5e; border-radius: 10px; }
 
-/* bâtiments entiers (batiments.png : 8 niveaux × 27 rangées de 16 × 32) et raccords */
+/* bâtiments entiers (batiments.png : 8 niveaux × 29 rangées de 16 × 32) et raccords */
 .bati-cadre { --e: calc(var(--taille) / max(16, var(--h))); width: var(--taille); height: var(--taille); flex: none; display: grid; justify-items: center; align-items: end; }
 .bati {
   width: calc(var(--e) * 16); height: calc(var(--e) * var(--h)); image-rendering: pixelated;
-  background: url('../../assets/ile/batiments.png') calc(var(--tc) * var(--e) * -16) calc((var(--tr) * 32 + 32 - var(--h)) * var(--e) * -1) / calc(var(--e) * 128) calc(var(--e) * 864) no-repeat;
+  background: url('../../assets/ile/batiments.png') calc(var(--tc) * var(--e) * -16) calc((var(--tr) * 32 + 32 - var(--h)) * var(--e) * -1) / calc(var(--e) * 128) calc(var(--e) * 928) no-repeat;
 }
 .teinte-bleu { background-image: url('../../assets/ile/batiments-bleu.png'); }
 .teinte-vert { background-image: url('../../assets/ile/batiments-vert.png'); }
@@ -625,3 +625,173 @@ button.capsule { cursor: pointer; font: inherit; color: #fff; }
 .fete-nom small { display: block; color: #7a5a3a; font-size: .95rem; }
 .fete-annee em { font-style: normal; font-weight: 700; color: #2c7a12; }
 .carte.de-fete { border-color: #ffd860; }
+
+/* ---------- Ma journée : le temps, les services, les activités (journee.js) ---------- */
+.pastille-jour { position: relative; padding: 0; width: 44px; justify-content: center; border-color: #cfe4ff; background: linear-gradient(180deg, #4c8fe8, #2456b4); }
+.pastille-jour .ciel-ic { font-size: 27px; }
+.pastille-jour .compte { top: -10px; right: -10px; min-width: 25px; height: 25px; line-height: 21px; padding: 0 5px; background: #e0701a; font-style: normal; }
+.pastille-jour .compte.pret { background: #3a9b1c; }
+.panneau i.compte { font-style: normal; color: #fff; text-align: center; font-weight: 700; }
+.inconnu .sprite { filter: brightness(0) opacity(.3); }
+.journee-ciel { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 18px; color: #fff; background: linear-gradient(180deg, #4c8fe8, #2f66c4); border: 3px solid #1c3f86; }
+.journee-ciel .ciel-ic { font-size: 46px; flex: none; }
+.panneau .journee-ciel p { margin: 0; line-height: 1.3; }
+.journee-colonnes { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 6px 18px; margin-top: 10px; }
+.journee-colonnes h4 { margin: 0 0 6px; font-family: var(--font-display); font-weight: 400; font-size: 1.2rem; }
+.services { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.service { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 8px 10px; background: #fff; border: 3px solid #ecd6aa; border-radius: 18px; }
+.service.pret { border-color: #6fbf45; background: #f3fbe9; }
+.service.fait { background: #f1f6ea; border-color: #cfe3bd; }
+.service-tete { display: grid; justify-items: center; line-height: 1; }
+.service-tete b { font-size: min(1rem, 17px); }
+.panneau .service p { margin: 0; line-height: 1.3; }
+.bulle-voisin { font-size: 1.05rem; }
+.service-but { display: flex; align-items: center; gap: 6px; margin-top: 4px !important; color: #7a5a3a; font-size: .98rem; }
+.service-suite { display: grid; justify-items: center; gap: 4px; }
+.service-merci { color: #2c7a12; font-weight: 700; white-space: nowrap; }
+.service-merci svg { display: inline-block; vertical-align: -3px; }
+.activites { display: grid; gap: 8px; }
+.activite { position: relative; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 6px 12px; text-align: left; cursor: pointer; background: #fff; color: inherit; border: 3px solid #d9b77c; border-radius: 16px; box-shadow: 0 3px 0 #d9b77c; }
+.activite b { display: block; font-size: 1.08rem; line-height: 1.15; }
+.activite small { color: #7a5a3a; font-size: .95rem; font-weight: 400; }
+.activite .compte { top: -6px; right: -6px; }
+.journee-essai { margin-top: 10px; line-height: 2.6; }
+
+/* ---------- La pêche et le potager (activites.js) ---------- */
+.activite-fenetre { height: min(100%, 600px); }
+.activite-fenetre .panneau-corps { padding: 10px 12px 12px; display: grid; position: relative; }
+.peche { display: grid; min-height: 0; gap: 8px 12px; grid-template: "eau cote" minmax(150px, 1fr) "bas bas" auto / minmax(0, 1fr) 218px; }
+.peche-eau {
+  grid-area: eau; position: relative; overflow: hidden; border-radius: 18px; border: 3px solid #2456b4; cursor: pointer; touch-action: manipulation;
+  background: repeating-linear-gradient(180deg, transparent 0 26px, rgba(255, 255, 255, .1) 26px 29px), linear-gradient(180deg, #7db1ff, #4a80e4);
+}
+.peche-eau.lieu-etang { border-color: #2b7a68; background: repeating-linear-gradient(180deg, transparent 0 26px, rgba(255, 255, 255, .1) 26px 29px), linear-gradient(180deg, #7ccfc0, #3f9a94); }
+.ombre { position: absolute; left: 0; top: var(--h); opacity: .3; }
+.ombre .sprite { filter: brightness(0); }
+.ligne { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+.ligne path { fill: none; stroke: #fff; stroke-width: 2px; vector-effect: non-scaling-stroke; opacity: .85; }
+.bouchon { position: absolute; left: 56%; top: 58%; transform: translate(-50%, -50%); }
+.rond-eau { position: absolute; left: 56%; top: 62%; width: 70px; height: 24px; margin: -12px 0 0 -35px; border: 2px solid rgba(255, 255, 255, .8); border-radius: 50%; }
+.peche-eau.pret :is(.bouchon, .rond-eau, .ligne), .peche-eau.manque :is(.bouchon, .rond-eau, .ligne), .peche-eau.prise-faite :is(.bouchon, .rond-eau, .ligne) { display: none; }
+.peche-eau .alerte { display: none; position: absolute; left: 56%; top: 20%; transform: translateX(-50%); width: 56px; height: 56px; border-radius: 50%; place-items: center; background: #fff; color: #e0701a; border: 4px solid #e0701a; font: 700 2.1rem/1 var(--font-body); }
+.peche-eau.touche .alerte { display: grid; }
+.peche-eau.touche .bouchon { top: 66%; opacity: .75; }
+.peche-cote { grid-area: cote; min-height: 0; overflow: auto; }
+.peche-cote p { margin: 6px 0 4px; }
+.onglets-lieu { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.onglets-lieu button { min-height: 48px; border-radius: 12px; border: 3px solid #d9b77c; background: #fff; color: inherit; font-weight: 700; font-size: 1.05rem; cursor: pointer; }
+.onglets-lieu button[aria-selected="true"] { background: linear-gradient(180deg, #4c9bff, #1f5fd6); border-color: #0d2f6e; color: #fff; }
+.appats { display: flex; align-items: center; gap: 4px; }
+.espece-liste { display: flex; flex-wrap: wrap; gap: 4px; }
+.espece-liste > span { padding: 2px; background: #fff; border-radius: 10px; border: 2px solid #ecd6aa; }
+.peche-bas { grid-area: bas; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.panneau .peche-bas p { margin: 0; flex: 1; font-size: 1.1rem; font-weight: 700; line-height: 1.25; }
+.peche-bas .gros { flex: none; min-width: 180px; }
+.peche-bas p:empty { display: none; }
+.peche-bas p:empty + .gros { margin-inline: auto; }
+.prise { position: absolute; inset: 6px; overflow: auto; display: grid; justify-items: center; align-content: safe center; text-align: center; gap: 2px; padding: 6px 12px; border-radius: 14px; background: rgba(255, 250, 240, .95); color: #3a2410; cursor: default; }
+.prise b { font-size: 1.3rem; line-height: 1.15; }
+.panneau .prise p { margin: 0; line-height: 1.25; }
+.prise em { font-style: normal; font-weight: 700; color: #fff; background: #e0701a; border-radius: 999px; padding: 2px 14px; }
+.prise-gain { display: flex; justify-content: center; gap: 8px; font-size: 1.15rem; }
+
+.jardin { position: relative; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 12px; }
+.jardin-terre { min-height: 0; overflow: auto; display: grid; align-content: safe center; gap: 8px; padding: 2px; }
+.panneau .jardin-mot { margin: 0; font-weight: 700; line-height: 1.25; min-height: 2.5em; display: grid; align-content: center; text-align: center; }
+.jardin-mot .prix { display: inline-flex; vertical-align: middle; }
+.carres { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 96px)); justify-content: center; gap: 6px; }
+.carre { display: grid; justify-items: center; gap: 1px; padding: 0; background: none; border: 0; cursor: pointer; color: inherit; }
+.carre .terre { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; max-height: 92px; border-radius: 14px; border: 3px solid #6b3f1c; background: repeating-linear-gradient(180deg, #a86c3a 0 9px, #93592c 9px 13px); }
+.carre.arrose .terre { background: repeating-linear-gradient(180deg, #86512a 0 9px, #724221 9px 13px); }
+.carre.mur .terre { border-color: #3a9b1c; box-shadow: 0 0 0 3px #bfe8a4; }
+.carre small { font-size: .95rem; font-weight: 700; white-space: nowrap; }
+.carre .soif { position: absolute; right: -4px; top: -4px; padding: 3px; border-radius: 50%; background: #fff; border: 2px solid #4c9bff; }
+.jardin-boutons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.jardin-boutons:empty { display: none; }
+.sachets { min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 8px; padding: 3px; }
+.sachet { min-width: 0; display: grid; justify-items: center; align-content: start; padding: 6px 4px; background: #fff; color: inherit; border: 3px solid #ecd6aa; border-radius: 14px; cursor: pointer; }
+.sachet b { font-size: .98rem; line-height: 1.1; text-align: center; }
+.sachet small { font-size: .9rem; color: #7a5a3a; font-weight: 400; text-align: center; line-height: 1.15; }
+.sachet.choisi { border-color: #3a9b1c; background: #eefbe2; box-shadow: 0 0 0 2px #3a9b1c; }
+.sachet.ferme { opacity: .65; }
+.envol { position: absolute; z-index: 3; pointer-events: none; display: grid; justify-items: center; transform: translate(-50%, 0); }
+.envol b { padding: 0 8px; border-radius: 999px; background: #fff; color: #7a4a00; white-space: nowrap; }
+.niveau-neufs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; }
+.niveau-neufs span { display: grid; justify-items: center; }
+
+/* ---------- Le musée (musee.js) ---------- */
+.musee .panneau-corps { position: relative; }
+.musee .onglets button { position: relative; }
+.musee-salle { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.musee-haut { display: flex; align-items: center; gap: 14px; }
+.musee-haut > div { flex: 1; min-width: 0; }
+.musee-haut > div b { font-family: var(--font-display); font-weight: 400; font-size: 1.2rem; }
+.musee-cadeaux { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; }
+.musee-cadeaux li { display: grid; justify-items: center; align-content: center; min-width: 74px; min-height: 66px; padding: 4px 6px; border-radius: 14px; background: #fff; border: 2px solid #ecd6aa; line-height: 1.15; }
+.musee-cadeaux li.pret { border-color: #3a9b1c; background: #eefbe2; }
+.musee-cadeaux li.ok { opacity: .75; color: #2c7a12; }
+.musee-cadeaux li.ok .sprite { opacity: .8; }
+.salle { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(106px, 1fr)); align-content: start; gap: 10px; padding: 12px; border-radius: 16px; border: 3px solid #7a2a3a; background: repeating-linear-gradient(90deg, #a8465a 0 22px, #a04054 22px 44px); }
+.salle.s-poisson { border-color: #1c4f7a; background: repeating-linear-gradient(90deg, #3f86b8 0 22px, #3a7eae 22px 44px); }
+.salle.s-papillon { border-color: #4a2f7a; background: repeating-linear-gradient(90deg, #8a6cc0 0 22px, #8265b8 22px 44px); }
+.salle.s-jardin { border-color: #2b6a2b; background: repeating-linear-gradient(90deg, #5f9f58 0 22px, #58964f 22px 44px); }
+.salle.s-tableau { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.salle.s-tableau > p { grid-column: 1 / -1; margin: 0; padding: 10px; background: #fffaf0; border-radius: 12px; }
+.piece-musee { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 4px; background: #fffaf0; color: #3a2410; border: 4px solid #d8a13a; border-radius: 8px; box-shadow: inset 0 0 0 2px #f6dc8e, 0 3px 0 rgba(0, 0, 0, .25); cursor: pointer; }
+.piece-musee b { font-size: min(.98rem, 17px); line-height: 1.12; text-align: center; overflow-wrap: anywhere; }
+.piece-musee small { font-size: .9rem; font-weight: 400; color: #7a5a3a; line-height: 1.1; text-align: center; }
+.piece-musee.a-trouver { background: #efe4cc; border-color: #b9a27a; box-shadow: inset 0 0 0 2px #dccfae; }
+.piece-musee.neuve::after { content: ""; position: absolute; right: -7px; top: -7px; width: 18px; height: 18px; border-radius: 50%; background: #ff3b30; border: 2px solid #fff; }
+.piece-musee.toile { background: none; border: 0; box-shadow: none; color: #fff; padding: 0; }
+.piece-musee.toile small { color: #ffe3c8; }
+.cadre-dore { display: block; width: 100%; padding: 7px; border-radius: 4px; background: linear-gradient(135deg, #ffe9a0, #d8962a 45%, #ffdf80 60%, #b8741a); box-shadow: 0 5px 8px rgba(0, 0, 0, .35); }
+.cadre-dore img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 2px solid #7a4a10; }
+.panneau .musee-note { margin: 0; }
+.musee-fiche { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 10px; background: rgba(40, 20, 10, .5); overflow: auto; }
+.musee-fiche > div { max-width: 440px; display: grid; justify-items: center; text-align: center; gap: 4px; padding: 12px 20px 14px; background: #fffaf0; border: 5px solid #d8a13a; border-radius: 16px; }
+.musee-fiche b { font-size: 1.25rem; }
+.panneau .musee-fiche p { margin: 0 0 6px; }
+.musee-fiche em { font-style: normal; font-size: .95rem; background: #ecdcff; color: #4a2590; border-radius: 999px; padding: 1px 10px; }
+.musee-fiche.toile .cadre-dore { width: auto; }
+.musee-fiche.toile img { width: auto; max-width: 100%; max-height: min(46cqh, 420px); aspect-ratio: auto; object-fit: contain; }
+
+@container scene (max-width: 760px) {
+  .journee-colonnes { gap: 6px 12px; }
+  .service { grid-template-columns: 70px minmax(0, 1fr); }
+  .service-suite { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+  .peche { grid-template-columns: minmax(0, 1fr) 176px; }
+  .jardin { grid-template-columns: minmax(0, 1fr) 200px; }
+  .salle { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; padding: 8px; }
+  .piece-musee.toile { font-size: .95em; }
+}
+@container scene (max-height: 400px) {
+  .journee-ciel { padding: 4px 12px; font-size: 1rem; }
+  .journee-ciel .ciel-ic { font-size: 36px; }
+  .musee-cadeaux li { min-height: 52px; min-width: 62px; padding: 2px 5px; }
+  .musee-cadeaux .sprite { --ts: 30px !important; }
+  .carres { grid-template-columns: repeat(var(--n), minmax(0, 60px)); gap: 4px 12px; }
+  .carre .terre .sprite { --ts: 40px !important; }
+  .carre .soif .sprite { --ts: 22px !important; }
+  .panneau .jardin-mot { min-height: auto; font-size: 1rem; line-height: 1.2; }
+  .jardin-terre { gap: 5px; }
+  .prise > .sprite, .musee-fiche .sprite { --ts: 64px !important; }
+  .musee-fiche > div { padding: 6px 16px 10px; }
+  .espece-liste .sprite { --ts: 32px !important; }
+  .salle.s-tableau .cadre-dore img { aspect-ratio: 3 / 2; }
+  .peche-bas .gros { min-height: 48px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ombre { animation: nage var(--d) linear infinite; animation-delay: calc(var(--i) * -3.7s); }
+  @keyframes nage { from { transform: translateX(-60px); } to { transform: translateX(100cqw); } }
+  .peche-eau.attente .bouchon { animation: flotte 1.8s ease-in-out infinite; }
+  @keyframes flotte { 50% { transform: translate(-50%, -38%) rotate(5deg); } }
+  .rond-eau { animation: rond-eau 1.8s ease-out infinite; }
+  @keyframes rond-eau { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }
+  .peche-eau.touche .bouchon { animation: plonge .28s ease-in-out infinite alternate; }
+  @keyframes plonge { to { transform: translate(-50%, -30%) rotate(-8deg); } }
+  .peche-eau.touche .rond-eau { animation-duration: .6s; }
+  .peche-eau.touche .alerte { animation: alerte .5s ease-in-out infinite alternate; }
+  @keyframes alerte { to { transform: translateX(-50%) scale(1.15); } }
+  .prise > .sprite, .carre.mur .sprite { animation: saute .5s cubic-bezier(.34, 1.56, .64, 1); }
+  @keyframes saute { from { transform: translateY(26px) scale(.5); } }
+}

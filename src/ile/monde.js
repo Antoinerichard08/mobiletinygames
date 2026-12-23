@@ -5,6 +5,8 @@
 import { T, S, BATIS } from '../core/tuiles.js';
 import { BATIMENTS, ILES, cle, coord, stock, plafond, casesAchetables } from './regles.js';
 import { origine, rectIle, ROCHER } from './plan.js';
+import { creerCiel } from './ciel.js';
+import { mursAuJardin } from './nature.js';
 import { hash, imageCase, imageType, morceaux, moyeu, MOYEU_EOLIENNE, chargerPlanches, peindreSol, signatureSol, MARGE } from './peintre.js';
 
 export { imageCase, imageType };
@@ -93,6 +95,9 @@ export function creerRendu(toile) {
     ctx.fillText(t, x, y);
   }
   const taillePolice = (part, mini = 13) => Math.max(mini * dpr, Z() * part);
+
+  // le temps qu'il fait (ciel.js)
+  const ciel = creerCiel({ ctx, toile, X, Y, Z, dpr: () => dpr, etincelle: (...a) => etincelle(...a), cible: (c, a, b, d, e) => cibles.push({ ...c, ...rectCss(a, b, d, e) }) });
 
   // ---------- La mer ----------
 
@@ -320,14 +325,42 @@ export function creerRendu(toile) {
   /** Un être, à dessiner parmi les cases (celui qui est plus bas passe devant). */
   function listerEtres(s, liste, dessus) {
     for (const a of s.vie.entites) {
+      const demande = a.genre === 'habitant' && a.n === 0 ? s.demandes.find((d) => d.rang === a.rang) : null;
       if (a.genre === 'bateau' || a.genre === 'mouette') { (a.genre === 'mouette' ? dessus : liste).push({ y: a.y, f: () => etre(s, a, a.x, a.y) }); continue; }
       if (a.n >= s.ouvertes) continue;
       const { ox, oy } = origine(s.E.iles[a.n], a.n), wx = ox + a.x, wy = oy + a.y;
       (a.genre === 'papillon' ? dessus : liste).push({ y: wy + (a.genre === 'train' ? 0.12 : 0), // le train passe au-dessus de ses rails
-        f: () => etre(s, a, wx, wy) });
+        f: () => etre(s, a, wx, wy, demande) });
+      if (demande) dessus.push({ y: wy, f: () => bulleDemande(s, demande, wx, wy) });
     }
   }
-  function etre(s, a, wx, wy) {
+  /** Un voisin qui a quelque chose à demander : une bulle au-dessus de sa tête, qu'on peut toucher. */
+  function bulleDemande(s, d, wx, wy) {
+    const z = Z(), r = Math.max(15 * dpr, z * 0.27), cx = ((wx - cam.x) * cam.z + cam.l / 2) * dpr, saut = s.reduit ? 0 : Math.abs(Math.sin(s.temps * 2.2 + d.rang)) * z * 0.07;
+    const cy = ((wy - cam.y) * cam.z + cam.h / 2) * dpr - z * 0.98 - r - saut;
+    ctx.fillStyle = d.pret ? '#3a9b1c' : '#ffffff';
+    ctx.beginPath(); ctx.moveTo(cx - r * 0.4, cy + r * 0.8); ctx.lineTo(cx, cy + r * 1.5); ctx.lineTo(cx + r * 0.4, cy + r * 0.8); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = Math.max(2, r * 0.13);
+    ctx.strokeStyle = d.pret ? '#1d5a0a' : '#c8772c';
+    ctx.stroke();
+    if (d.pret) {
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = r * 0.28; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(cx - r * 0.45, cy); ctx.lineTo(cx - r * 0.1, cy + r * 0.38); ctx.lineTo(cx + r * 0.48, cy - r * 0.36); ctx.stroke(); ctx.lineCap = 'butt';
+    } else { ctx.fillStyle = '#e0701a'; ctx.fillRect(cx - r * 0.14, cy - r * 0.58, r * 0.28, r * 0.72); ctx.fillRect(cx - r * 0.14, cy + r * 0.32, r * 0.28, r * 0.28); }
+    cibles.push({ genre: 'service', i: d.i, ...rectCss(cx - Math.max(r, 24 * dpr), cy - Math.max(r, 24 * dpr), cx + Math.max(r, 24 * dpr), cy + r + z) });
+  }
+  /** Un papillon du jour : il bat des ailes, on le touche pour le connaître. */
+  function papillon(s, a, x, y) {
+    const z = Z(), t = s.reduit ? 0 : s.temps, taille = Math.max(26 * dpr, z * 0.62), bat = 0.35 + 0.65 * Math.abs(Math.cos(t * 5 + a.phase * 9)), cy = y - z * 0.45 + Math.sin(t * 2 + a.phase * 6) * z * 0.12, l = taille * bat;
+    ctx.fillStyle = 'rgba(0, 0, 0, .18)';
+    ctx.beginPath(); ctx.ellipse(x, y, z * 0.13 * bat, z * 0.04, 0, 0, Math.PI * 2); ctx.fill();
+    image({ f: 's', c: S.nature[a.espece] }, Math.round(x - l / 2), Math.round(cy - taille / 2), Math.round(x + l / 2), Math.round(cy + taille / 2));
+    etincelle(x + taille * 0.55, cy - taille * 0.45, z * 0.09, t * 2 + a.phase * 5);
+    const r = Math.max(26 * dpr, taille * 0.7);
+    cibles.push({ genre: 'papillon', i: a.visiteur, ...rectCss(x - r, cy - r, x + r, cy + r) });
+  }
+  function etre(s, a, wx, wy, demande = null) {
     const z = Z(), t = s.reduit ? 0 : s.temps;
     let img;
     if (a.genre === 'habitant') {
@@ -336,7 +369,7 @@ export function creerRendu(toile) {
       if (marche) col = a.charge ? 5 + pas : 1 + pas;
       else if (['travaille', 'coupe'].includes(a.etat)) col = 3 + (Math.floor(t * 4 + a.phase * 2) % 2);
       else if (a.charge) col = 5;
-      img = { f: 's', c: S.habitant(a.variante, col) };
+      img = { f: 's', c: S.habitant(demande?.v ?? a.variante, col) };
     } else if (a.genre === 'mouton') img = { f: 's', c: S.mouton[a.etat === 'attend' ? 0 : Math.floor(t * 3 + a.phase * 2) % 2] };
     else if (a.genre === 'poule') img = { f: 's', c: S.poule[Math.floor(t * (a.etat === 'marche' ? 6 : 1.5) + a.phase * 2) % 2] };
     else if (a.genre === 'mouette') img = { f: 's', c: S.mouette[Math.floor(t * 4 + a.phase * 2) % 2] };
@@ -347,6 +380,7 @@ export function creerRendu(toile) {
     else img = { f: 't', c: T.bateaux[a.modele] };
     const x = ((wx - cam.x) * cam.z + cam.l / 2) * dpr, y = ((wy - cam.y) * cam.z + cam.h / 2) * dpr;
     if (x < -z || y < -z || x > toile.width + z || y > toile.height + z) return;
+    if (a.espece) return papillon(s, a, x, y);
     const taille = a.genre === 'bateau' ? z * 1.1 : a.genre === 'mouette' ? z * 0.8 : z;
     const balance = a.genre === 'bateau' && !s.reduit ? Math.sin(s.temps * 1.8 + a.p * 9) * z * 0.04 : 0;
     if (!['mouette', 'bateau', 'papillon', 'train'].includes(a.genre)) {
@@ -406,7 +440,8 @@ export function creerRendu(toile) {
     rondRect(cx - l / 2, y, l, h, h / 2);
     ctx.stroke();
     const ic = h * 0.82;
-    image({ pieces: S.piece, etoiles: S.etoile, savoir: S.fiole }[res] ? { f: 's', c: { pieces: S.piece, etoiles: S.etoile, savoir: S.fiole }[res] } : { f: 't', c: ICONES[res] }, Math.round(cx - l / 2 + h * 0.12), Math.round(y + (h - ic) / 2), Math.round(cx - l / 2 + h * 0.12 + ic), Math.round(y + (h - ic) / 2 + ic));
+    const special = { pieces: S.piece, etoiles: S.etoile, savoir: S.fiole, jardin: S.nature.tomate }[res];
+    image(special ? { f: 's', c: special } : { f: 't', c: ICONES[res] }, Math.round(cx - l / 2 + h * 0.12), Math.round(y + (h - ic) / 2), Math.round(cx - l / 2 + h * 0.12 + ic), Math.round(y + (h - ic) / 2 + ic));
     texte(String(q), cx + l * 0.2, y + h / 2 + dpr, h * 0.62, { couleur: '#1c2433', contour: plein ? '#ffd23f' : '#ffffff' });
     return rectCss(cx - l / 2, y, cx + l / 2, y + h);
   }
@@ -426,6 +461,10 @@ export function creerRendu(toile) {
         barre(cx, Y(oy + y) - Math.max(7 * dpr, z * 0.14) - 2 * dpr, z * 0.92, p, duree(w.fin - s.t));
       }
       for (const [k, c] of Object.entries(ile.cases)) {
+        if (c.type === 'potager' && !(s.deplacement?.n === n && s.deplacement.de === k)) { // des plantes mûres attendent au potager
+          const mur = c.niveau > 0 && mursAuJardin(s.E, s.t);
+          if (mur) { const [x, y] = coord(k); cibles.push({ genre: 'jardin', ...bulle((X(ox + x) + X(ox + x + 1)) / 2, Y(oy + y) + z * 0.12, 'jardin', mur, false, s.temps, s.reduit) }); }
+        }
         if (!BATIMENTS[c.type]?.prod || (s.deplacement?.n === n && s.deplacement.de === k)) continue;
         const [x, y] = coord(k), q = stock(ile, x, y, s.t);
         if (!q) continue;
@@ -594,6 +633,7 @@ export function creerRendu(toile) {
   /** Flocons en hiver, pétales au printemps, feuilles en automne : quelques-uns, au gré du vent. */
   function meteo(s) {
     if (s.fete) return effetFete(s);
+    if (s.ciel.id === 'pluie' || s.ciel.id === 'neige') return;
     const style = { hiver: { n: 46, c: ['#ffffff', '#ffffff'], v: 0.07, t: 2.4 }, printemps: { n: 10, c: ['#ffc7dd', '#fff0f6'], v: 0.05, t: 3 }, automne: { n: 9, c: ['#e39a35', '#c4672a'], v: 0.06, t: 3.6 } }[tenue.saison];
     if (!style || s.reduit) return;
     const l = toile.width, h = toile.height;
@@ -685,7 +725,7 @@ export function creerRendu(toile) {
     gl.fillRect(0, 0, 64, 64);
   }
   const LUEURS = { lampadaire: [0.85, 0.35], maison: [0.6, 0.7], hameau: [0.5, 0.7], village: [0.9, 0.6], chateau: [0.8, 0.5], salon: [0.8, 0.6], bibliotheque: [0.7, 0.6], club: [0.7, 0.6], theatre: [0.9, 0.5], marche: [0.7, 0.6], chapelle: [0.6, 0.5], port: [0.6, 0.6], ferme: [0.6, 0.7], noel: [0.7, 0.5], kiosque: [0.7, 0.5],
-    academie: [0.8, 0.6], forge: [0.8, 0.7], serre: [0.8, 0.6], manufacture: [1, 0.5], gare: [0.9, 0.5], centrale: [0.8, 0.5], cinema: [1.2, 0.5], planetarium: [0.9, 0.4], fusee: [1, 0.4], reverbere: [1.3, 0.3], auto: [0.5, 0.6], antenne: [0.5, 0.1], bulle: [0.9, 0.5], lampions: [1, 0.35], chaudron: [0.7, 0.8], traineau: [0.5, 0.5], fusees: [0.5, 0.3], fantome: [0.6, 0.5] };
+    academie: [0.8, 0.6], forge: [0.8, 0.7], serre: [0.8, 0.6], manufacture: [1, 0.5], gare: [0.9, 0.5], centrale: [0.8, 0.5], cinema: [1.2, 0.5], planetarium: [0.9, 0.4], fusee: [1, 0.4], reverbere: [1.3, 0.3], auto: [0.5, 0.6], antenne: [0.5, 0.1], bulle: [0.9, 0.5], feu: [1.3, 0.55], lanternes: [1.3, 0.4], manege: [1, 0.5], roue: [1.1, 0.45], minuscule: [1, 0.15], etoiles: [1.1, 0.4], horloge: [0.6, 0.3], musee: [0.9, 0.5], lampions: [1, 0.35], chaudron: [0.7, 0.8], traineau: [0.5, 0.5], fusees: [0.5, 0.3], fantome: [0.6, 0.5] };
   function dessinerNuit(s) {
     const q = s.nuit;
     if (q > 0) {
@@ -737,6 +777,7 @@ export function creerRendu(toile) {
    * @param s { E, cam, t (heure), temps (secondes, pour les animations), ouvertes, vie, reduit,
    *            selection {n, cle}, propositions {n, gains: Map, meilleur}, fantome {n, cle, image, valide, gain},
    *            deplacement {n, de}, agrandir (n | null), agrandirChoix (cle | null), guide {n, cle},
+   *            ciel { id, force } (meteo.js), arcVu, voeuFait, demandes [{ rang, i, v, pret }] (services.js),
    *            saison, nuit (0 à 1), fete (l'effet de la fête en cours, ou null), phare (étape 0 à 10), appelPhare }
    */
   function dessiner(s) {
@@ -749,6 +790,7 @@ export function creerRendu(toile) {
     if (!tenue) { ctx.fillStyle = mer; ctx.fillRect(0, 0, toile.width, toile.height); return; }
     const rects = s.E.iles.map((ile, n) => rectIle(ile, n));
     dessinerMer(s.reduit ? 0 : s.temps, [...rects, { x0: ROCHER.x - 1, y0: ROCHER.y - 1, x1: ROCHER.x + ROCHER.l + 1, y1: ROCHER.y + ROCHER.h + 1 }]);
+    ciel.fond(s);
     const liste = [], dessus = [];
     s.E.iles.forEach((ile, n) => {
       const { ox, oy } = origine(ile, n);
@@ -763,6 +805,7 @@ export function creerRendu(toile) {
     dessinerFumee(s);
     for (const x of dessus) x.f();
     dessinerNuit(s);
+    ciel.voiles(s);
     dessinerDecollage(s);
     if (s.E.tresor && s.E.tresor.n < s.ouvertes) bouteille(s, s.E.iles[s.E.tresor.n], s.E.tresor.n);
     dessinerDessus(s);
@@ -770,6 +813,7 @@ export function creerRendu(toile) {
     dessinerEffets(s);
     if (!s.reduit) ombresNuages(s.temps, rects);
     meteo(s);
+    ciel.devant(s);
     for (let n = s.ouvertes; n < s.E.iles.length; n++) dessinerNuages(s, n);
     for (const [n, debut] of effets.devoiles) { if (s.temps - debut < 2.2) dessinerNuages(s, n); else effets.devoiles.delete(n); }
   }

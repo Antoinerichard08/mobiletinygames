@@ -6,6 +6,9 @@ import { COULOIRS, origine } from './plan.js';
 import { BATIS } from '../core/tuiles.js';
 import { ere } from './science.js';
 
+/** Là où les papillons du jour aiment se poser. */
+export const FLEURIS = new Set(['fleurs', 'tulipes', 'rosiers', 'pots', 'lavande', 'tournesols', 'potager', 'brouette', 'cerisier', 'buisson', 'arbre', 'champ', 'haie']);
+
 const MAX_HABITANTS = 10;
 const VITESSE = 1.5; // cases par seconde
 const hasard = (a, b) => a + Math.random() * (b - a);
@@ -125,7 +128,7 @@ export function creerVie() {
   function peupler(etat) {
     E = etat;
     const ouvertes = ilesOuvertes(E);
-    const sig = E.iles.slice(0, ouvertes).map((ile) => `${JSON.stringify(ile.ext)}|${Object.entries(ile.cases).map(([k, c]) => `${k}:${c.type}:${c.niveau}:${c.chantier ? 1 : 0}`).join(';')}|${Object.keys(ile.travaux).join(';')}|${JSON.stringify(ile.terrain)}`).join('#');
+    const sig = E.iles.slice(0, ouvertes).map((ile) => `${JSON.stringify(ile.ext)}|${Object.entries(ile.cases).map(([k, c]) => `${k}:${c.type}:${c.niveau}:${c.chantier ? 1 : 0}`).join(';')}|${Object.keys(ile.travaux).join(';')}|${JSON.stringify(ile.terrain)}`).join('#') + E.nature.visiteurs.join();
     if (sig === signature) return;
     signature = sig;
     const anciens = entites;
@@ -171,6 +174,15 @@ export function creerVie() {
         if ((c.type === 'maison' || c.type === 'hameau') && empreinte(k) < 0.6) ajouter('poule');
       }
     }
+    // les papillons du jour (nature.js) : ils tournent autour des fleurs de la première île
+    E.nature.visiteurs.forEach((espece, i) => {
+      if (!espece) return;
+      const ile = E.iles[0], rang = `jour-${i}-${espece}`, ancien = garder('papillon', 0, rang);
+      if (ancien) { ancien.pris = true; suivants.push(ancien); return; }
+      const cles = Object.keys(ile.cases), fleuris = cles.filter((k) => FLEURIS.has(ile.cases[k].type)), choix = fleuris.length ? fleuris : Object.keys(ile.terre);
+      const [x, y] = coord(choix[Math.floor(empreinte(`${rang}${E.nature.jour}`) * choix.length)]);
+      suivants.push(nouvelEtre('papillon', 0, x, y, { rang, maison: [x, y], espece, visiteur: i }));
+    });
     // le petit train : sur la plus longue voie de chaque île qui a une gare
     for (let n = 0; n < ouvertes; n++) {
       const ile = E.iles[n], rails = Object.keys(ile.cases).filter((k) => ile.cases[k].type === 'rails');

@@ -110,8 +110,8 @@ function recolorer(source, echange, { zones = null, neige = null } = {}) {
   return c;
 }
 
-const FEUILLUS = [S.decor.arbre, S.decor.buisson, S.broussailles, S.pins[1], S.pins[3]];
-const ENNEIGES = [...S.pins, ...S.rochers, S.decor.arbre, S.decor.sapin, S.decor.buisson, S.decor.automne, S.decor.cerisier, S.decor.rosiers, S.decor.topiaire, S.decor.banc, S.decor.puits, S.decor.ruche, S.decor.statue, S.decor.kiosque, S.decor.panneau, S.decor.lampadaire, S.decor.charrette, S.decor.arche, S.decor.cadran, S.decor.montgolfiere, S.decor.telegraphe, S.decor.reverbere, S.decor.auto, S.decor.bulle, S.broussailles, S.gravats];
+const FEUILLUS = [S.decor.arbre, S.decor.buisson, S.decor.cabane, S.decor.tonnelle, S.broussailles, S.pins[1], S.pins[3]];
+const ENNEIGES = [...['pots', 'boite', 'nichoir', 'parasol', 'brouette', 'vasque', 'nain', 'balancoire', 'tonnelle', 'toboggan', 'lavande', 'tournesols', 'velo', 'niche', 'horloge', 'manege', 'cabane', 'palmier', 'chatpierre', 'longuevue', 'lanternes', 'fontaine2', 'minuscule', 'rose', 'etoiles'].map((t) => S.decor[t]), ...S.pins, ...S.rochers, S.decor.arbre, S.decor.sapin, S.decor.buisson, S.decor.automne, S.decor.cerisier, S.decor.rosiers, S.decor.topiaire, S.decor.banc, S.decor.puits, S.decor.ruche, S.decor.statue, S.decor.kiosque, S.decor.panneau, S.decor.lampadaire, S.decor.charrette, S.decor.arche, S.decor.cadran, S.decor.montgolfiere, S.decor.telegraphe, S.decor.reverbere, S.decor.auto, S.decor.bulle, S.broussailles, S.gravats];
 
 /** En hiver, l'herbe qui dépasse des falaises est blanche elle aussi. */
 const RIVE_BLANCHE = { '#4b692f': '#b9cbdc', '#507032': '#c9d8e6', '#2e5e2b': '#a4b8cb' };

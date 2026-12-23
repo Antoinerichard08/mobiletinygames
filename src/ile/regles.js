@@ -13,6 +13,8 @@
 // La terre est un ensemble de cases, de forme libre ; elle s'agrandit case par case (on achète une case
 // d'eau collée à la terre). La mer qui la touche accueille les ports.
 import { fetesNeuves } from './fetes.js';
+import { natureNeuve } from './nature.js';
+import { meteoNeuve } from './meteo.js';
 import { aleaGraine, pluriel } from '../core/outils.js';
 import { ERES, DECOUVERTE_DE, connait, ere, ereDuNiveau, restantes, bonus, majBonus, scienceNeuve, actualiserScience, entrerDansEre } from './science.js';
 
@@ -203,6 +205,19 @@ export const BATIMENTS = {
     desc: 'Le grand rêve de l’archipel, étage après étage',
   },
 
+  // La nature (nature.js) : le potager, où l'on sème et l'on cueille, et le musée, où tout s'expose
+  potager: {
+    nom: 'Potager', base: 4, debloque: 5, duree: 0.7, unique: true, aime: { maison: 1, ferme: 1, puits: 2, ruche: 1 }, habitants: 0,
+    cout: [{ etoiles: 3, bois: 6 }, { etoiles: 5, bois: 20, pierre: 8 }, { etoiles: 7, bois: 40, pierre: 24, ble: 20 }, { etoiles: 12, bois: 80, pierre: 60, ble: 50 }, { etoiles: 20, bois: 120, pierre: 110, ble: 100 }],
+    desc: 'Semez, arrosez, cueillez : des fleurs et des légumes à chaque saison',
+  },
+  musee: {
+    nom: 'Musée', base: 7, debloque: 30, duree: 2, unique: true, aime: { bibliotheque: 2, paves: 1, haie: 1, statue: 1 }, habitants: 1,
+    prod: { res: 'etoiles', periodes: [1440, 1200, 960, 840, 720], plafonds: [1, 2, 3, 4, 5] },
+    cout: [{ etoiles: 8, bois: 24, pierre: 30 }, { etoiles: 9, bois: 40, pierre: 60, ble: 20 }, { etoiles: 12, bois: 60, pierre: 100, ble: 40 }, { etoiles: 20, bois: 110, pierre: 160, ble: 80 }, { etoiles: 32, bois: 200, pierre: 280, ble: 150 }],
+    desc: 'Vos trouvailles et vos tableaux du Puzzle y sont exposés',
+  },
+
   // Les maisons de jeux : une par jeu, une seule de chaque. Elles s'agrandissent quand on gagne à LEUR jeu,
   // et rapportent de temps en temps une étoile.
   bibliotheque: maisonDeJeu('Bibliothèque', 'sudoku', 2, { village: 2, banc: 1, maison: 1 }, 'Le rendez-vous du Sudoku'),
@@ -222,7 +237,7 @@ for (const type of MODERNISABLES) {
   const def = BATIMENTS[type], p = 0.7 + def.base / 10;
   [[24, 1300], [30, 1900], [36, 2600]].forEach(([etoiles, q]) => def.cout.push({ etoiles: Math.round(etoiles * p), bois: Math.round((q * p) / 50) * 50, pierre: Math.round((q * 0.9 * p) / 50) * 50, ble: Math.round((q * 0.8 * p) / 50) * 50 }));
 }
-export const ORDRE_BATIMENTS = ['hameau', 'champ', 'maison', 'carriere', 'ferme', 'academie', 'atelier', 'bibliotheque', 'salon', 'pavillon', 'fontaine', 'club', 'village', 'port', 'moulin', 'chateau', 'marche', 'chapelle', 'theatre', 'forge', 'serre', 'manufacture', 'gare', 'centrale', 'cinema', 'planetarium', 'fusee'];
+export const ORDRE_BATIMENTS = ['hameau', 'champ', 'maison', 'potager', 'carriere', 'ferme', 'musee', 'academie', 'atelier', 'bibliotheque', 'salon', 'pavillon', 'fontaine', 'club', 'village', 'port', 'moulin', 'chateau', 'marche', 'chapelle', 'theatre', 'forge', 'serre', 'manufacture', 'gare', 'centrale', 'cinema', 'planetarium', 'fusee'];
 /** Ce qu'on gagne en temps de travail de l'Atelier (minutes) : une partie gagnée selon sa difficulté, une mission. */
 export const AVANCE_PARTIE = { facile: 30, moyen: 45, difficile: 60 };
 export const AVANCE_PARTIE_DEFAUT = 45;
@@ -298,13 +313,68 @@ export const DECORS = {
   chaudron: { nom: 'Chaudron magique', beaute: 10, fete: 'halloween', aime: { champignons: 1, foret: 1 }, cout: {}, desc: 'Ça bouillonne ! Une soupe aux orties ?' },
   traineau: { nom: 'Traîneau du Père Noël', beaute: 10, fete: 'noel', aime: { sapin: 1, bonhomme: 1 }, cout: {}, desc: 'Garé là, le temps d’un chocolat chaud' },
   cadeaux: { nom: 'Pile de cadeaux', beaute: 8, fete: 'noel', aime: { noel: 2, maison: 1 }, cout: {}, desc: 'À poser au pied d’un sapin décoré' },
+
+  // Les remerciements du musée (nature.js) : un par salle remplie. Ils se rangent dans la même réserve que les cadeaux des fêtes.
+  aquarium: { nom: 'Grand aquarium', beaute: 14, musee: 'poisson', aime: { musee: 2, port: 1 }, cout: {}, desc: 'Tous les poissons de l’archipel y ont leur place' },
+  voliere: { nom: 'Serre aux papillons', beaute: 14, musee: 'papillon', aime: { musee: 2, fleurs: 1 }, cout: {}, desc: 'Ils entrent et sortent comme ils veulent' },
+  corbeille: { nom: 'Corbeille d’abondance', beaute: 14, musee: 'jardin', aime: { potager: 2, marche: 1 }, cout: {}, desc: 'Tout ce que le jardin a donné de meilleur' },
+  chevalet: { nom: 'Chevalet du maître', beaute: 14, musee: 'tableau', aime: { musee: 2, atelier: 1 }, cout: {}, desc: 'Il attend votre prochain chef-d’œuvre' },
 };
+
+/** À chaque niveau de l'île, une nouvelle décoration : de la deuxième à la dernière, dans l'ordre. */
+const PAR_NIVEAU = [
+  ['pots', 'Pots fleuris', 2, { maison: 1 }, { bois: 2, etoiles: 1 }, 'Un peu de couleur devant la porte'],
+  ['boite', 'Boîte aux lettres', 2, { maison: 1 }, { bois: 4 }, 'Le facteur passe tous les matins'],
+  ['nichoir', 'Nichoir', 2, { arbre: 1, foret: 1 }, { bois: 5 }, 'Une mésange y a déjà posé ses valises'],
+  ['parasol', 'Table et parasol', 3, { maison: 1, salon: 1 }, { bois: 6, etoiles: 1 }, 'Pour le café du matin'],
+  ['moulinet', 'Moulin à vent', 3, { fleurs: 1, potager: 1 }, { etoiles: 2 }, 'Il tourne, il tourne, dès qu’il y a du vent'],
+  ['brouette', 'Brouette fleurie', 3, { potager: 2, ferme: 1 }, { bois: 10, etoiles: 1 }, 'Elle ne sert plus, mais elle est si jolie'],
+  ['vasque', 'Bain d’oiseaux', 4, { nichoir: 1, fleurs: 1 }, { pierre: 14, etoiles: 1 }, 'Les merles y font leur toilette'],
+  ['nain', 'Nain de jardin', 3, { champignons: 1, potager: 1 }, { pierre: 10, etoiles: 2 }, 'Il sourit même quand il pleut'],
+  ['balancoire', 'Balançoire', 4, { maison: 1, arbre: 1 }, { bois: 20, etoiles: 2 }, 'Pour les enfants… et les grands enfants'],
+  ['tonnelle', 'Tonnelle de glycine', 5, { banc: 1, rosiers: 1 }, { bois: 26, etoiles: 3 }, 'Il fait bon lire dessous'],
+  ['mare', 'Famille de canards', 6, { nenuphars: 1, pont: 1 }, { etoiles: 3 }, 'À poser sur un étang : ils sont chez eux', 'etang'],
+  ['coq', 'Girouette', 4, { ferme: 1, moulin: 1 }, { pierre: 24, etoiles: 2 }, 'Le coq sait toujours d’où vient le vent'],
+  ['toboggan', 'Toboggan', 5, { balancoire: 1, village: 1 }, { bois: 34, etoiles: 3 }, 'On remonte par l’échelle, pas par la glissière !'],
+  ['hamac', 'Hamac', 5, { arbre: 1, maison: 1 }, { bois: 30, ble: 20, etoiles: 2 }, 'L’heure de la sieste est sacrée'],
+  ['feu', 'Feu de camp', 5, { foret: 1, sapin: 1 }, { bois: 40, etoiles: 2 }, 'Il s’allume le soir, pour les histoires'],
+  ['lavande', 'Carré de lavande', 6, { ruche: 2, chapelle: 1 }, { ble: 30, etoiles: 4 }, 'On l’entend bourdonner de loin'],
+  ['tournesols', 'Tournesols', 6, { champ: 1, ferme: 1 }, { ble: 40, etoiles: 4 }, 'Trois grands soleils de plus'],
+  ['transat', 'Transat', 6, { parasol: 1, port: 1 }, { bois: 50, etoiles: 3 }, 'Face à la mer, un jus de fruits à la main'],
+  ['jet', 'Jet d’eau', 9, { nenuphars: 1, paves: 1 }, { pierre: 70, etoiles: 5 }, 'À poser sur un étang : il danse', 'etang'],
+  ['barque', 'Petite barque', 8, { pont: 1, nenuphars: 1 }, { bois: 70, etoiles: 4 }, 'À poser sur un étang, pour la promenade', 'etang'],
+  ['velo', 'Vélo fleuri', 7, { chemin: 1, paves: 1 }, { pierre: 80, etoiles: 5 }, 'Le panier est toujours plein de fleurs'],
+  ['niche', 'Niche de Noisette', 7, { maison: 1, ferme: 1 }, { bois: 90, etoiles: 5 }, 'Elle aboie peu, et remue beaucoup la queue'],
+  ['lessive', 'Étendoir à linge', 7, { maison: 1, puits: 1 }, { bois: 100, etoiles: 4 }, 'Ça sent bon le propre et le soleil'],
+  ['sable', 'Château de sable', 8, { port: 2, transat: 1 }, { pierre: 110, etoiles: 5 }, 'Celui-ci résiste à toutes les marées'],
+  ['horloge', 'Horloge de la place', 9, { paves: 1, marche: 1 }, { pierre: 140, etoiles: 6 }, 'Toujours à l’heure, ou presque'],
+  ['manege', 'Manège', 11, { paves: 1, village: 1 }, { bois: 180, pierre: 120, etoiles: 8 }, 'Un tour de plus, s’il vous plaît !'],
+  ['cabane', 'Cabane dans l’arbre', 10, { foret: 1, balancoire: 1 }, { bois: 240, etoiles: 7 }, 'Mot de passe obligatoire'],
+  ['palmier', 'Palmier', 9, { port: 1, transat: 1 }, { bois: 200, etoiles: 6 }, 'Un petit air de vacances'],
+  ['chatpierre', 'Statue de Biscuit', 10, { maison: 1, haie: 1 }, { pierre: 260, etoiles: 7 }, 'Le chat de Rose a enfin sa statue'],
+  ['paon', 'Paon', 11, { chateau: 1, topiaire: 1 }, { ble: 280, etoiles: 8 }, 'Il fait la roue dès qu’on le regarde'],
+  ['longuevue', 'Longue-vue', 11, { academie: 1, port: 1 }, { pierre: 300, etoiles: 8 }, 'Pour les bateaux le jour, et les étoiles la nuit'],
+  ['lanternes', 'Arbre aux lanternes', 12, { banc: 1, kiosque: 1 }, { bois: 340, etoiles: 9 }, 'Il s’illumine à la tombée du jour'],
+  ['fontaine2', 'Fontaine royale', 14, { paves: 1, chateau: 1 }, { pierre: 480, etoiles: 11 }, 'Trois étages d’eau qui chante'],
+  ['roue', 'Grande roue', 15, { manege: 2, port: 1 }, { bois: 420, pierre: 420, etoiles: 12 }, 'De là-haut, on voit tout l’archipel'],
+  ['minuscule', 'Petit phare', 14, { port: 1, sable: 1 }, { pierre: 560, etoiles: 12 }, 'Le petit frère du Grand Phare'],
+  ['rose', 'Statue de Rose', 16, { rosiers: 2, haie: 1 }, { pierre: 700, etoiles: 14 }, 'Elle dit que c’est trop, mais elle est ravie'],
+  ['etoiles', 'Arbre aux étoiles', 17, { planetarium: 1, longuevue: 1 }, { bois: 800, etoiles: 15 }, 'On y accroche ses vœux'],
+  ['licorne', 'Licorne', 20, { cerisier: 1, etoiles: 1 }, { ble: 900, etoiles: 18 }, 'Oui, une vraie. Mais chut !'],
+];
+/** Ces décorations-là, du niveau 2 au dernier. */
+export const DECORS_NIVEAU = PAR_NIVEAU.map(([id]) => id);
+PAR_NIVEAU.forEach(([id, nom, beaute, aime, cout, desc, sur], i) => { DECORS[id] = { nom, beaute, aime, cout, desc, niveau: i + 2, ...(sur ? { sur } : {}) }; });
+/** Un cadeau (d'une fête ou du musée) : il ne s'achète pas, il se gagne. */
+export const estCadeau = (type) => Boolean(DECORS[type]?.fete || DECORS[type]?.musee);
 export const ORDRE_DECORS = [
   'chemin', 'barriere', 'fleurs', 'buisson', 'arbre', 'noel', 'bonhomme', 'oeufs', 'citrouilles', 'automne', 'sapin', 'champignons', 'ruche', 'puits', 'panneau',
   'banc', 'tulipes', 'pont', 'nenuphars', 'lampadaire', 'paves', 'haie', 'rosiers', 'muret', 'charrette', 'epouvantail', 'statue',
   'topiaire', 'cerisier', 'pique', 'arche', 'kiosque', 'doree',
+  ...DECORS_NIVEAU,
   'cadran', 'montgolfiere', 'rails', 'telegraphe', 'reverbere', 'auto', 'antenne', 'panneaux', 'eolienne', 'robot', 'bulle',
   'fusees', 'coeur', 'lapin', 'cloche', 'muguet', 'bouquet', 'balancelle', 'gramophone', 'fanions', 'lampions', 'fantome', 'chaudron', 'traineau', 'cadeaux',
+  'aquarium', 'voliere', 'corbeille', 'chevalet',
 ];
 /** Les couleurs de toit : gratuites, on en change quand on veut. chapitre : quand elles arrivent. */
 export const TEINTES = {
@@ -442,7 +512,7 @@ function ileRectangle(ext) {
 }
 
 export function etatVide() {
-  return { version: 3, active: 0, ressources: { bois: 0, pierre: 0, ble: 0 }, iles: ILES.map((_, n) => ileNeuve(n)), campagne: campagneNeuve(), science: scienceNeuve(), fetes: fetesNeuves() };
+  return { version: 3, active: 0, ressources: { bois: 0, pierre: 0, ble: 0 }, iles: ILES.map((_, n) => ileNeuve(n)), campagne: campagneNeuve(), science: scienceNeuve(), fetes: fetesNeuves(), nature: natureNeuve(), meteo: meteoNeuve(), services: servicesNeufs() };
 }
 /** L'état de la campagne (voir campagne.js) : le chapitre en cours, ce qui a été compté, et le compte au début du chapitre. */
 export const campagneNeuve = () => ({ chapitre: 1, compteurs: {}, base: {}, livre: {}, jeux: {}, dernierJour: null });
@@ -451,6 +521,10 @@ function completer(e) {
   while (e.iles.length < ILES.length) e.iles.push(ileNeuve(e.iles.length));
   if (!e.science) e.science = scienceNeuve();
   e.fetes = { ...fetesNeuves(), ...e.fetes };
+  const neuve = natureNeuve();
+  e.nature = { ...neuve, ...e.nature, prises: { ...neuve.prises, ...e.nature?.prises } };
+  e.meteo = { ...meteoNeuve(), ...e.meteo };
+  e.services = { ...servicesNeufs(), ...e.services };
   majBonus(e);
   if (!e.campagne) {
     e.campagne = campagneNeuve();
@@ -460,6 +534,8 @@ function completer(e) {
   return e;
 }
 export const chapitre = (e) => e.campagne?.chapitre || 1;
+/** Les services du jour (services.js) : la liste du matin, combien en tout, et les parties finies de chaque jeu. */
+export const servicesNeufs = () => ({ jour: null, liste: [], faits: 0, parties: {} });
 
 /** Anciennes dimensions des îles rectangulaires (versions 1 et 2). */
 const ANCIENNES = [{ l: 5, h: 4 }, { l: 6, h: 4 }, { l: 6, h: 5 }, { l: 7, h: 5 }];
@@ -528,11 +604,12 @@ let toutOuvert = false;
 export const ouvrirTout = (oui) => { toutOuvert = Boolean(oui); };
 export const toutEstOuvert = () => toutOuvert;
 export const ilesOuvertes = (e) => (toutOuvert ? ILES.length : Math.max(e.acquises || 1, ILES.filter((ile) => chapitre(e) >= ile.chapitre).length));
-/** Les cadeaux de fête d'un type qui restent à poser. */
+/** Les cadeaux d'un type (fêtes, musée) qui restent à poser. */
 export const cadeauxEnReserve = (e, type) => e.fetes?.stock[type] || 0;
 export function estDebloque(e, type) {
   const def = BATIMENTS[type] || DECORS[type];
-  if (def.fete) return toutOuvert || cadeauxEnReserve(e, type) > 0;
+  if (estCadeau(type)) return toutOuvert || cadeauxEnReserve(e, type) > 0;
+  if (def.niveau) return toutOuvert || beauteTotale(e) >= SEUILS_NIVEAU[def.niveau - 2];
   const id = DECOUVERTE_DE[type];
   return toutOuvert || (beauteTotale(e) >= (def.debloque || 0) && chapitre(e) >= (def.chapitre || 1) && (!id || connait(e, id)));
 }
@@ -850,6 +927,7 @@ export function paliers() {
   return [
     ...ORDRE_BATIMENTS.filter((t) => BATIMENTS[t].debloque).map((t) => ({ seuil: BATIMENTS[t].debloque, genre: 'batiment', type: t, nom: BATIMENTS[t].nom })),
     ...ORDRE_DECORS.filter((t) => DECORS[t].debloque).map((t) => ({ seuil: DECORS[t].debloque, genre: 'decor', type: t, nom: DECORS[t].nom })),
+    ...DECORS_NIVEAU.map((t) => ({ seuil: SEUILS_NIVEAU[DECORS[t].niveau - 2], genre: 'decor', type: t, nom: DECORS[t].nom, niveau: DECORS[t].niveau })),
   ].sort((a, b) => a.seuil - b.seuil);
 }
 /** Les niveaux de l'île : de plus en plus espacés, bien au-delà des derniers bâtiments à débloquer. */
@@ -888,7 +966,7 @@ export function decorer(e, n, x, y, type, etoiles, payerEtoiles) {
   if (!peutPayer(e, etoiles, def.cout)) return { ok: false, raison: 'cout', manque: manque(e, etoiles, def.cout) };
   const avant = beauteIle(ile);
   if (!payer(e, def.cout, payerEtoiles)) return { ok: false, raison: 'cout' };
-  if (def.fete && cadeauxEnReserve(e, type)) e.fetes.stock[type]--;
+  if (estCadeau(type) && cadeauxEnReserve(e, type)) e.fetes.stock[type]--;
   ile.cases[cle(x, y)] = { type, niveau: 1, chantier: null };
   return { ok: true, gain: beauteIle(ile) - avant };
 }
@@ -900,7 +978,7 @@ export function retirer(e, n, x, y) {
   let rendu = {};
   if (DECORS[c.type]) {
     rendu = { ...DECORS[c.type].cout };
-    if (DECORS[c.type].fete) e.fetes.stock[c.type] = cadeauxEnReserve(e, c.type) + 1; // un cadeau retourne dans la réserve
+    if (estCadeau(c.type)) e.fetes.stock[c.type] = cadeauxEnReserve(e, c.type) + 1; // un cadeau retourne dans la réserve
   }
   else {
     const niveauxPayes = c.chantier ? c.chantier.vers : c.niveau;
