@@ -5,9 +5,11 @@
 //   cible : { genre: 'case', n, cle }       une case de l'île à montrer (flèche dans le monde)
 //         | { genre: 'bouton', id }          un bouton de l'écran ('jouer', 'construire')
 //   et, quand le conseil est de bâtir : suggestion { type, n, cle } (la meilleure case).
+import { pret, buts } from './campagne.js';
 import {
   BATIMENTS, DECORS, ORDRE_BATIMENTS, ORDRE_DECORS, quantite, cle, coord, estDebloque, peutPayer, apercu,
   stock, plafond, produit, batisseursLibres, chantiers, niveauMax, ilesOuvertes, terrainDe,
+  dejaConstruit, verrouNiveau,
 } from './regles.js';
 
 const duree = (ms) => {
@@ -53,6 +55,9 @@ export function conseil(e, etoiles, t, n = 0) {
   // 1. une bouteille sur la plage
   if (e.tresor) return { texte: 'Une bouteille est arrivée sur la plage ! Touchez-la pour voir ce qu’elle contient.', cible: { genre: 'case', n: e.tresor.n, cle: e.tresor.cle } };
 
+  // 1 bis. tout ce que Rose demandait est fait
+  if (e.campagne && pret(e)) return { texte: 'Vous avez fait tout ce que je demandais ! Touchez mon portrait pour la suite de l’histoire.', cible: { genre: 'bouton', id: 'carnet' } };
+
   // 2. une récolte à ramasser (la plus pleine)
   let recolte = null;
   parcourir(e, (ile, m, x, y, k, c) => {
@@ -74,6 +79,10 @@ export function conseil(e, etoiles, t, n = 0) {
     return { texte: `${def.nom} ne produit rien : il lui faut ${def.prod.besoin === 'foret' ? 'une forêt tout près' : 'des rochers juste à côté'}. Touchez-la puis « Déplacer ».`, cible: { genre: 'case', n: inutile.n, cle: inutile.cle } };
   }
 
+  // 3 bis. de quoi donner pour le phare
+  const don = e.campagne && buts(e).find((b) => b.t === 'livrer' && !b.ok && (e.ressources[b.res] || 0) >= b.n - b.fait);
+  if (don) return { texte: `Vous avez assez de ${don.res === 'ble' ? 'blé' : don.res} pour le phare : touchez mon portrait, puis « Donner ».`, cible: { genre: 'bouton', id: 'carnet' } };
+
   const libres = batisseursLibres(e);
   const ile = e.iles[n];
   const possede = (type) => Object.values(ile.cases).some((c) => c.type === type);
@@ -83,10 +92,11 @@ export function conseil(e, etoiles, t, n = 0) {
     let mieux = null;
     for (const type of ORDRE_BATIMENTS) {
       const def = BATIMENTS[type];
-      if (!estDebloque(e, type) || !peutPayer(e, etoiles, def.cout[0])) continue;
+      if (!estDebloque(e, type) || !peutPayer(e, etoiles, def.cout[0]) || (def.unique && dejaConstruit(e, type))) continue;
       const place = meilleureCase(ile, type);
       if (!place) continue;
-      const score = place.gain + (def.prod && !possede(type) ? 6 : 0);
+      const demande = e.campagne && buts(e).some((b) => b.t === 'batir' && b.type === type && !b.ok && b.niveau === 1);
+      const score = place.gain + (def.prod && !possede(type) ? 6 : 0) + (demande ? 40 : 0);
       if (!mieux || score > mieux.score) mieux = { type, place, score };
     }
     if (mieux) {
@@ -101,14 +111,14 @@ export function conseil(e, etoiles, t, n = 0) {
     parcourir(e, (il, m, x, y, k, c) => {
       const def = BATIMENTS[c.type];
       if (!def || c.chantier || c.niveau === 0 || c.niveau >= niveauMax(c.type)) return;
-      if (peutPayer(e, etoiles, def.cout[c.niveau]) && (!amelioration || def.base > amelioration.base)) amelioration = { n: m, cle: k, nom: def.nom, base: def.base };
+      if (peutPayer(e, etoiles, def.cout[c.niveau]) && !verrouNiveau(e, c.type, c.niveau + 1) && (!amelioration || def.base > amelioration.base)) amelioration = { n: m, cle: k, nom: def.nom, base: def.base };
     });
     if (amelioration) return { texte: `Vous pouvez améliorer ${article(amelioration.nom)} : touchez-${pronom(amelioration.nom)}, puis « Améliorer ».`, cible: { genre: 'case', n: amelioration.n, cle: amelioration.cle } };
   }
 
   // 6. une décoration qui embellit
   for (const type of ORDRE_DECORS) {
-    if (!estDebloque(e, type) || !peutPayer(e, etoiles, DECORS[type].cout)) continue;
+    if (!estDebloque(e, type) || DECORS[type].saison || !peutPayer(e, etoiles, DECORS[type].cout)) continue;
     const place = meilleureCase(ile, type);
     if (place && place.gain >= 2) {
       return { texte: `Une décoration ferait plaisir : « ${DECORS[type].nom} » (+${place.gain} de beauté). Touchez « Construire ».`, cible: { genre: 'bouton', id: 'construire' }, suggestion: { type, n, cle: place.cle } };

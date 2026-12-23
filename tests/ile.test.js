@@ -254,15 +254,33 @@ test('habitants : selon les maisons terminées', () => {
   assert.equal(habitants(e), 2);
 });
 
-test('les îles suivantes s’ouvrent avec la beauté', () => {
+test('les îles suivantes s’ouvrent avec les chapitres de l’histoire', () => {
   const e = etatVide();
   assert.equal(ilesOuvertes(e), 1);
+  ILES.forEach((ile, n) => {
+    e.campagne.chapitre = ile.chapitre;
+    assert.equal(ilesOuvertes(e), n + 1);
+  });
+});
+
+test('une île d’avant l’histoire garde tout ce qu’elle avait : bâtiments, ressources, îles ouvertes', () => {
+  const e = etatVide();
+  delete e.campagne;
+  e.iles.length = 4; // il n'y avait que quatre îles
+  e.ressources.bois = 77;
   const ile = e.iles[0];
   for (let y = ile.ext.y0; y <= ile.ext.y1; y++) for (let x = ile.ext.x0; x <= ile.ext.x1; x++) {
     if (terrainDe(ile, x, y) === 'herbe') ile.cases[cle(x, y)] = { type: 'maison', niveau: 3, chantier: null };
   }
-  assert.ok(beauteTotale(e) >= ILES[1].seuil);
-  assert.ok(ilesOuvertes(e) >= 2);
+  const cases = JSON.stringify(ile.cases), b = beauteTotale(e);
+  assert.ok(b >= 40);
+  const m = migrer(JSON.parse(JSON.stringify(e)), T0);
+  assert.equal(m.iles.length, ILES.length);
+  assert.equal(m.campagne.chapitre, 1);
+  assert.equal(JSON.stringify(m.iles[0].cases), cases);
+  assert.equal(m.ressources.bois, 77);
+  assert.equal(ilesOuvertes(m), 1 + [40, 100, 180].filter((s) => b >= s).length);
+  assert.deepEqual(migrer(m, T0), m, 'une deuxième lecture ne change plus rien');
 });
 
 test('migration : une sauvegarde de la première version est reprise telle quelle', () => {

@@ -23,8 +23,8 @@ export function masqueCote(terre) {
 }
 
 /**
- * @param {HTMLImageElement} feuille  assets/ile/tuiles.png, déjà chargée
- * @returns {(masque: number) => HTMLCanvasElement | null}  la case d'eau composée (null pour la pleine mer)
+ * @param {CanvasImageSource} feuille  assets/ile/tuiles.png, déjà chargée (à la couleur de la saison)
+ * @returns {(masque: number) => HTMLCanvasElement | null}  la côte, mer transparente (null pour la pleine mer)
  */
 export function creerCotes(feuille) {
   const cache = new Map();
@@ -55,8 +55,6 @@ export function creerCotes(feuille) {
     const c = document.createElement('canvas');
     c.width = c.height = 16;
     const x = c.getContext('2d');
-    x.fillStyle = `rgb(${mr}, ${mv}, ${mb})`;
-    x.fillRect(0, 0, 16, 16);
     // les coins seuls (terre en diagonale, rien sur les deux côtés voisins)
     if (m & SE && !(m & S) && !(m & E)) x.drawImage(calques.coinNO, 0, 0);
     if (m & SO && !(m & S) && !(m & O)) x.drawImage(calques.coinNE, 0, 0);

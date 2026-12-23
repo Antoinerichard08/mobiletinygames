@@ -1,47 +1,23 @@
-// Dessine la planche « assets/ile/sprites.png » (cases de 16 px, 16 colonnes × 8 rangées) :
-// villageois animés, animaux, chantiers, terrains aménagés, décor. Tout est dans la palette de
-// « Tiny Islands » (Majadroid, CC0) ; le décor vient de « Tiny Town » (Kenney, CC0), posé sur l'herbe de Tiny Islands.
-//   npm run sprites
-// L'emplacement de chaque dessin est repris dans src/core/tuiles.js (constante S).
-import { fileURLToPath } from 'node:url';
+// Dessine toutes les planches de l'île (npm run sprites) :
+//   sprites.png      villageois animés, animaux, chantiers, décor (cases de 16 px, 16 colonnes × 11 rangées)
+//   batiments*.png   les bâtiments, leurs cinq niveaux, leurs variantes de toits et leur neige (scripts/pixels/batiments.mjs)
+//   chemin.png, eau.png, haie.png…   les raccords (scripts/pixels/raccords.mjs)
+//   phare.png, rose.png   le grand phare et le portrait de Rose (scripts/pixels/personnages.mjs)
+// Tout est dans la palette de « Tiny Islands » (Majadroid, CC0) ; les outils viennent de « Tiny Town » (Kenney, CC0).
+// L'emplacement de chaque dessin est repris dans src/core/tuiles.js.
 import { join } from 'node:path';
-import { lirePng, ecrirePng } from './png.mjs';
+import { lirePng } from './png.mjs';
+import { Planche, RACINE } from './pixels/outils.mjs';
+import { dessinerBatiments } from './pixels/batiments.mjs';
+import { dessinerRaccords } from './pixels/raccords.mjs';
+import { dessinerDecor } from './pixels/decor.mjs';
+import { dessinerPhare, dessinerRose } from './pixels/personnages.mjs';
 
-const racine = fileURLToPath(new URL('..', import.meta.url));
-const iles = lirePng(join(racine, 'assets/ile/tuiles.png'));
-const kenney = lirePng(join(racine, 'design/kenney-tiny-town.png'));
-
-const COLS = 16, RANGS = 8;
-const W = COLS * 16, H = RANGS * 16;
-const px = Buffer.alloc(W * H * 4);
-
-const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-function point(c, r, x, y, couleur, alpha = 255) {
-  if (x < 0 || y < 0 || x > 15 || y > 15) return;
-  const i = ((r * 16 + y) * W + c * 16 + x) * 4;
-  const [R, G, B] = typeof couleur === 'string' ? hex(couleur) : couleur;
-  const a = alpha / 255, b = px[i + 3] / 255, o = a + b * (1 - a);
-  if (o === 0) return;
-  px[i] = (R * a + px[i] * b * (1 - a)) / o; px[i + 1] = (G * a + px[i + 1] * b * (1 - a)) / o; px[i + 2] = (B * a + px[i + 2] * b * (1 - a)) / o;
-  px[i + 3] = o * 255;
-}
-/** Copie une case 16 × 16 d'une planche source (avec sa transparence). */
-function copier(src, sc, sr, c, r) {
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const i = ((sr * 16 + y) * src.w + sc * 16 + x) * 4;
-    if (src.px[i + 3]) point(c, r, x, y, [src.px[i], src.px[i + 1], src.px[i + 2]], src.px[i + 3]);
-  }
-}
-const herbe = (c, r) => copier(iles, 1, 1, c, r);
-/** Dessine un motif (lignes de caractères) avec une palette { caractère: couleur }. */
-function motif(c, r, x0, y0, lignes, palette) {
-  lignes.forEach((ligne, dy) => [...ligne].forEach((ch, dx) => { if (palette[ch]) point(c, r, x0 + dx, y0 + dy, palette[ch]); }));
-}
-function ellipse(c, r, cx, cy, rx, ry, couleur) {
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    if (((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1) point(c, r, x, y, couleur);
-  }
-}
+const kenney = lirePng(join(RACINE, 'design/kenney-tiny-town.png'));
+const planche = new Planche(16, 11);
+const point = (c, r, x, y, couleur, alpha) => planche.case(c, r).point(x, y, couleur, alpha);
+const motif = (c, r, x, y, lignes, palette) => planche.case(c, r).motif(x, y, lignes, palette);
+const ellipse = (c, r, ...e) => planche.case(c, r).ellipse(...e);
 
 // ---------- Villageois (5 variantes × 7 images), d'après le petit habitant de Tiny Islands ----------
 const JAMBES = {
@@ -105,7 +81,6 @@ motif(6, 5, 2, 2, [
 ], BOUTEILLE);
 
 // broussailles qui repoussent sur l'herbe (rangée 5, colonne 7) : trois petits buissons, à l'échelle des pins de Tiny Islands
-herbe(7, 5);
 for (const [cx, cy, r] of [[5, 10, 2.6], [10.5, 8.5, 2.9], [8, 12.2, 2.2]]) {
   ellipse(7, 5, cx, cy + 0.8, r + 0.6, r * 0.55, '#1c4a12'); // ombre
   ellipse(7, 5, cx, cy, r + 0.5, r + 0.3, '#16380d'); // contour
@@ -114,38 +89,6 @@ for (const [cx, cy, r] of [[5, 10, 2.6], [10.5, 8.5, 2.9], [8, 12.2, 2.2]]) {
 }
 point(7, 5, 9, 7, '#e85d5d'); point(7, 5, 4, 9, '#f2c94c'); // deux baies
 
-// Atelier du puzzle, quatre niveaux (rangée 5, colonnes 8 à 11), sur l'herbe : une pièce dorée sur la façade
-const ATELIER = {
-  o: '#3a2410', R: '#c8553a', r: '#8e3322', W: '#f1e3c3', w: '#d2bb8a', D: '#714114', d: '#4e2a0c',
-  G: '#f2b632', g: '#b37b00', B: '#8fc8ff', b: '#4f86ea', C: '#8a8f86', c: '#5d6159', U: '#4c7fd6', u: '#2a4f99',
-  Y: '#ffd84a', y: '#c89a10', F: '#e8433a', P: '#a65d25',
-};
-const ATELIERS = [
-  [ // niveau 1 : une petite maison
-    '................', '................', '................', '.....oooooo.....', '....oRRRRRRo....', '...oRRRRRRRRo...',
-    '..orrrrrrrrrro..', '...oWWWWWWWWo...', '...oW.G.WWWWo...', '...oWGGGWDDWo...', '...oWWGgWDdWo...', '...owwwwwDdwo...',
-    '...oooooooooo...', '................',
-  ],
-  [ // niveau 2 : plus large, une cheminée et une fenêtre
-    '..........cc....', '..........CC....', '.....ooooooCo....', '....oRRRRRRRRo...', '...oRRRRRRRRRRo..', '..orrrrrrrrrrrro.',
-    '...oWWWWWWWWWWo..', '...oW.G.WBbWWWo..', '...oWGGGWbBWDDo..', '...oWWGgWWWWDdo..', '...owwwwwwwwDdo..', '...oooooooooooo..',
-    '................', '................',
-  ],
-  [ // niveau 3 : un étage, toit bleu
-    '.......oooo.....', '......oUUUUo....', '.....oUUUUUUo...', '....ouuuuuuuuo..', '....oWBbWWBbWo..', '....oWbBWWbBWo..',
-    '...oUUUUUUUUUUo.', '..ouuuuuuuuuuuuo', '...oWW.G.WWWWo..', '...oWWGGGWWDDo..', '...oWWWGgWWDdo..', '...owwwwwwwDdo..',
-    '...ooooooooooo..', '................',
-  ],
-  [ // niveau 4 : toit doré et drapeau
-    '.......FFF......', '.......Fo.......', '.......oooo.....', '......oYYYYo....', '.....oYYYYYYo...', '....oyyyyyyyyo..',
-    '....oWBbWWBbWo..', '...oYYYYYYYYYYo.', '..oyyyyyyyyyyyyo', '...oWW.G.WWWWo..', '...oWWGGGWWDDo..', '...oWWWGgWWDdo..',
-    '...owwwwwwwDdo..', '...ooooooooooo..',
-  ],
-];
-ATELIERS.forEach((lignes, n) => {
-  herbe(8 + n, 5);
-  motif(8 + n, 5, 0, n === 3 ? 1 : 2, lignes, ATELIER);
-});
 // une pièce de puzzle (icône des récoltes et du compteur), sur fond transparent (rangée 5, colonne 12) :
 // un carré, un ergot rond en haut et à droite, une encoche à gauche, contour sombre et reflet
 {
@@ -171,35 +114,31 @@ function terreBattue(c, r) {
   for (let y = 6; y <= 13; y++) for (let x = 2; x <= 13; x++) point(c, r, x, y, (x === 2 || x === 13 || y === 6 || y === 13) ? '#714114' : '#a65d25');
 }
 // chantier 1 : terrain délimité, quatre piquets
-herbe(0, 6); terreBattue(0, 6);
+terreBattue(0, 6);
 for (const [x, y] of [[2, 5], [13, 5], [2, 12], [13, 12]]) motif(0, 6, x, y - 1, ['c', 'c', 't'], BOIS);
 motif(0, 6, 4, 9, ['ccc', 'tTT'], BOIS);
 // chantier 2 : échafaudage
-herbe(1, 6); terreBattue(1, 6);
+terreBattue(1, 6);
 for (const x of [3, 12]) for (let y = 2; y <= 13; y++) point(1, 6, x, y, '#8b5a2b');
 for (const y of [5, 9]) for (let x = 3; x <= 12; x++) point(1, 6, x, y, '#c8772c');
 for (let k = 0; k < 6; k++) point(1, 6, 4 + k, 12 - k, '#c8772c');
 // chantier 3 : charpente et début de toit
-herbe(2, 6); terreBattue(2, 6);
+terreBattue(2, 6);
 for (const x of [3, 12]) for (let y = 5; y <= 13; y++) point(2, 6, x, y, '#8b5a2b');
 for (let x = 3; x <= 12; x++) point(2, 6, x, 9, '#c8772c');
 for (let k = 0; k <= 5; k++) { point(2, 6, 3 + k, 5 - Math.floor(k * 0.8), '#b5452f'); point(2, 6, 12 - k, 5 - Math.floor(k * 0.8), '#b5452f'); }
 for (let x = 5; x <= 10; x++) for (let y = 3; y <= 4; y++) if (x % 2) point(2, 6, x, y, '#d0573e');
 // souche
-herbe(3, 6);
 ellipse(3, 6, 8, 10, 3.5, 2.6, '#714114'); ellipse(3, 6, 8, 9.2, 3, 1.8, '#c8a070'); ellipse(3, 6, 8, 9.2, 1.4, 0.8, '#a67c4f');
 motif(3, 6, 3, 11, ['t........t'], BOIS);
 // gravats
-herbe(4, 6);
 for (const [x, y, rx] of [[5, 9, 2.2], [10, 10, 2.6], [7, 12, 1.8], [11, 6, 1.6]]) { ellipse(4, 6, x, y, rx, rx * 0.8, '#6f7468'); ellipse(4, 6, x - 0.4, y - 0.5, rx * 0.6, rx * 0.4, '#b7bcae'); }
 // étang
-herbe(5, 6);
 ellipse(5, 6, 8, 8.5, 6.6, 5.4, '#ffffff'); ellipse(5, 6, 8, 8.5, 6, 4.8, '#4f86ea'); ellipse(5, 6, 8, 8, 5.4, 4.1, '#639bff');
 motif(5, 6, 6, 7, ['.ww..', '...ww'], { w: '#a9c8ff' });
 // fleurs (deux variantes)
 function fleurs(c, r, couleurs, positions) {
-  herbe(c, r);
-  positions.forEach(([x, y], k) => {
+    positions.forEach(([x, y], k) => {
     const p = couleurs[k % couleurs.length];
     point(c, r, x, y + 2, '#1f5e10'); point(c, r, x, y + 1, '#1f5e10');
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) point(c, r, x + dx, y + dy, p);
@@ -208,21 +147,17 @@ function fleurs(c, r, couleurs, positions) {
 }
 fleurs(6, 6, ['#ffffff', '#f28cb1', '#ffffff'], [[4, 4], [11, 5], [7, 9], [3, 11], [12, 11], [9, 13]]);
 fleurs(11, 6, ['#e85d5d', '#f2c94c', '#b98ef2'], [[5, 5], [10, 4], [8, 9], [4, 12], [12, 10]]);
-// pousse (Kenney) sur l'herbe
-herbe(7, 6); copier(kenney, 5, 1, 7, 6);
-// carrière : trois niveaux
-for (let n = 0; n < 3; n++) {
-  const c = 8 + n;
-  herbe(c, 6);
-  ellipse(c, 6, 8, 9, 6.5, 5, '#714114'); ellipse(c, 6, 8, 9, 5.6, 4.2, '#a65d25');
-  copier(iles, 6, 1, c, 6); // rochers transparents de Tiny Islands
-  if (n >= 1) for (const [x, y] of [[3, 12], [5, 12], [4, 11]]) motif(c, 6, x, y, ['ss', 'gg'], { s: '#b7bcae', g: '#6f7468' });
-  if (n >= 2) motif(c, 6, 10, 10, ['T...T', 'TTTTT', '.o.o.'], { T: '#8b5a2b', o: '#2a2420' });
-}
+// jeunes plants : trois pousses de pins
+for (const [x, y] of [[3, 7], [10, 5], [7, 10]]) motif(7, 6, x, y, ['.H.', 'bHd', 'bdd', '.f.']);
 
-// ---------- Décor Kenney posé sur l'herbe, et outils (rangée 7) ----------
-[[3, 0], [4, 0], [4, 1], [5, 0], [5, 2], [10, 7], [8, 8], [11, 6]].forEach(([kc, kr], col) => { herbe(col, 7); copier(kenney, kc, kr, col, 7); });
-[[7, 10], [7, 9], [11, 9], [8, 9], [10, 8], [10, 10]].forEach(([kc, kr], k) => copier(kenney, kc, kr, 8 + k, 7));
+// ---------- Décor (rangées 7 à 10) et outils ----------
+dessinerDecor(planche);
+[[7, 10], [7, 9], [11, 9], [8, 9], [10, 8], [10, 10]].forEach(([kc, kr], k) => planche.case(8 + k, 7).copier(kc * 16, kr * 16, 16, 16, 0, 0, null, kenney));
+// une étoile (récoltes des maisons de jeux)
+motif(7, 10, 2, 2, ['.....OO.....', '.....YO.....', '....YYYO....', 'OYYYYYYYYYOO', '.OYvvYYYYOO.', '..OYvYYYYO..', '..OYYYYYYO..', '.OYYYYYYYOO.', '.OYYOOOYYOO.', 'OYYO....OYOO', 'OOO......OOO']);
+planche.ecrire('sprites.png');
 
-ecrirePng(join(racine, 'assets/ile/sprites.png'), W, H, px);
-console.log('écrit : assets/ile/sprites.png');
+dessinerBatiments();
+dessinerRaccords();
+dessinerPhare();
+dessinerRose();

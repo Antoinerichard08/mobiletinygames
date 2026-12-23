@@ -2,7 +2,7 @@
 // À chaque nouvelle version, « npm run nouvelle-version -- X.Y.Z » change VERSION (et la liste des fichiers) :
 // le navigateur voit que ce fichier a changé, télécharge la nouvelle version et efface l'ancienne.
 
-const VERSION = '1.12.0';
+const VERSION = '2.0.0';
 const CACHE = `salon-de-jeux-${VERSION}`;
 
 // FICHIERS-DEBUT (liste générée par scripts/nouvelle-version.mjs, vérifiée par les tests)
@@ -19,6 +19,24 @@ const FICHIERS = [
   'assets/icons/icone-512.png',
   'assets/icons/icone-maskable-512.png',
   'assets/icons/logo-256.png',
+  'assets/ile/barriere.png',
+  'assets/ile/batiments-bleu.png',
+  'assets/ile/batiments-corail.png',
+  'assets/ile/batiments-lavande.png',
+  'assets/ile/batiments-neige.png',
+  'assets/ile/batiments-or.png',
+  'assets/ile/batiments-vert.png',
+  'assets/ile/batiments.png',
+  'assets/ile/chemin.png',
+  'assets/ile/eau.png',
+  'assets/ile/ecume.png',
+  'assets/ile/haie.png',
+  'assets/ile/lagon.png',
+  'assets/ile/muret.png',
+  'assets/ile/paves.png',
+  'assets/ile/phare.png',
+  'assets/ile/prairie.png',
+  'assets/ile/rose.png',
   'assets/ile/sprites.png',
   'assets/ile/tuiles.png',
   'data/catalogue-puzzles.json',
@@ -78,15 +96,21 @@ const FICHIERS = [
   'src/games/sudoku/sudoku.css',
   'src/ile/atelier.js',
   'src/ile/camera.js',
+  'src/ile/campagne.js',
   'src/ile/conseil.js',
   'src/ile/cote.js',
   'src/ile/gestes.js',
   'src/ile/icones.js',
   'src/ile/ile.css',
   'src/ile/index.js',
+  'src/ile/journal.js',
   'src/ile/monde.js',
+  'src/ile/peintre.js',
   'src/ile/plan.js',
+  'src/ile/raccords.js',
   'src/ile/regles.js',
+  'src/ile/rose.js',
+  'src/ile/saisons.js',
   'src/ile/vie.js',
   'src/progression/branchement.js',
   'src/progression/carte.css',

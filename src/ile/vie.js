@@ -3,6 +3,7 @@
 // regles.js, avec l'heure. Simulation sans DOM : `maj(dt)` avance tout, le rendu (monde.js) dessine `entites`.
 import { BATIMENTS, cle, coord, estTerre, terrainDe, ilesOuvertes } from './regles.js';
 import { COULOIRS, origine } from './plan.js';
+import { BATIS } from '../core/tuiles.js';
 
 const MAX_HABITANTS = 10;
 const VITESSE = 1.5; // cases par seconde
@@ -11,8 +12,9 @@ const choisir = (liste) => liste[Math.floor(Math.random() * liste.length)];
 /** Un nombre stable entre 0 et 1 pour une chaîne (les poules ne changent pas de maison à chaque dessin). */
 const empreinte = (s) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return ((h >>> 0) % 1000) / 1000; };
 
-const MAISONS = new Set(['maison', 'village', 'hameau', 'chateau', 'ferme', 'atelier']);
-const PASSAGE = new Set(['champ', 'fleurs', 'champignons', 'buisson']);
+const MAISONS = new Set(['maison', 'village', 'hameau', 'chateau', 'ferme', 'atelier', 'bibliotheque', 'salon', 'pavillon', 'club', 'moulin', 'marche', 'theatre']);
+const CHEMINEES = new Set(['maison', 'village', 'hameau', 'atelier', 'salon', 'club', 'bibliotheque']);
+const PASSAGE = new Set(['champ', 'fleurs', 'champignons', 'buisson', 'chemin', 'paves', 'pont', 'tulipes', 'pique']);
 
 /** Les lieux utiles d'une île. */
 function lieux(ile) {
@@ -36,6 +38,7 @@ const marchable = (ile, x, y) => {
   if (!estTerre(ile, x, y) || ile.travaux[cle(x, y)]) return false;
   const c = ile.cases[cle(x, y)];
   if (c && !PASSAGE.has(c.type)) return false;
+  if (c?.type === 'pont') return true;
   return ['herbe', 'foret', 'buisson', 'caillou'].includes(terrainDe(ile, x, y));
 };
 
@@ -134,6 +137,8 @@ export function creerVie() {
           suivants.push(a);
         };
         if (c.type === 'ferme') for (let i = 0; i < Math.min(3, c.niveau + 1); i++) ajouter('mouton');
+        if (['fleurs', 'tulipes', 'rosiers'].includes(c.type) && empreinte(k) < 0.45) ajouter('papillon');
+        if (c.type === 'maison' && n === 0 && !suivants.some((a) => a.genre === 'chat')) ajouter('chat'); // Biscuit, le chat de Rose
         if ((c.type === 'maison' || c.type === 'hameau') && empreinte(k) < 0.6) ajouter('poule');
       }
     }
@@ -227,10 +232,10 @@ export function creerVie() {
     for (let n = 0; n < ouvertes; n++) {
       const ile = E.iles[n], { ox, oy } = origine(ile, n);
       for (const [k, c] of Object.entries(ile.cases)) {
-        if (c.niveau === 0 || !MAISONS.has(c.type) || c.type === 'ferme') continue;
+        if (c.niveau === 0 || !CHEMINEES.has(c.type)) continue;
         if (Math.random() < dt / 2.8) {
           const [x, y] = coord(k);
-          fumees.push({ x: ox + x + 0.66 + hasard(-0.05, 0.05), y: oy + y + 0.12, age: 0, derive: hasard(-0.2, 0.2) });
+          fumees.push({ x: ox + x + 0.66 + hasard(-0.05, 0.05), y: oy + y + (BATIS[c.type].hauts[Math.min(5, c.niveau) - 1] - 16) / 16 + 0.14, age: 0, derive: hasard(-0.2, 0.2) });
         }
       }
     }

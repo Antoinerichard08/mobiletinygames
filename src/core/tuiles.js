@@ -17,17 +17,44 @@ export const T = {
 };
 
 /**
- * Planche « assets/ile/sprites.png » (16 × 8 cases), dessinée par scripts/generer-sprites.mjs :
- * villageois animés, animaux, chantiers, terrains aménagés, décor (Tiny Town de Kenney, CC0).
+ * Planche « assets/ile/sprites.png » (16 × 11 cases, fond transparent), dessinée par scripts/generer-sprites.mjs :
+ * villageois animés, animaux, chantiers, décor (Tiny Town de Kenney, CC0, et dessins faits pour l'appli).
  */
 export const S = {
   habitant: (variante, image) => [image, variante], // variante 0..4 ; image 0 debout, 1-2 marche, 3-4 travail, 5-6 porte
-  mouton: [[0, 5], [1, 5]], poule: [[2, 5], [3, 5]], mouette: [[4, 5], [5, 5]], bouteille: [6, 5], broussailles: [7, 5], atelier: [[8, 5], [9, 5], [10, 5], [11, 5]], piece: [12, 5],
+  mouton: [[0, 5], [1, 5]], poule: [[2, 5], [3, 5]], mouette: [[4, 5], [5, 5]], bouteille: [6, 5], broussailles: [7, 5], piece: [12, 5],
+  chat: [[6, 9], [7, 9]], papillon: [[4, 9], [5, 9]], ailes: [[8, 9], [9, 9]],
   chantier: [[0, 6], [1, 6], [2, 6]], souche: [3, 6], gravats: [4, 6], etang: [5, 6], pousse: [7, 6],
-  fleurs: [6, 6], fleurs2: [11, 6], carriere: [[8, 6], [9, 6], [10, 6]],
-  decor: { automne: [0, 7], sapin: [1, 7], arbre: [2, 7], buisson: [3, 7], champignons: [4, 7], ruche: [5, 7], puits: [6, 7], panneau: [7, 7], fleurs: [6, 6] },
+  fleurs: [6, 6], fleurs2: [11, 6],
+  pins: [[0, 10], [1, 10], [2, 10], [3, 10]], rochers: [[4, 10], [5, 10]], etoile: [7, 10],
+  decor: {
+    automne: [0, 7], sapin: [1, 7], arbre: [2, 7], buisson: [3, 7], champignons: [4, 7], ruche: [5, 7], puits: [6, 7], panneau: [7, 7], fleurs: [6, 6],
+    banc: [0, 8], lampadaire: [1, 8], rosiers: [2, 8], tulipes: [3, 8], statue: [4, 8], cerisier: [5, 8], topiaire: [6, 8], arche: [7, 8], charrette: [8, 8],
+    epouvantail: [9, 8], nenuphars: [10, 8], pont: [11, 8], kiosque: [13, 8], doree: [14, 8], pique: [15, 8],
+    bonhomme: [0, 9], noel: [1, 9], citrouilles: [2, 9], oeufs: [3, 9],
+  },
+  pontVertical: [12, 8],
   outils: { hache: [8, 7], pioche: [9, 7], pelle: [10, 7], fourche: [11, 7], buche: [12, 7], seau: [13, 7] },
 };
+
+/**
+ * Planche « assets/ile/batiments.png » : une rangée de 5 niveaux par bâtiment, en cases de 16 × 32 (le bas de
+ * 16 px est la case de l'île, le haut dépasse au nord). hauts : le premier pixel dessiné, niveau par niveau.
+ */
+export const BATIS = {
+  hameau: { rang: 0, hauts: [16, 16, 16, 11, 10] }, champ: { rang: 1, hauts: [16, 16, 16, 15, 13] }, carriere: { rang: 2, hauts: [16, 16, 16, 9, 9] },
+  maison: { rang: 3, hauts: [16, 16, 16, 13, 9] }, ferme: { rang: 4, hauts: [16, 16, 16, 14, 10] }, atelier: { rang: 5, hauts: [16, 14, 12, 5, 4] },
+  village: { rang: 6, hauts: [16, 16, 16, 16, 6] }, port: { rang: 7, hauts: [16, 16, 16, 7, 4] }, chateau: { rang: 8, hauts: [16, 16, 16, 9, 2] },
+  moulin: { rang: 9, hauts: [13, 11, 9, 7, 5] }, marche: { rang: 10, hauts: [16, 16, 16, 14, 6] }, chapelle: { rang: 11, hauts: [16, 12, 11, 9, 8] },
+  bibliotheque: { rang: 12, hauts: [16, 16, 16, 11, 7] }, salon: { rang: 13, hauts: [16, 16, 11, 11, 3] }, pavillon: { rang: 14, hauts: [16, 16, 12, 9, 6] },
+  fontaine: { rang: 15, hauts: [16, 16, 14, 10, 7] }, club: { rang: 16, hauts: [16, 16, 11, 11, 0] }, theatre: { rang: 17, hauts: [16, 13, 14, 12, 3] },
+};
+
+/** Un bâtiment en HTML, entier, dans un carré de `taille` pixels. */
+export function bati(type, niveau, taille, teinte = '') {
+  const { rang, hauts } = BATIS[type], n = Math.min(5, Math.max(1, niveau)), h = 32 - hauts[n - 1];
+  return `<span class="bati-cadre" style="--taille:${taille}px;--h:${h}" aria-hidden="true"><span class="bati ${teinte ? `teinte-${teinte}` : ''}" style="--tc:${n - 1};--tr:${rang}"></span></span>`;
+}
 
 /** Une case de la planche de sprites, de `taille` pixels. */
 export function sprite([c, r], taille, classe = '', style = '') {

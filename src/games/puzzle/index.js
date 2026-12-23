@@ -9,6 +9,7 @@ import { lire, ecrire } from '../../core/stockage.js';
 import { demander } from '../../core/dialogue.js';
 import { soldePieces, depenserPieces } from '../../core/pieces.js';
 import { modeDev } from '../../core/config.js';
+import { noterPuzzleTermine } from '../../ile/journal.js';
 import { animer, pop, secouer, mouvementReduit, apparaitre, COURBE_REBOND } from '../../core/mouvement.js';
 import { sprite, S } from '../../core/tuiles.js';
 import {
@@ -322,6 +323,7 @@ function placerPiece(el, k, depuis = null) {
     $('#pz-annuler', racine).disabled = true;
     terminer(etat, a.i, catalogue);
     sauver();
+    noterPuzzleTermine();
     setTimeout(() => finir(a), mouvementReduit() ? 0 : 350);
   }
 }

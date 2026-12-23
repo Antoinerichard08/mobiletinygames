@@ -10,7 +10,7 @@ import { solde, depenserEtoiles, ajouterEtoiles } from '../core/etoiles.js';
 import { soldePieces, ajouterPieces } from '../core/pieces.js';
 import { revenir } from '../core/navigation.js';
 import { mouvementReduit } from '../core/mouvement.js';
-import { T, S, tuile, sprite, ilot } from '../core/tuiles.js';
+import { T, S, tuile, sprite, bati, ilot } from '../core/tuiles.js';
 import { modeDev } from '../core/config.js';
 import { JEUX } from '../registre.js';
 import {
@@ -20,12 +20,16 @@ import {
   ilesOuvertes, estDebloque, apercu, habitants, peutPayer, manque, niveauMax, pointsCase, ouvrirTout, batisseurs,
   batisseursLibres, chantiers, prixBatisseur, engagerBatisseur, prixFinir, finir, peutDeplacer, apercuDeplacement,
   deplacer, ramasserTresor, paliers, progressionIle, dureeChantier, voisinsDe, dejaConstruit, quantite,
+  verrouNiveau, teindre, teinteOuverte, TEINTES, TEINTABLES, troquer, trocMax, TAUX_TROC, cadeauNiveau, chapitre, toutEstOuvert,
 } from './regles.js';
 import { conseil } from './conseil.js';
+import { JEUX_CAMPAGNE, etapePhare, chapitreActuel, pret as chapitrePret } from './campagne.js';
+import { creerRose, portrait } from './rose.js';
+import { SAISONS, saisonDe, saisonDuJour, nuit } from './saisons.js';
 import { camera, versEcran, versMonde, borner, zoomAutour, zoomPourVoir, centrePourVoir, entre } from './camera.js';
-import { origine, rectIle, rectMonde, caseSous, ileProche, centreCase } from './plan.js';
-import { creerRendu, imageCase, imageType } from './monde.js';
-import { creerCotes, masqueCote } from './cote.js';
+import { rectIle, rectMonde, caseSous, ileProche, centreCase, surRocher, ROCHER } from './plan.js';
+import { creerRendu } from './monde.js';
+import { imageCase, imageType, morceaux, chargerPlanches, peindreSol, MARGE } from './peintre.js';
 import { creerVie } from './vie.js';
 import { suivreGestes } from './gestes.js';
 import { ICONE } from './icones.js';
@@ -36,7 +40,8 @@ const CLE = 'ile';
 const ICONES_RES = { bois: T.icones.bois, pierre: T.icones.pierre, ble: T.icones.ble };
 const OUTILS = { abattre: S.outils.hache, casser: S.outils.pioche, planter: S.pousse, creuser: S.outils.pelle, combler: S.outils.seau, debroussailler: S.outils.fourche, cailloux: S.outils.seau };
 const NOMS_TERRAIN = { herbe: 'Herbe libre', foret: 'Forêt', montagne: 'Rochers', etang: 'Étang', eau: 'Mer', buisson: 'Buisson sauvage', caillou: 'Cailloux' };
-const GUIDE = 'Rose';
+/** De quoi bâtir tout de suite une cabane, une maison et un bout de chemin. */
+const BIENVENUE = { etoiles: 8, bois: 10 };
 const MARGES = { haut: 70, bas: 84, gauche: 8, droite: 8 }; // la place prise par l'interface autour du monde
 // pour cadrer une île : l'interface peut déborder un peu sur la mer, mais pas sur la terre
 const CADRE = { haut: 44, bas: 28, gauche: 120, droite: 160 };
@@ -56,6 +61,7 @@ let dernier = 0;
 let temps = 0; // secondes, pour les animations
 let horloge = null;
 let ui = null;
+let rose = null; // la voisine qui guide (rose.js)
 let surRedimension = null;
 let surTouche = null;
 let surVisibilite = null;
@@ -85,6 +91,9 @@ function sauver() {
 
 // ---------- Petits morceaux d'affichage ----------
 
+/** Pas de retour à la ligne entre un guillemet (ou un point d'exclamation) et son mot. */
+const typo = (html) => html.replace(/« /g, '«\u00a0').replace(/ ([»!?:;])(?=[\s<]|$)/g, '\u00a0$1');
+
 function icone(res, taille = 20) {
   if (res === 'etoiles') return `<span class="ic-etoile" style="font-size:${taille}px">${ICONE.etoile}</span>`;
   if (res === 'pieces') return sprite(S.piece, taille);
@@ -102,9 +111,25 @@ function texteManque(m) {
 const duree = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   if (s < 60) return `${s} s`;
+  if (s >= 3600) { const m = Math.floor((s % 3600) / 60); return `${Math.floor(s / 3600)} h${m ? ` ${String(m).padStart(2, '0')}` : ''}`; }
   return s % 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}` : `${s / 60} min`;
 };
-const imageHtml = (img, taille) => (img.f === 's' ? sprite(img.c, taille) : tuile(img.c, taille));
+function imageHtml(img, taille) {
+  if (img.f === 'b') return bati(img.type, img.niveau, taille, img.teinte);
+  if (img.f === 'r') return `<span class="raccord r-${img.nom}" style="--tc:${img.c[0]};--tr:${img.c[1]};--ts:${taille}px" aria-hidden="true"></span>`;
+  return img.f === 's' ? sprite(img.c, taille) : tuile(img.c, taille);
+}
+/** Pourquoi ce n'est pas encore possible, en une phrase. */
+function texteVerrou(v) {
+  if (v.jeu) return `Il faut avoir gagné ${pluriel(v.victoires, 'partie')} de ${JEUX_CAMPAGNE[v.jeu]} (${v.faites} pour l’instant).`;
+  return `Les plans de ce niveau arrivent au chapitre ${v.chapitre} de l’histoire. Suivez le carnet de Rose !`;
+}
+/** Ce qu'il faut pour débloquer un bâtiment ou une décoration : « Chapitre 5 » ou « Beauté 20 ». */
+function condition(type) {
+  const def = BATIMENTS[type] || DECORS[type];
+  return (def.chapitre || 1) > chapitre(E) ? `Chapitre ${def.chapitre}` : `Beauté ${def.debloque}`;
+}
+const saison = () => saisonDe(E, new Date());
 const nomDe = (type) => (BATIMENTS[type] || DECORS[type]).nom;
 const coutDe = (genre, type) => (genre === 'construire' ? BATIMENTS[type].cout[0] : DECORS[type].cout);
 
@@ -202,6 +227,7 @@ function etatDessin() {
     agrandir: ui.mode === 'agrandir' ? ui.agrandir : null,
     agrandirChoix: ui.mode === 'agrandir' ? ui.agrandirChoix : null,
     guide: ui.guide?.cible?.genre === 'case' ? ui.guide.cible : null,
+    saison: saison(), nuit: ui.nuit, phare: etapePhare(E), appelPhare: ui.mode === 'libre' && chapitrePret(E),
   };
 }
 
@@ -271,6 +297,9 @@ function deblocages() {
 
 async function tic() {
   if (!racine || document.hidden) return;
+  majHeure();
+  // elle hésite depuis un moment ? Rose propose quelque chose (pas plus d'une fois toutes les deux minutes)
+  if (ui.mode === 'libre' && !ui.fenetre && !ui.guide && !ui.selection && performance.now() - Math.max(derniereAction, ui.dernierConseil || 0) > 40000 && performance.now() - (ui.dernierConseil || 0) > 120000) { ui.dernierConseil = performance.now(); donnerConseil(); }
   // pendant une fenêtre ou une pose, on attend : tout se calcule à partir de l'heure, rien n'est perdu
   if (ui.fenetre || ui.mode !== 'libre') { majHud(); return; }
   const avant = deblocages();
@@ -282,7 +311,18 @@ async function tic() {
   vie.peupler(E);
   majHud();
   majActions(true);
-  if (evenements.length) await annoncerDeblocages(avant);
+  if (evenements.length) { await annoncerDeblocages(avant); suivreRose(); }
+}
+function majHeure() {
+  const d = new Date();
+  ui.nuit = E.jour === 'clair' ? 0 : nuit(d.getHours() + d.getMinutes() / 60);
+}
+/** Au premier chapitre, Rose enchaîne : une chose faite, elle montre la suivante. */
+function suivreRose() {
+  if (ui.mode !== 'libre' || ui.fenetre) return;
+  const x = rose.etape();
+  if (x) return montrerGuide(x.texte, x.cible, 20000, x.humeur);
+  rose.rappeler();
 }
 
 /** Les effets quand quelque chose se termine. */
@@ -316,6 +356,24 @@ function celebrer(ev) {
   if (ui.selection?.n === ev.n && ui.selection.cle === ev.cle) majActions();
 }
 
+async function annoncerIle(n) {
+  const choix = await fenetre({
+    classe: 'nouveau', titre: 'Une nouvelle île !',
+    corps: `<div class="rayons" aria-hidden="true"></div><div class="nouveau-image">${ilot(3, 2, 30, [T.foret, null, T.montagne, null, T.foret, null])}</div>
+      <p class="nouveau-nom">${ILES[n].nom}</p><p>Les nuages se lèvent : une nouvelle île est apparue au large. Vous pourrez y construire encore plus.</p>`,
+    boutons: [{ id: 'plus-tard', texte: 'Plus tard' }, { id: 'voir', texte: 'Aller la voir', classe: 'vert' }],
+  });
+  rendu.devoiler(n, temps + (choix === 'voir' ? 0.5 : 0));
+  vie.oublier();
+  vie.peupler(E);
+  if (choix === 'voir') {
+    E.active = n;
+    volerVers(cameraPourIle(n), 1100);
+    majRuban();
+    await new Promise((ok) => setTimeout(ok, reduit() ? 300 : 2600)); // le temps de la découvrir
+  }
+}
+
 async function annoncerDeblocages(avant) {
   const nouveaux = [...ORDRE_BATIMENTS, ...ORDRE_DECORS].filter((t) => estDebloque(E, t) && !avant.debloques.includes(t));
   for (const t of nouveaux) {
@@ -328,20 +386,25 @@ async function annoncerDeblocages(avant) {
       boutons: [{ id: 'ok', texte: 'Super !', classe: 'vert' }],
     });
   }
-  if (ouvertes() > avant.ouvertes) {
-    const n = ouvertes() - 1;
-    const choix = await fenetre({
-      classe: 'nouveau', titre: 'Une nouvelle île !',
-      corps: `<div class="rayons" aria-hidden="true"></div><div class="nouveau-image">${ilot(3, 2, 30, [T.foret, null, T.montagne, null, T.foret, null])}</div>
-        <p class="nouveau-nom">${ILES[n].nom}</p><p>Les nuages se lèvent : une nouvelle île est apparue au large. Vous pourrez y construire encore plus.</p>`,
-      boutons: [{ id: 'plus-tard', texte: 'Plus tard' }, { id: 'voir', texte: 'Aller la voir', classe: 'vert' }],
-    });
-    rendu.devoiler(n, temps + (choix === 'voir' ? 0.5 : 0));
-    vie.oublier();
-    vie.peupler(E);
-    if (choix === 'voir') { E.active = n; volerVers(cameraPourIle(n), 1100); majRuban(); }
-  }
+  if (ouvertes() > avant.ouvertes) await annoncerIle(ouvertes() - 1);
   if (nouveaux.length || ouvertes() > avant.ouvertes) majHud();
+  await annoncerNiveau();
+}
+/** L'île passe un niveau : un petit cadeau d'étoiles. */
+async function annoncerNiveau() {
+  if (toutEstOuvert()) return;
+  const c = cadeauNiveau(E);
+  sauver();
+  if (!c) return;
+  ajouterEtoiles(c.etoiles, 'niveau');
+  sauver();
+  rendu.gerbe(cam.x, cam.y, 'confettis', temps);
+  await fenetre({
+    classe: 'nouveau', titre: `Île de niveau ${c.niveau} !`,
+    corps: `<div class="rayons" aria-hidden="true"></div><div class="cadeau"><b>+${c.etoiles}</b> ${icone('etoiles', 44)}</div><p>Votre archipel est de plus en plus beau. Voici un petit cadeau !</p>`,
+    boutons: [{ id: 'ok', texte: 'Merci !', classe: 'vert' }],
+  });
+  majHud();
 }
 
 // ---------- L'interface (HUD) ----------
@@ -349,7 +412,7 @@ async function annoncerDeblocages(avant) {
 function dire(html, ms = 4200) {
   const el = $('#ile-toast', scene);
   if (!el) return;
-  el.innerHTML = html;
+  el.innerHTML = typo(html);
   el.hidden = !html;
   el.classList.remove('montre');
   void el.offsetWidth;
@@ -383,7 +446,7 @@ function majHud() {
   $('#ile-beaute', scene).textContent = `Beauté ${p.beaute}`;
   $('#ile-jauge', scene).style.width = `${p.vers === null ? 100 : Math.round(((p.beaute - p.de) / (p.vers - p.de)) * 100)}%`;
   const prochain = paliers().find((x) => x.seuil > p.beaute);
-  $('#ile-prochain', scene).textContent = prochain ? `${prochain.seuil} : ${prochain.nom}` : 'Tout est découvert !';
+  $('#ile-prochain', scene).textContent = prochain ? `${prochain.seuil} : ${prochain.nom}` : p.vers === null ? 'Une merveille !' : `Niveau ${p.niveau + 1} : ${p.vers}`;
   // bâtisseurs
   const libres = batisseursLibres(E), total = batisseurs(E);
   $('#ile-batisseurs b', scene).textContent = `${libres}/${total}`;
@@ -396,6 +459,11 @@ function majHud() {
   const b = $('#ile-ramasser', scene);
   b.hidden = q === 0;
   $('#ile-ramasser .compte', scene).textContent = String(q);
+  // le carnet de Rose : le chapitre et ses demandes
+  const r = rose.resume(), carnet = $('#ile-chapitre', scene);
+  carnet.innerHTML = r ? `${ICONE.livre}<b>Chapitre ${r.chapitre}</b><span>${r.faits}/${r.total}</span>` : `${ICONE.livre}<b>Carnet</b>`;
+  carnet.classList.toggle('pret', Boolean(r?.pret));
+  $('#ile-carnet .alerte-rose', scene).hidden = !r?.pret;
   majRuban();
 }
 
@@ -449,8 +517,10 @@ function actionsPour(n, k) {
     const bat = BATIMENTS[c.type];
     out.push({ id: 'info', texte: 'Infos', icone: ICONE.info, couleur: 'bleu' });
     if (bat && c.niveau > 0 && !c.chantier && c.niveau < niveauMax(c.type)) out.push({ id: 'ameliorer', texte: 'Améliorer', icone: ICONE.monter, couleur: 'vert', prix: bat.cout[c.niveau] });
+    if (bat?.jeu && c.niveau > 0 && !c.chantier) out.push({ id: `jouer:${bat.jeu}`, texte: 'Jouer', icone: ICONE.etoile, couleur: 'jaune' });
     if (bat && stock(ile, x, y, t) > 0) out.push({ id: 'ramasser', texte: 'Ramasser', icone: ICONE.panier, couleur: 'vert' });
     if (prix !== null) out.push({ id: 'finir', texte: 'Finir', icone: ICONE.eclair, couleur: 'violet', prix: { etoiles: prix } });
+    if (TEINTABLES.includes(c.type) && c.niveau > 0 && Object.keys(TEINTES).some((k2) => k2 && teinteOuverte(E, k2))) out.push({ id: 'teinte', texte: 'Couleur', icone: ICONE.pinceau, couleur: 'orange' });
     out.push({ id: 'deplacer', texte: 'Déplacer', icone: ICONE.deplacer, couleur: 'bleu' });
     out.push({ id: 'retirer', texte: 'Retirer', icone: ICONE.poubelle, couleur: 'rouge' });
     return out;
@@ -536,13 +606,13 @@ async function toucher(p) {
   const sous = cible?.genre === 'bulle' ? { n: cible.n, cle: cible.cle } : caseSous(E, ouvertes(), w.x, w.y);
   if (ui.mode === 'poser' || ui.mode === 'deplacer') return toucherEnPose(sous);
   if (ui.mode === 'agrandir') return toucherEnAgrandissant(sous);
+  if (!sous && surRocher(w.x, w.y)) { deselectionner(); return rose.carnet(); }
   if (!sous) {
     // une île encore dans les nuages ?
     for (let n = ouvertes(); n < E.iles.length; n++) {
       const r = rectIle(E.iles[n], n);
       if (w.x >= r.x0 && w.x < r.x1 && w.y >= r.y0 && w.y < r.y1) {
-        const il = ILES[n], b = beauteTotale(E);
-        return dire(`<b>${il.nom}</b> se découvrira quand votre île aura ${il.seuil} de beauté (encore ${il.seuil - b}).`);
+        return dire(`<b>${ILES[n].nom}</b> sortira de la brume au chapitre ${ILES[n].chapitre} de l’histoire. Suivez le carnet de Rose !`);
       }
     }
     return deselectionner();
@@ -564,6 +634,8 @@ async function action(id) {
   if (!sel) return;
   const { n, cle: k } = sel, ile = E.iles[n], [x, y] = coord(k), t = maintenant();
   if (id === 'info') return fenetreInfo(n, k);
+  if (id === 'teinte') return fenetreTeinte(n, k);
+  if (id.startsWith('jouer:')) return allerJouer(id.split(':')[1]);
   if (id === 'ameliorer') return fenetreAmelioration(n, k);
   if (id === 'ramasser') return recolter(n, k);
   if (id === 'deplacer') return commencerDeplacement(n, k);
@@ -628,6 +700,7 @@ async function recolter(n, k) {
   const { res, n: q } = ramasser(E, n, x, y, maintenant());
   if (!q) return;
   if (res === 'pieces') ajouterPieces(q, 'atelier');
+  if (res === 'etoiles') ajouterEtoiles(q, 'maison de jeux');
   sauver();
   vibrer(10);
   const c = centreCase(ile, n, x, y);
@@ -640,6 +713,7 @@ async function recolter(n, k) {
 }
 
 async function toutRecolter() {
+  fermerGuide();
   const t = maintenant(), envols = [];
   for (let n = 0; n < ouvertes(); n++) {
     const ile = E.iles[n];
@@ -651,6 +725,7 @@ async function toutRecolter() {
   const total = toutRamasser(E, t);
   if (!Object.keys(total).length) return;
   if (total.pieces) ajouterPieces(total.pieces, 'atelier');
+  if (total.etoiles) ajouterEtoiles(total.etoiles, 'maisons de jeux');
   sauver();
   vibrer(15);
   dire(`Récolte : ${Object.entries(total).map(([r, q]) => `+${quantite(q, r)}`).join(', ')} !`);
@@ -731,6 +806,7 @@ function sortirModePose(dejaRetire = false) {
   scene.classList.remove('en-pose');
   $('#ile-bandeau', scene).hidden = true;
   $('#ile-valider', scene).hidden = true;
+  if (!dejaRetire) setTimeout(() => { if (scene) suivreRose(); }, 1200);
 }
 function majValider() {
   const ok = ui.mode === 'agrandir' ? Boolean(ui.agrandirChoix) : ui.pose && ui.pose.gains.has(ui.pose.cle);
@@ -738,7 +814,9 @@ function majValider() {
 }
 
 async function commencerPose(genre, type, cible = null) {
-  if (!estDebloque(E, type)) return dire(`Pas encore : il faut plus de beauté.`);
+  if (!estDebloque(E, type)) return dire(`Pas encore : ${condition(type)}.`);
+  const verrou = genre === 'construire' && verrouNiveau(E, type, 1);
+  if (verrou) return dire(texteVerrou(verrou));
   const cout = coutDe(genre, type);
   if (!peutPayer(E, solde(), cout)) {
     return dire(`Il manque ${texteManque(manque(E, solde(), cout))}. ${cout.etoiles && manque(E, solde(), cout).etoiles ? 'Jouez une partie pour gagner des étoiles.' : 'Récoltez ou aménagez l’île.'}`);
@@ -751,7 +829,7 @@ async function commencerPose(genre, type, cible = null) {
   if (!gains.size) {
     for (let m = 0; m < ouvertes() && !gains.size; m++) { gains = gainsPour(m, type); if (gains.size) n = m; }
   }
-  if (!gains.size) return dire(BATIMENTS[type]?.cote ? 'Le port se construit au bord de l’île : il n’y a plus de place libre.' : 'Plus de place libre : abattez une forêt, comblez un étang ou agrandissez l’île.');
+  if (!gains.size) return dire(BATIMENTS[type]?.cote ? 'Le port se construit au bord de l’île : il n’y a plus de place libre.' : DECORS[type]?.sur ? 'Il faut d’abord un étang : touchez une case d’herbe, puis « Creuser ».' : 'Plus de place libre : abattez une forêt, comblez un étang ou agrandissez l’île.');
   const meilleur = Math.max(...gains.values());
   entrerModePose({ genre, type, n, gains, meilleur, cle: meilleureDe(n, gains, cible?.cle), image: imageType(type) });
 }
@@ -800,6 +878,7 @@ async function confirmerPose() {
     majHud();
     choisir(p.n, p.cle);
     await annoncerDeblocages(avant);
+    suivreRose();
     return;
   }
   const r = p.genre === 'construire'
@@ -834,6 +913,7 @@ async function confirmerPose() {
   vie.peupler(E);
   majHud();
   await annoncerDeblocages(avant);
+  setTimeout(() => { if (scene) suivreRose(); }, 1500);
 }
 
 // ---------- Agrandir l'île, case par case ----------
@@ -978,7 +1058,7 @@ function fenetre({ titre, corps, boutons = [], classe = '', large = false }) {
     fond.innerHTML = `
       <div class="panneau ${classe}" role="dialog" aria-modal="true" aria-labelledby="ile-fen-titre">
         <header><h3 id="ile-fen-titre">${titre}</h3><button class="fermer" data-r="" aria-label="Fermer">${ICONE.croix}</button></header>
-        <div class="panneau-corps">${corps}</div>
+        <div class="panneau-corps">${typo(corps)}</div>
         ${boutons.length ? `<footer>${boutons.map((b) => `<button class="gros ${b.classe || 'gris'}" data-r="${b.id}" ${b.desactive ? 'disabled' : ''}>${b.texte}</button>`).join('')}</footer>` : ''}
       </div>`;
     const panneau = fond.firstElementChild;
@@ -1013,6 +1093,7 @@ function fenetreInfo(n, k) {
   lignes.push(`<li><span>Beauté rapportée</span><b>${pointsCase(ile, x, y)}</b></li>`);
   if (bat) {
     lignes.push(`<li><span>Niveau</span><b>${c.niveau} sur ${niveauMax(c.type)}</b></li>`);
+    if (bat.jeu && c.niveau < niveauMax(c.type)) { const v = verrouNiveau(E, c.type, c.niveau + 1); if (v?.jeu) lignes.push(`<li><span>Pour l’agrandir</span><b>${v.faites} sur ${v.victoires} parties gagnées</b></li>`); }
     if (bat.habitants && c.niveau) lignes.push(`<li><span>Habitants</span><b>${bat.habitants * c.niveau}</b></li>`);
     if (bat.prod && c.niveau) {
       lignes.push(produit(ile, x, y)
@@ -1046,20 +1127,23 @@ async function fenetreAmelioration(n, k) {
     lignes.push(`<li><span>Réserve</span><b>${plafond(c)} <i>→</i> <em>${plafond({ ...c, niveau: vers })}</em></b></li>`);
   }
   lignes.push(`<li><span>Durée des travaux</span><b>${duree(dureeChantier(c.type, vers))}</b></li>`);
-  const payable = peutPayer(E, solde(), cout), libres = batisseursLibres(E);
+  const verrou = verrouNiveau(E, c.type, vers);
+  const payable = !verrou && peutPayer(E, solde(), cout), libres = batisseursLibres(E);
   const r = await fenetre({
     titre: `Améliorer : ${bat.nom}`,
     large: 'moyen',
     corps: `<div class="deux-colonnes"><div class="gauche"><div class="evolution">
-        <figure>${imageHtml(imageType(c.type, c.niveau), 88)}<figcaption>Niveau ${c.niveau}</figcaption></figure>
+        <figure>${imageHtml(imageType(c.type, c.niveau, c.teinte), 88)}<figcaption>Niveau ${c.niveau}</figcaption></figure>
         <span class="evolution-fleche" aria-hidden="true">${ICONE.droite}</span>
-        <figure class="suivant">${imageHtml(imageType(c.type, vers), 88)}<figcaption>Niveau ${vers}</figcaption></figure>
+        <figure class="suivant">${imageHtml(imageType(c.type, vers, c.teinte), 88)}<figcaption>Niveau ${vers}</figcaption></figure>
       </div><p class="prix-ligne">${coutHtml(cout, 26)}</p></div><div>
       <ul class="fiche-lignes">${lignes.join('')}</ul>
-      ${!payable ? `<p class="alerte-texte">Il manque ${texteManque(manque(E, solde(), cout))}.</p>` : !libres ? '<p class="alerte-texte">Tous les bâtisseurs sont occupés.</p>' : ''}</div></div>`,
-    boutons: [{ id: 'non', texte: 'Plus tard' }, !payable || libres ? { id: 'oui', texte: 'Améliorer', classe: 'vert', desactive: !payable } : { id: 'batisseurs', texte: 'Bâtisseurs', classe: 'orange' }],
+      ${verrou ? `<p class="alerte-texte">${texteVerrou(verrou)}</p>` : !payable ? `<p class="alerte-texte">Il manque ${texteManque(manque(E, solde(), cout))}.</p>` : !libres ? '<p class="alerte-texte">Tous les bâtisseurs sont occupés.</p>' : ''}</div></div>`,
+    boutons: [{ id: 'non', texte: 'Plus tard' }, verrou?.jeu ? { id: 'jouer', texte: `Jouer : ${JEUX_CAMPAGNE[verrou.jeu]}`, classe: 'jaune' } : verrou ? { id: 'carnet', texte: 'Voir le carnet', classe: 'orange' } : !payable || libres ? { id: 'oui', texte: 'Améliorer', classe: 'vert', desactive: !payable } : { id: 'batisseurs', texte: 'Bâtisseurs', classe: 'orange' }],
   });
   if (r === 'batisseurs') return fenetreBatisseurs(true);
+  if (r === 'jouer') return allerJouer(verrou.jeu);
+  if (r === 'carnet') return rose.carnet();
   if (r !== 'oui') return;
   const res = ameliorer(E, n, x, y, solde(), payerEtoiles, maintenant());
   if (!res.ok) return res.raison === 'batisseurs' ? fenetreBatisseurs(true) : dire(res.manque ? `Il manque ${texteManque(res.manque)}.` : 'Pas possible pour l’instant.');
@@ -1117,14 +1201,18 @@ async function fenetreBatisseurs(occupes = false) {
 
 /** La boutique : de grandes cartes qu'on fait défiler, par catégorie. */
 async function ouvrirBoutique(cible = null) {
-  ui.boutique = { onglet: cible?.onglet || ui.boutique?.onglet || 'batiments', cible };
+  ui.boutique = { onglet: cible?.onglet || ui.boutique?.onglet || 'batiments', cible: cible?.cle ? cible : null };
+  let montrer = cible?.montrer;
   const dessiner = () => {
     const { onglet } = ui.boutique;
     let cartes = '';
     if (onglet === 'batiments' || onglet === 'decors') {
       const liste = onglet === 'batiments' ? ORDRE_BATIMENTS : ORDRE_DECORS;
-      for (const type of liste) {
+      // ce qu'on peut bâtir d'abord ; ce qui viendra plus tard ensuite, dans l'ordre de l'histoire
+      const rang = (type) => (estDebloque(E, type) ? 0 : (BATIMENTS[type] || DECORS[type]).chapitre || 1);
+      for (const type of [...liste].sort((a, b) => rang(a) - rang(b))) {
         const bat = BATIMENTS[type], def = bat || DECORS[type], ouvert = estDebloque(E, type);
+        if (def.saison && def.saison !== saison()) continue; // de saison seulement
         const cout = bat ? bat.cout[0] : def.cout;
         const nb = E.iles.reduce((s, ile) => s + Object.values(ile.cases).filter((c) => c.type === type).length, 0);
         if (bat?.unique && nb) {
@@ -1142,7 +1230,7 @@ async function ouvrirBoutique(cible = null) {
           <span class="carte-infos">${infos.map((i) => `<span>${i}</span>`).join('')}</span>
           <span class="carte-desc">${def.desc}</span>
           ${nb ? `<span class="carte-nb">${nb} sur l’île</span>` : ''}
-          <span class="carte-prix">${ouvert ? coutHtml(cout, 20) : `${ICONE.cadenas}<span>Beauté ${def.debloque}</span>`}</span>
+          <span class="carte-prix">${ouvert ? coutHtml(cout, 20) : `${ICONE.cadenas}<span>${condition(type)}</span>`}</span>
         </button>`;
       }
     } else {
@@ -1153,6 +1241,10 @@ async function ouvrirBoutique(cible = null) {
         <span class="carte-desc">${batisseurs(E)} au travail. Chacun mène un chantier à la fois.</span><span class="carte-prix">${prix !== null ? coutHtml({ etoiles: prix }, 20) : '<b>Au complet</b>'}</span></button>`;
       cartes += `<button class="carte" data-special="progression"><span class="carte-image grand-ic or">${ICONE.etoile}</span><span class="carte-nom">Ce qui vous attend</span>
         <span class="carte-desc">Tout ce que la beauté de l’île va débloquer.</span><span class="carte-prix"><b>Voir</b></span></button>`;
+      cartes += `<button class="carte" data-special="troc"><span class="carte-image">${tuile(T.bateaux[0], 84)}</span><span class="carte-nom">Troc des bateaux</span>
+        <span class="carte-desc">Échangez ce que vous avez en trop contre ce qui vous manque.</span><span class="carte-prix"><b>Échanger</b></span></button>`;
+      cartes += `<button class="carte" data-special="saison"><span class="carte-image">${sprite(S.decor[{ printemps: 'cerisier', ete: 'arbre', automne: 'automne', hiver: 'bonhomme' }[saison()]], 84)}</span><span class="carte-nom">Saison et lumière</span>
+        <span class="carte-desc">Suivre le calendrier, ou garder votre saison préférée.</span><span class="carte-prix"><b>Choisir</b></span></button>`;
     }
     const corps = $('#ile-fenetre .panneau-corps', scene);
     corps.innerHTML = `<div class="onglets" role="tablist">
@@ -1168,6 +1260,9 @@ async function ouvrirBoutique(cible = null) {
     };
     rayon.addEventListener('scroll', majDefiler, { passive: true });
     majDefiler();
+    const cherchee = montrer && $(`.carte[data-type="${montrer}"]`, rayon);
+    montrer = null;
+    if (cherchee) { cherchee.classList.add('cherchee'); rayon.scrollLeft = cherchee.offsetLeft - rayon.offsetLeft - 60; majDefiler(); }
     if (!reduit()) [...rayon.children].forEach((c, i) => c.animate([{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, delay: i * 35, easing: 'ease-out', fill: 'backwards' }));
   };
   const promesse = fenetre({ titre: 'Construire', corps: '', classe: 'boutique', large: true });
@@ -1187,7 +1282,7 @@ async function ouvrirBoutique(cible = null) {
     const { genre, type } = carte.dataset;
     if (!estDebloque(E, type)) {
       carte.animate?.([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(0)' }], { duration: 260 });
-      return dire(`« ${nomDe(type)} » se débloque à ${(BATIMENTS[type] || DECORS[type]).debloque} de beauté.`);
+      return dire(`« ${nomDe(type)} » se débloque : ${condition(type).toLowerCase()}.`);
     }
     const cout = coutDe(genre, type);
     if (!peutPayer(E, solde(), cout)) {
@@ -1207,6 +1302,8 @@ async function ouvrirBoutique(cible = null) {
   if (suite === 'agrandir') return commencerAgrandir();
   if (suite === 'batisseurs') return fenetreBatisseurs();
   if (suite === 'progression') return fenetreProgression();
+  if (suite === 'troc') return fenetreTroc();
+  if (suite === 'saison') return fenetreSaison();
   if (suite) return commencerPose(suite.genre, suite.type, ui.boutique.cible);
 }
 
@@ -1214,16 +1311,90 @@ function fenetreProgression() {
   const p = progressionIle(E);
   const liste = paliers().map((x) => {
     const ok = p.beaute >= x.seuil;
-    const img = x.genre === 'ile' ? `<span class="mini-ile">${tuile(T.herbe, 40)}</span>` : imageHtml(imageType(x.type), 40);
-    return `<li class="${ok ? 'ok' : ''}">${img}<span><b>${x.nom}</b><small>${x.genre === 'ile' ? 'Une nouvelle île' : x.genre === 'decor' ? 'Décoration' : 'Bâtiment'}</small></span><em>${ok ? ICONE.coche : `${x.seuil}`}</em></li>`;
+    const img = imageHtml(imageType(x.type), 40);
+    return `<li class="${ok ? 'ok' : ''}">${img}<span><b>${x.nom}</b><small>${x.genre === 'decor' ? 'Décoration' : 'Bâtiment'}</small></span><em>${ok ? ICONE.coche : `${x.seuil}`}</em></li>`;
   }).join('');
   fenetre({
     titre: `Île de niveau ${p.niveau}`,
-    corps: `<p>Chaque construction et chaque décoration rend l’île plus belle, surtout à côté des voisins qu’elle aime. La beauté débloque de nouvelles choses :</p>
+    corps: `<p>Chaque construction et chaque décoration rend l’île plus belle, surtout à côté des voisins qu’elle aime. À chaque niveau, un cadeau d’étoiles ! La beauté débloque les premiers bâtiments, l’histoire de Rose débloque les autres.</p>
       <div class="jauge-grande"><i style="width:${p.vers === null ? 100 : Math.round(((p.beaute - p.de) / (p.vers - p.de)) * 100)}%"></i><span>Beauté ${p.beaute}${p.vers !== null ? ` / ${p.vers}` : ''}</span></div>
       <ul class="paliers">${liste}</ul>`,
     boutons: [{ id: 'ok', texte: 'Fermer', classe: 'bleu' }],
   });
+}
+
+/** Repeindre un toit : on touche une couleur, elle s'applique tout de suite. */
+async function fenetreTeinte(n, k) {
+  const c = E.iles[n].cases[k], [x, y] = coord(k);
+  const fond = $('#ile-fenetre', scene);
+  const surClic = (e) => { const b = e.target.closest('[data-teinte]'); if (b && !b.disabled) ui.fermerFenetre(`t:${b.dataset.teinte}`); };
+  fond.addEventListener('click', surClic);
+  const r = await fenetre({
+    titre: `Couleur : ${nomDe(c.type)}`, large: 'moyen',
+    corps: `<div class="teintes">${Object.entries(TEINTES).map(([id, t]) => { const ouvert = teinteOuverte(E, id); return `<button class="teinte ${(c.teinte || '') === id ? 'choisie' : ''}" data-teinte="${id}" ${ouvert ? '' : 'disabled'}>${bati(c.type, c.niveau, 72, id)}<b>${t.nom}</b>${ouvert ? '' : `<small>${ICONE.cadenas} Chapitre ${t.chapitre}</small>`}</button>`; }).join('')}</div>`,
+  });
+  fond.removeEventListener('click', surClic);
+  if (!r.startsWith('t:') || !teindre(E, n, x, y, r.slice(2))) return;
+  sauver();
+  const centre = centreCase(E.iles[n], n, x, y);
+  rendu.pop(n, k, 'fini', temps);
+  rendu.gerbe(centre.x, centre.y - 0.2, 'etoiles', temps);
+  vibrer(12);
+}
+
+/** Le troc : trois d'une ressource contre une autre. */
+async function fenetreTroc() {
+  let de = RESSOURCES.reduce((a, b) => (E.ressources[b] > E.ressources[a] ? b : a)), vers = RESSOURCES.reduce((a, b) => (E.ressources[b] < E.ressources[a] ? b : a));
+  if (vers === de) vers = RESSOURCES.find((x) => x !== de);
+  const dessiner = () => {
+    const max = trocMax(E, de), choix = [...new Set([1, 5, 20, 100, max])].filter((q) => q > 0 && q <= max).slice(-4);
+    const rangee = (nom, actif) => `<div class="troc-rangee">${RESSOURCES.map((x) => `<button class="troc-res" data-${nom}="${x}" aria-pressed="${x === actif}">${tuile(ICONES_RES[x], 44)}<b>${NOMS_RESSOURCES[x]}</b><small>${E.ressources[x]}</small></button>`).join('')}</div>`;
+    $('#ile-fenetre .panneau-corps', scene).innerHTML = `<p>Les bateaux de passage prennent ${TAUX_TROC} de ce que vous donnez pour 1 de ce que vous voulez.</p>
+      <div class="troc"><div><p class="fiche-sous">Je donne</p>${rangee('de', de)}</div><div><p class="fiche-sous">Je voudrais</p>${rangee('vers', vers)}</div></div>
+      <div class="troc-choix">${choix.map((q) => `<button class="petit-bouton vert" data-q="${q}">${q * TAUX_TROC} ${NOMS_RESSOURCES[de]} → ${q} ${NOMS_RESSOURCES[vers]}</button>`).join('') || `<p class="alerte-texte">Il faut au moins ${TAUX_TROC} ${NOMS_RESSOURCES[de]}.</p>`}</div>`;
+  };
+  const promesse = fenetre({ titre: 'Troc des bateaux', corps: '', large: 'moyen', boutons: [{ id: 'ok', texte: 'Fermer', classe: 'bleu' }] });
+  dessiner();
+  const fond = $('#ile-fenetre', scene);
+  const surClic = (e) => {
+    const b = e.target.closest('[data-de], [data-vers], [data-q]');
+    if (!b) return;
+    if (b.dataset.de) { if (b.dataset.de === vers) vers = de; de = b.dataset.de; } else if (b.dataset.vers) { if (b.dataset.vers === de) de = vers; vers = b.dataset.vers; } else if (troquer(E, de, vers, Number(b.dataset.q))) { sauver(); majHud(); vibrer(12); dire(`Échangé : +${b.dataset.q} ${NOMS_RESSOURCES[vers]} !`, 2000); }
+    dessiner();
+  };
+  fond.addEventListener('click', surClic);
+  await promesse;
+  fond.removeEventListener('click', surClic);
+  majActions();
+}
+
+async function fenetreSaison() {
+  const actuelle = E.saison || 'auto', IMAGES = { printemps: 'cerisier', ete: 'arbre', automne: 'automne', hiver: 'bonhomme' };
+  const fond = $('#ile-fenetre', scene);
+  const surClic = (e) => { const b = e.target.closest('[data-saison]'); if (b) ui.fermerFenetre(`s:${b.dataset.saison}`); };
+  fond.addEventListener('click', surClic);
+  const carte = (id, nom, img) => `<button class="teinte ${actuelle === id ? 'choisie' : ''}" data-saison="${id}">${sprite(S.decor[img], 60)}<b>${nom}</b></button>`;
+  const r = await fenetre({
+    titre: 'Saison et lumière', large: 'moyen',
+    corps: `<div class="teintes">${carte('auto', 'Le calendrier', IMAGES[saisonDuJour(new Date())])}${Object.entries(SAISONS).map(([id, x]) => carte(id, x.nom, IMAGES[id])).join('')}</div>`,
+    boutons: [{ id: 'jour', texte: E.jour === 'clair' ? 'Le soir tombe : non' : 'Le soir tombe : oui', classe: E.jour === 'clair' ? 'gris' : 'violet' }, { id: 'ok', texte: 'Fermer', classe: 'bleu' }],
+  });
+  fond.removeEventListener('click', surClic);
+  if (r === 'jour') { if (E.jour === 'clair') delete E.jour; else E.jour = 'clair'; majHeure(); sauver(); return fenetreSaison(); }
+  if (!r.startsWith('s:')) return;
+  if (r === 's:auto') delete E.saison; else E.saison = r.slice(2);
+  sauver();
+}
+
+/** Quitter l'île pour un jeu (ou l'accueil) ; le bouton Retour du jeu ramène ici. */
+function allerJouer(adresse) {
+  quitterPleinEcran();
+  const partir = () => { location.hash = `#/${adresse}`; };
+  // une fenêtre vient de se fermer : son « retour » est encore en route, on part juste après lui
+  if (popIgnores) {
+    const i = apresRetour.length - 1, avant = apresRetour[i];
+    apresRetour[i] = () => { avant?.(); partir(); };
+  } else partir();
 }
 
 function fenetreJouer() {
@@ -1245,10 +1416,11 @@ function fenetreJouer() {
 
 // ---------- Le guide ----------
 
-function montrerGuide(texte, cible = null, ms = 9000) {
+function montrerGuide(texte, cible = null, ms = 9000, humeur = 'calme') {
   if (!scene || ui.mode !== 'libre' || ui.fenetre) return; // pas pendant qu'on pose ou qu'une fenêtre est ouverte
   const g = $('#ile-guide', scene);
-  $('#ile-guide p', scene).innerHTML = texte;
+  $('#ile-guide p', scene).innerHTML = typo(texte);
+  $('#ile-guide .guide-tete', scene).innerHTML = portrait(humeur, 76, true);
   g.hidden = false;
   if (!reduit()) g.animate([{ transform: 'translateY(20px) scale(.9)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.34, 1.56, .64, 1)' });
   ui.guide = { cible };
@@ -1265,11 +1437,23 @@ function fermerGuide() {
   $$('.hud .appel', scene).forEach((b) => b.classList.remove('appel'));
 }
 function donnerConseil() {
-  const c = conseil(E, solde(), maintenant(), E.active);
-  montrerGuide(c.texte, c.cible);
+  const x = rose.etape(), c = x?.cible ? x : conseil(E, solde(), maintenant(), E.active);
+  montrerGuide(c.texte, c.cible, 9000, c.humeur || (c.cible ? 'montre' : 'calme'));
 }
 
 // ---------- Module ----------
+
+/** On touche Rose : que peut-elle faire pour nous ? */
+async function fenetreRose() {
+  const r = await fenetre({
+    titre: 'Rose', classe: 'carnet',
+    corps: `<div class="carnet-pages"><div class="carnet-gauche">${portrait('calme', 96, true)}</div><p class="bulle-rose">Bonjour ! Que puis-je faire pour vous ?</p></div>`,
+    boutons: [{ id: 'conseil', texte: 'Que faire maintenant ?', classe: 'vert' }, { id: 'carnet', texte: 'Voir le carnet', classe: 'orange' }, { id: 'aide', texte: 'J’ai une question', classe: 'bleu' }],
+  });
+  if (r === 'conseil') return donnerConseil();
+  if (r === 'carnet') return rose.carnet();
+  if (r === 'aide') return rose.aide();
+}
 
 function construireScene() {
   racine.innerHTML = `
@@ -1282,7 +1466,8 @@ function construireScene() {
             <span class="niveau-badge"><b id="ile-niveau-n">1</b></span>
             <span class="niveau-info"><b id="ile-beaute">Beauté 0</b><span class="jauge"><i id="ile-jauge"></i></span><small id="ile-prochain"></small></span>
           </button>
-          <button class="pastille-batisseurs" id="ile-batisseurs">${sprite(S.habitant(3, 3), 30)}<b>2/2</b></button>
+          <div class="pastilles"><button class="pastille-batisseurs" id="ile-batisseurs">${sprite(S.habitant(3, 3), 30)}<b>2/2</b></button>
+          <button class="pastille-batisseurs pastille-chapitre" id="ile-chapitre" aria-label="Le carnet de Rose"></button></div>
         </div>
         <div class="hud-hc">
           <div class="ruban">
@@ -1294,7 +1479,7 @@ function construireScene() {
         <div class="hud-hd" id="ile-res">${capsules()}</div>
         <div class="hud-bg">
           <button class="gros-bouton jouer" id="ile-jouer"><span class="gb-ic">${ICONE.etoile}</span><span>Jouer</span></button>
-          <button class="rond jaune" id="ile-conseil" aria-label="Un conseil">${ICONE.ampoule}</button>
+          <button class="rond bouton-rose" id="ile-carnet" aria-label="Rose : ses demandes et ses conseils">${portrait('calme', 58)}<span class="compte alerte-rose" hidden>!</span></button>
         </div>
         <div class="hud-bd">
           <button class="rond vert" id="ile-ramasser" aria-label="Tout ramasser" hidden>${ICONE.panier}<span class="compte">0</span></button>
@@ -1310,7 +1495,7 @@ function construireScene() {
         <button class="gros-bouton terminer" id="ile-terminer" hidden><span class="gb-ic">${ICONE.coche}</span><span>Terminé</span></button>
         <p class="hud-toast" id="ile-toast" aria-live="polite" hidden></p>
         <div class="hud-guide" id="ile-guide" hidden>
-          <span class="guide-tete">${sprite(S.habitant(4, 0), 64)}</span>
+          <button class="guide-tete" aria-label="Rose : ses demandes et ses conseils"></button>
           <p></p>
           <button class="guide-fermer" aria-label="Fermer le conseil">${ICONE.croix}</button>
         </div>
@@ -1363,7 +1548,10 @@ function brancher() {
   sur('ile-niveau', fenetreProgression);
   sur('ile-batisseurs', () => fenetreBatisseurs());
   sur('ile-jouer', () => { fermerGuide(); fenetreJouer(); });
-  sur('ile-conseil', () => (ui.guide ? fermerGuide() : donnerConseil()));
+  // son portrait, sur le bouton comme dans la bulle quand elle parle
+  const toucherRose = () => { fermerGuide(); if (chapitrePret(E)) rose.carnet(); else fenetreRose(); };
+  sur('ile-carnet', toucherRose);
+  sur('ile-chapitre', () => { fermerGuide(); rose.carnet(); });
   sur('ile-ramasser', toutRecolter);
   sur('ile-construire', () => { fermerGuide(); deselectionner(); ouvrirBoutique(); });
   sur('ile-ok', () => (ui.mode === 'agrandir' ? acheter() : confirmerPose()));
@@ -1380,7 +1568,7 @@ function brancher() {
   const ORIGINES = {
     etoiles: ['Les étoiles se gagnent en jouant : Sudoku, Solitaire, Dames, Backgammon, Bulles et l’Aventure. Touchez « Jouer » !', { genre: 'bouton', id: 'jouer' }],
     bois: ['Le bois vient des cabanes de bûcheron (près d’une forêt), des forêts qu’on abat et des buissons.', null],
-    pierre: ['La pierre vient de la carrière (à côté des rochers), des rochers qu’on casse et des cailloux.', null],
+    pierre: ['La pierre vient de la carrière (à côté des rochers), des rochers qu’on casse et des cailloux. Les bateaux en échangent aussi : « Construire », « L’île », « Troc ».', null],
     ble: ['Le blé vient des champs et des fermes. Touchez leur bulle pour le ramasser.', null],
     pieces: ['Les pièces de puzzle viennent de l’Atelier du puzzle. Chaque partie gagnée et chaque mission le font avancer, et l’Aventure en offre tous les 10 niveaux. On les place dans le jeu Puzzle.', null],
     habitants: ['Les habitants vivent dans les maisons, les cabanes, les fermes et les villages. Ils travaillent tout seuls.', null],
@@ -1389,7 +1577,7 @@ function brancher() {
     const c = e.target.closest('.capsule');
     if (c) { const [texte, cible] = ORIGINES[c.dataset.res]; montrerGuide(texte, cible, 7000); }
   });
-  $('#ile-guide', scene).addEventListener('click', fermerGuide);
+  $('#ile-guide', scene).addEventListener('click', (e) => (e.target.closest('.guide-tete') ? toucherRose() : fermerGuide()));
   $('#ile-actions', scene).addEventListener('click', (e) => {
     const b = e.target.closest('[data-action]');
     if (b) { vibrer(8); action(b.dataset.action); }
@@ -1422,10 +1610,22 @@ function changerIle(sens) {
 /** Au retour d'une partie : les étoiles gagnées arrivent sur l'île. */
 function accueillir() {
   const gagnees = modeDev() || E.soldeVu === undefined ? 0 : solde() - E.soldeVu;
-  if (!E.tuto) {
-    E.tuto = true;
+  if (!E.rose) {
+    const nouvelle = !E.tuto && !beauteTotale(E);
+    E.rose = E.tuto = true;
+    if (nouvelle) { ajouterEtoiles(BIENVENUE.etoiles, 'bienvenue'); E.ressources.bois += BIENVENUE.bois; }
     sauver();
-    setTimeout(() => montrerGuide(`Bonjour ! Je suis ${GUIDE}, votre voisine. Faites glisser le doigt pour vous promener, et touchez « Construire » pour bâtir. Le bouton ${ICONE.ampoule.replace('<svg', '<svg class="en-ligne"')} donne un conseil.`, { genre: 'bouton', id: 'construire' }, 14000), 700);
+    setTimeout(async () => {
+      if (!scene) return;
+      await fenetre({
+        titre: nouvelle ? 'Bienvenue sur votre île !' : 'Rallumons le Grand Phare !', large: 'moyen', classe: 'carnet',
+        corps: `<div class="carnet-pages"><div class="carnet-gauche">${portrait('rit', 112, true)}</div><div><p class="bulle-rose">Bonjour ! Je suis Rose, votre voisine. ${nouvelle ? 'Ensemble, nous allons bâtir un village et rallumer le Grand Phare ! Voici de quoi commencer.' : 'Votre île est ravissante. Et si nous rallumions le Grand Phare, sur le rocher d’à côté ? J’ai tout noté dans mon carnet.'}</p>
+          ${nouvelle ? `<p class="cadeau"><b>+${BIENVENUE.etoiles}</b> ${icone('etoiles', 34)} <b>+${BIENVENUE.bois}</b> ${icone('bois', 40)}</p>` : ''}
+          <p class="petit">Glissez le doigt pour vous promener. Besoin d’un coup de main ? Touchez mon portrait, en bas à gauche.</p></div></div>`,
+        boutons: [{ id: 'ok', texte: 'Allons-y !', classe: 'vert' }],
+      });
+      if (scene) { majHud(); suivreRose(); }
+    }, 700);
     return;
   }
   if (gagnees > 0) {
@@ -1447,6 +1647,7 @@ function accueillir() {
     }, 500);
     return;
   }
+  if (chapitrePret(E) || rose.etape()) { setTimeout(() => { if (scene) suivreRose(); }, 900); return; }
   // de temps en temps, un conseil pour savoir quoi faire
   const c = conseil(E, solde(), maintenant(), E.active);
   if (c.cible?.genre === 'case' || !Object.keys(E.iles[0].cases).length) setTimeout(() => montrerGuide(c.texte, c.cible), 900);
@@ -1454,7 +1655,7 @@ function accueillir() {
 
 /**
  * Pour l'accueil : une miniature de l'île du joueur et ce qui l'attend là-bas (sans ouvrir l'écran).
- * @returns {{ miniature: string, peindre: (canvas) => void, niveau: number, beaute: number, aRamasser: number, chantiers: number, bouteille: boolean }}
+ * @returns {{ miniature: string, peindre: (canvas) => void, niveau: number, beaute: number, aRamasser: number, chantiers: number, bouteille: boolean, chapitrePret: boolean, chapitre: string }}
  */
 export function apercuIle() {
   const etat = migrer(JSON.parse(JSON.stringify(lire(CLE, null))), maintenant());
@@ -1467,20 +1668,16 @@ export function apercuIle() {
   /** Dessine la miniature dans son canvas (les tuiles une à une, sans bavure entre elles). */
   function peindre(toileMini) {
     if (!toileMini) return;
-    const g = toileMini.getContext('2d'), feuilles = { t: new Image(), s: new Image() };
-    feuilles.t.src = new URL('../../assets/ile/tuiles.png', import.meta.url).href;
-    feuilles.s.src = new URL('../../assets/ile/sprites.png', import.meta.url).href;
-    Promise.all(Object.values(feuilles).map((im) => im.decode().catch(() => {}))).then(() => {
-      const cotes = creerCotes(feuilles.t);
+    const planches = chargerPlanches();
+    planches.pret.then(() => {
+      const tenue = planches.tenue(saisonDe(etat, new Date())), g = toileMini.getContext('2d');
+      if (!tenue) return;
+      g.fillStyle = '#639bff';
+      g.fillRect(0, 0, toileMini.width, toileMini.height);
+      g.drawImage(peindreSol(ile, tenue, 0).sol, (1 - MARGE) * 16, (1 - MARGE) * 16);
       for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
-        const img = imageCase(ile, x, y, t), px = (x - x0 + 1) * 16, py = (y - y0 + 1) * 16;
-        if (!estTerre(ile, x, y)) {
-          // la mer et sa côte ; un port éventuel par-dessus
-          const cote = cotes(masqueCote((dx, dy) => estTerre(ile, x + dx, y + dy)));
-          if (cote) g.drawImage(cote, px, py); else g.drawImage(feuilles.t, T.eau[0] * 16, T.eau[1] * 16, 16, 16, px, py, 16, 16);
-          if (img.eau) continue;
-        }
-        g.drawImage(feuilles[img.f], img.c[0] * 16, img.c[1] * 16, 16, 16, px, py, 16, 16);
+        const img = imageCase(ile, x, y, t);
+        if (!img.sol) morceaux(img, (nom, sx, sy, l, h, dx, dy) => { const im = tenue.image(nom); if (im) g.drawImage(im, sx, sy, l, h, (x - x0 + 1) * 16 + dx, (y - y0 + 1) * 16 + dy, l, h); }, tenue.neige);
       }
     });
   }
@@ -1488,7 +1685,7 @@ export function apercuIle() {
   const ouv = ilesOuvertes(etat);
   for (let n = 0; n < ouv; n++) for (const k of Object.keys(etat.iles[n].cases)) aRamasser += stock(etat.iles[n], ...coord(k), t);
   const p = progressionIle(etat);
-  return { miniature, peindre, niveau: p.niveau, beaute: p.beaute, aRamasser, chantiers: chantiers(etat).length, bouteille: Boolean(etat.tresor) };
+  return { miniature, peindre, niveau: p.niveau, beaute: p.beaute, aRamasser, chantiers: chantiers(etat).length, bouteille: Boolean(etat.tresor), chapitrePret: chapitrePret(etat), chapitre: chapitreActuel(etat) ? `Chapitre ${chapitre(etat)} : ${chapitreActuel(etat).titre}` : 'Le Grand Phare brille !' };
 }
 
 export default {
@@ -1504,6 +1701,15 @@ export default {
     ui = { mode: 'libre', selection: null, pose: null, agrandir: null, agrandirChoix: null, guide: null, vol: null, inertie: null, fenetre: false };
     dernieresRessources = null;
     signatureActions = '';
+    majHeure();
+    rose = creerRose({
+      etat: () => E, scene: () => scene, fenetre, fermer: () => ui.fermerFenetre?.(''), dire, guider: montrerGuide, boutique: ouvrirBoutique,
+      agrandir: commencerAgrandir, troc: fenetreTroc, jouer: fenetreJouer, aller: allerJouer, sauver, majHud, imageHtml, devoiler: annoncerIle, etoiles: solde,
+      choisir: (n, k) => { choisir(n, k); montrerCase(n, k, Math.max(cam.z, 56)); },
+      gagnerEtoiles: (n) => ajouterEtoiles(n, 'chapitre'),
+      feter: () => { for (const dx of [-3, 0, 3]) rendu.gerbe(ROCHER.x + 2 + dx * 0.6, ROCHER.y - 1, 'confettis', temps + 0.7); vibrer(30); },
+      regarderPhare: () => volerVers({ x: ROCHER.x + 2, y: ROCHER.y - 0.2, z: Math.max(cam.z, Math.min(76, cam.h / 5.2)) }, 900),
+    });
     construireScene();
     rendu = creerRendu(toile);
     vie = creerVie();
@@ -1521,7 +1727,7 @@ export default {
     horloge = setInterval(tic, 1000);
     accueillir();
     // pour tester (mode développeur) : l'état et les actions de l'écran
-    if (modeDev()) window.ileDebug = { cam: () => cam, E: () => E, ui: () => ui, finirVol: () => { if (ui.vol) { cam = ui.vol.vers; ui.vol = null; } }, cameraPourIle, CADRE_AGRANDIR, ouvrirBoutique, commencerPose, confirmerPose, commencerAgrandir, toucherEnAgrandissant, acheter, choisir, action, toucher, donnerConseil, fenetreProgression, fenetreBatisseurs, fenetreJouer, versEcran: (x, y) => versEcran(cam, x, y), centreCase: (n, x, y) => centreCase(E.iles[n], n, x, y) };
+    if (modeDev()) window.ileDebug = { cam: () => cam, E: () => E, ui: () => ui, finirVol: () => { if (ui.vol) { cam = ui.vol.vers; ui.vol = null; } }, cameraPourIle, CADRE_AGRANDIR, ouvrirBoutique, commencerPose, confirmerPose, commencerAgrandir, toucherEnAgrandissant, acheter, choisir, action, toucher, donnerConseil, rose: () => rose, fenetreTroc, fenetreSaison, fenetreTeinte, fenetreRose, suivreRose, volerVers, sauver, solde, fenetreProgression, fenetreBatisseurs, fenetreJouer, versEcran: (x, y) => versEcran(cam, x, y), centreCase: (n, x, y) => centreCase(E.iles[n], n, x, y) };
   },
 
   demonter() {

@@ -16,24 +16,46 @@ import { aleaGraine, pluriel } from '../core/outils.js';
 
 export const MINUTE = 60 * 1000;
 export const RESSOURCES = ['bois', 'pierre', 'ble'];
-export const NOMS_RESSOURCES = { bois: 'bois', pierre: 'pierre', ble: 'blé', pieces: 'pièces de puzzle' };
+export const NOMS_RESSOURCES = { bois: 'bois', pierre: 'pierre', ble: 'blé', pieces: 'pièces de puzzle', etoiles: 'étoiles' };
 /**
- * Ce qui se récolte sur l'île mais ne se range pas dans e.ressources : les pièces de puzzle (core/pieces.js),
- * créditées par l'écran au moment du ramassage.
+ * Ce qui se récolte sur l'île mais ne se range pas dans e.ressources : les pièces de puzzle (core/pieces.js)
+ * et les étoiles (core/etoiles.js), créditées par l'écran au moment du ramassage.
  */
-export const RECOLTES_EXTERIEURES = ['pieces'];
+export const RECOLTES_EXTERIEURES = ['pieces', 'etoiles'];
 /** « 3 bois », « 1 pièce de puzzle », « 2 pièces de puzzle » (bois, pierre et blé sont invariables). */
-export const quantite = (q, res) => (res === 'pieces' ? pluriel(q, 'pièce de puzzle', 'pièces de puzzle') : `${q} ${NOMS_RESSOURCES[res]}`);
+export const quantite = (q, res) => (res === 'pieces' ? pluriel(q, 'pièce de puzzle', 'pièces de puzzle') : res === 'etoiles' ? pluriel(q, 'étoile') : `${q} ${NOMS_RESSOURCES[res]}`);
 
-/** l × h : la place dont dispose l'île au départ ; surface : son nombre de cases de terre au départ. */
+/**
+ * l × h : la place dont dispose l'île au départ ; surface : son nombre de cases de terre au départ.
+ * chapitre : quand la campagne la découvre (campagne.js) ; seuil : l'ancienne règle (beauté), gardée pour que
+ * les îles déjà ouvertes dans une sauvegarde d'avant la campagne le restent.
+ */
 export const ILES = [
-  { nom: 'L’Île du Matin', l: 6, h: 5, surface: 18, seuil: 0 },
-  { nom: 'L’Île aux Blés', l: 7, h: 5, surface: 22, seuil: 40 },
-  { nom: 'L’Île du Port', l: 7, h: 6, surface: 26, seuil: 100 },
-  { nom: 'La Grande Île', l: 8, h: 6, surface: 30, seuil: 180 },
+  { nom: 'L’Île du Matin', l: 6, h: 5, surface: 18, seuil: 0, chapitre: 1 },
+  { nom: 'L’Île aux Blés', l: 7, h: 5, surface: 22, seuil: 40, chapitre: 4 },
+  { nom: 'L’Île du Port', l: 7, h: 6, surface: 26, seuil: 100, chapitre: 9 },
+  { nom: 'La Grande Île', l: 8, h: 6, surface: 30, seuil: 180, chapitre: 15 },
+  { nom: 'L’Île aux Cerisiers', l: 8, h: 6, surface: 30, seuil: Infinity, chapitre: 20 },
 ];
 /** Jusqu'où l'île peut s'étendre autour de son centre de départ (en cases) : 10 × 8 au plus. */
 export const PORTEE_MAX = { x: 5, y: 4 };
+
+/** Victoires au jeu concerné pour chaque niveau d'une maison de jeux (la bâtir n'en demande pas). */
+export const VICTOIRES_NIVEAU = [0, 5, 16, 36, 65];
+function maisonDeJeu(nom, jeu, chapitre, aime, desc) {
+  return {
+    nom, jeu, base: 6, debloque: 0, chapitre, duree: 1.5, unique: true, aime, habitants: 1,
+    prod: { res: 'etoiles', periodes: [2880, 2160, 1440, 1200, 960], plafonds: [1, 2, 3, 4, 5] },
+    cout: [
+      { etoiles: 6, bois: 16, pierre: 10 }, { etoiles: 7, bois: 30, pierre: 22, ble: 16 }, { etoiles: 10, bois: 50, pierre: 44, ble: 34 },
+      { etoiles: 18, bois: 120, pierre: 110, ble: 80 }, { etoiles: 30, bois: 240, pierre: 220, ble: 170 },
+    ],
+    desc,
+  };
+}
+
+/** Les grands niveaux demandent les plans du Gardien : un cadeau de la campagne. { niveau: chapitre } */
+export const CHAPITRE_NIVEAU = { 4: 7, 5: 14 };
 
 /**
  * Bâtiments. cout[n] : prix pour atteindre le niveau n + 1 ({ etoiles, bois, pierre, ble }).
@@ -43,30 +65,30 @@ export const BATIMENTS = {
   hameau: {
     nom: 'Cabane de bûcheron', base: 2, debloque: 0, duree: 0.5, aime: { foret: 1, champ: 1, fleurs: 1 }, habitants: 1,
     prod: { res: 'bois', minutes: 1.5, besoin: 'foret', portee: 2 },
-    cout: [{ etoiles: 3 }, { etoiles: 2, bois: 5 }, { etoiles: 3, bois: 10, pierre: 3 }],
+    cout: [{ etoiles: 3 }, { etoiles: 2, bois: 5 }, { etoiles: 3, bois: 10, pierre: 3 }, { etoiles: 10, bois: 60, pierre: 40, ble: 30 }, { etoiles: 18, bois: 140, pierre: 110, ble: 80 }],
     desc: 'Coupe du bois s’il y a une forêt tout près',
   },
   champ: {
     nom: 'Champ de blé', base: 1, debloque: 0, duree: 0.5, aime: { ferme: 2, champ: 1, ruche: 1 }, habitants: 0,
     prod: { res: 'ble', minutes: 2 },
-    cout: [{ etoiles: 3 }, { etoiles: 2, bois: 4 }, { etoiles: 3, bois: 6, pierre: 2 }],
+    cout: [{ etoiles: 3 }, { etoiles: 2, bois: 4 }, { etoiles: 3, bois: 6, pierre: 2 }, { etoiles: 10, bois: 60, pierre: 30, ble: 40 }, { etoiles: 18, bois: 140, pierre: 90, ble: 110 }],
     desc: 'Donne du blé',
   },
   carriere: {
     nom: 'Carrière', base: 1, debloque: 5, duree: 0.75, aime: { montagne: 1 }, habitants: 0,
     prod: { res: 'pierre', minutes: 2.5, besoin: 'montagne', portee: 1 },
-    cout: [{ etoiles: 3, bois: 5 }, { etoiles: 2, bois: 8 }, { etoiles: 3, bois: 10, pierre: 5 }],
+    cout: [{ etoiles: 3, bois: 5 }, { etoiles: 2, bois: 8 }, { etoiles: 3, bois: 10, pierre: 5 }, { etoiles: 10, bois: 70, pierre: 30, ble: 30 }, { etoiles: 18, bois: 150, pierre: 90, ble: 80 }],
     desc: 'Donne de la pierre, à côté des rochers', surMontagne: false,
   },
   maison: {
     nom: 'Maison', base: 3, debloque: 0, duree: 0.75, aime: { hameau: 1, maison: 1, village: 1, fleurs: 1, puits: 1 }, habitants: 2,
-    cout: [{ etoiles: 4, bois: 6 }, { etoiles: 3, bois: 8, pierre: 4 }, { etoiles: 4, bois: 10, pierre: 8 }],
+    cout: [{ etoiles: 4, bois: 6 }, { etoiles: 3, bois: 8, pierre: 4 }, { etoiles: 4, bois: 10, pierre: 8 }, { etoiles: 12, bois: 70, pierre: 60, ble: 40 }, { etoiles: 22, bois: 160, pierre: 150, ble: 100 }],
     desc: 'Accueille deux habitants ; aime avoir des voisins',
   },
   ferme: {
     nom: 'Ferme', base: 3, debloque: 10, duree: 1, aime: { champ: 1, foret: 1 }, habitants: 1,
     prod: { res: 'ble', minutes: 2.5 },
-    cout: [{ etoiles: 5, bois: 8 }, { etoiles: 3, bois: 10, pierre: 4 }, { etoiles: 4, bois: 12, pierre: 8 }],
+    cout: [{ etoiles: 5, bois: 8 }, { etoiles: 3, bois: 10, pierre: 4 }, { etoiles: 4, bois: 12, pierre: 8 }, { etoiles: 12, bois: 70, pierre: 40, ble: 50 }, { etoiles: 22, bois: 160, pierre: 110, ble: 130 }],
     desc: 'Des moutons, du blé ; aime les champs',
   },
   village: {
@@ -74,34 +96,72 @@ export const BATIMENTS = {
     cout: [
       { etoiles: 6, bois: 12, pierre: 8, ble: 6 }, { etoiles: 5, bois: 15, pierre: 12, ble: 10 },
       { etoiles: 6, bois: 20, pierre: 16, ble: 14 }, { etoiles: 8, bois: 25, pierre: 20, ble: 20 },
+      { etoiles: 26, bois: 200, pierre: 200, ble: 160 },
     ],
     desc: 'Accueille trois habitants ; aime les maisons et le port',
   },
   port: {
     nom: 'Port', base: 4, debloque: 30, duree: 1.5, aime: { village: 2, maison: 1, ferme: 1 }, habitants: 0, cote: true,
-    cout: [{ etoiles: 6, bois: 15 }, { etoiles: 4, bois: 15, pierre: 6 }, { etoiles: 5, bois: 20, pierre: 10 }],
+    cout: [{ etoiles: 6, bois: 15 }, { etoiles: 4, bois: 15, pierre: 6 }, { etoiles: 5, bois: 20, pierre: 10 }, { etoiles: 14, bois: 90, pierre: 50, ble: 40 }, { etoiles: 24, bois: 200, pierre: 130, ble: 100 }],
     desc: 'Se construit sur l’eau, au bord de l’île',
   },
   chateau: {
     nom: 'Château', base: 8, debloque: 50, duree: 3, aime: { village: 2, maison: 1, montagne: 1 }, habitants: 2,
-    cout: [{ etoiles: 10, bois: 20, pierre: 30 }, { etoiles: 8, bois: 25, pierre: 35, ble: 15 }, { etoiles: 10, bois: 30, pierre: 40, ble: 20 }],
+    cout: [{ etoiles: 10, bois: 20, pierre: 30 }, { etoiles: 8, bois: 25, pierre: 35, ble: 15 }, { etoiles: 10, bois: 30, pierre: 40, ble: 20 }, { etoiles: 20, bois: 120, pierre: 150, ble: 80 }, { etoiles: 35, bois: 260, pierre: 320, ble: 200 }],
     desc: 'Le joyau de l’île ; aime les villages et la montagne',
   },
   atelier: {
     nom: 'Atelier du puzzle', base: 4, debloque: 15, duree: 1.5, unique: true, habitants: 1,
     aime: { maison: 1, village: 2, puits: 1, fleurs: 1 },
-    // une pièce toutes les 8 h, 6 h, 4 h 48, puis 4 h ; réserve de 6, 8, 10, 12 pièces
-    prod: { res: 'pieces', periodes: [480, 360, 288, 240], plafonds: [6, 8, 10, 12] },
+    // une pièce toutes les 8 h, 6 h, 4 h 48, 4 h, puis 3 h 20 ; réserve de 6 à 14 pièces
+    prod: { res: 'pieces', periodes: [480, 360, 288, 240, 200], plafonds: [6, 8, 10, 12, 14] },
     cout: [
       { etoiles: 6, bois: 10, pierre: 6 },
       { etoiles: 6, bois: 15, pierre: 10, ble: 6 },
       { etoiles: 8, bois: 20, pierre: 15, ble: 10 },
       { etoiles: 10, bois: 30, pierre: 20, ble: 15 },
+      { etoiles: 25, bois: 180, pierre: 160, ble: 120 },
     ],
     desc: 'Fabrique des pièces de puzzle, même appli fermée ; un seul sur l’archipel',
   },
+
+  // ---------- Ce que la campagne débloque, chapitre après chapitre ----------
+  moulin: {
+    nom: 'Moulin', base: 5, debloque: 0, chapitre: 5, duree: 1.5, aime: { champ: 2, ferme: 1 }, habitants: 1,
+    prod: { res: 'ble', minutes: 1.5 },
+    cout: [{ etoiles: 7, bois: 20, pierre: 14 }, { etoiles: 5, bois: 24, pierre: 18, ble: 10 }, { etoiles: 7, bois: 34, pierre: 28, ble: 18 }, { etoiles: 14, bois: 90, pierre: 80, ble: 60 }, { etoiles: 24, bois: 190, pierre: 180, ble: 140 }],
+    desc: 'Ses ailes tournent toute la journée ; il aime les champs',
+  },
+  marche: {
+    nom: 'Marché', base: 6, debloque: 0, chapitre: 10, duree: 2, aime: { maison: 1, village: 2, paves: 1, port: 1 }, habitants: 1,
+    cout: [{ etoiles: 8, bois: 30, pierre: 16, ble: 20 }, { etoiles: 7, bois: 36, pierre: 24, ble: 28 }, { etoiles: 9, bois: 46, pierre: 36, ble: 40 }, { etoiles: 16, bois: 110, pierre: 90, ble: 100 }, { etoiles: 28, bois: 220, pierre: 200, ble: 200 }],
+    desc: 'Fruits, fleurs et fromages ; aime les villages et les places pavées',
+  },
+  chapelle: {
+    nom: 'Chapelle', base: 7, debloque: 0, chapitre: 12, duree: 2.5, aime: { village: 2, arbre: 1, sapin: 1, rosiers: 1 }, habitants: 0,
+    cout: [{ etoiles: 9, bois: 24, pierre: 40 }, { etoiles: 8, bois: 30, pierre: 50, ble: 12 }, { etoiles: 10, bois: 40, pierre: 64, ble: 20 }, { etoiles: 18, bois: 100, pierre: 150, ble: 60 }, { etoiles: 30, bois: 200, pierre: 300, ble: 150 }],
+    desc: 'On entend sa cloche dans tout l’archipel',
+  },
+  theatre: {
+    nom: 'Théâtre', base: 8, debloque: 0, chapitre: 16, duree: 3, aime: { marche: 1, paves: 1, lampadaire: 1, village: 2 }, habitants: 1,
+    cout: [{ etoiles: 12, bois: 60, pierre: 30, ble: 30 }, { etoiles: 10, bois: 80, pierre: 50, ble: 40 }, { etoiles: 14, bois: 100, pierre: 100, ble: 60 }, { etoiles: 22, bois: 170, pierre: 170, ble: 110 }, { etoiles: 34, bois: 280, pierre: 280, ble: 220 }],
+    desc: 'De la petite estrade au grand théâtre à coupole',
+  },
+
+  // Les maisons de jeux : une par jeu, une seule de chaque. Elles s'agrandissent quand on gagne à LEUR jeu,
+  // et rapportent de temps en temps une étoile.
+  bibliotheque: maisonDeJeu('Bibliothèque', 'sudoku', 2, { village: 2, banc: 1, maison: 1 }, 'Le rendez-vous du Sudoku'),
+  salon: maisonDeJeu('Salon de thé', 'solitaire', 3, { fleurs: 1, rosiers: 1, maison: 1 }, 'Le rendez-vous du Solitaire'),
+  pavillon: maisonDeJeu('Pavillon des dames', 'dames', 4, { haie: 1, topiaire: 1, village: 2 }, 'Le rendez-vous des Dames'),
+  fontaine: maisonDeJeu('Fontaine aux bulles', 'bulles', 6, { paves: 1, fleurs: 1, village: 2 }, 'Le rendez-vous des Bulles'),
+  club: maisonDeJeu('Club de backgammon', 'backgammon', 8, { port: 1, lampadaire: 1, maison: 1 }, 'Le rendez-vous du Backgammon'),
 };
-export const ORDRE_BATIMENTS = ['hameau', 'champ', 'maison', 'carriere', 'ferme', 'atelier', 'village', 'port', 'chateau'];
+// Les grands niveaux coûtent cher en matériaux : à ce moment de l'histoire, les récoltes sont abondantes.
+for (const def of Object.values(BATIMENTS)) def.cout.forEach((c, i) => {
+  if (i < 3 || c.etoiles < 10 || (def === BATIMENTS.atelier && i === 3)) return;
+  for (const r of RESSOURCES) if (c[r]) c[r] *= i === 3 ? 2 : 4;
+});
+export const ORDRE_BATIMENTS = ['hameau', 'champ', 'maison', 'carriere', 'ferme', 'atelier', 'bibliotheque', 'salon', 'pavillon', 'fontaine', 'club', 'village', 'port', 'moulin', 'chateau', 'marche', 'chapelle', 'theatre'];
 /** Ce qu'on gagne en temps de travail de l'Atelier (minutes) : une partie gagnée selon sa difficulté, une mission. */
 export const AVANCE_PARTIE = { facile: 30, moyen: 45, difficile: 60 };
 export const AVANCE_PARTIE_DEFAUT = 45;
@@ -118,8 +178,53 @@ export const DECORS = {
   ruche: { nom: 'Ruche', beaute: 2, aime: { champ: 1, fleurs: 1 }, cout: { bois: 3, etoiles: 1 }, desc: 'Les abeilles aiment les champs et les fleurs' },
   puits: { nom: 'Puits', beaute: 3, aime: { maison: 1, village: 1 }, cout: { pierre: 4, etoiles: 2 }, desc: 'Le cœur du village', debloque: 15 },
   panneau: { nom: 'Panneau', beaute: 1, aime: { port: 1 }, cout: { bois: 2 }, desc: 'Pour indiquer le chemin' },
+
+  // Les raccords : posés côte à côte, ils se joignent tout seuls (raccords.js). Prix doux : on en pose beaucoup.
+  chemin: { nom: 'Chemin de terre', raccord: 'sol', beaute: 1, aime: {}, cout: { bois: 1 }, desc: 'Se relie tout seul aux autres chemins' },
+  barriere: { nom: 'Barrière', raccord: 'trait', beaute: 1, aime: { ferme: 1 }, cout: { bois: 2 }, chapitre: 2, desc: 'Se relie à ses voisines ; aime la ferme' },
+  paves: { nom: 'Allée pavée', raccord: 'sol', beaute: 2, aime: {}, cout: { pierre: 3 }, chapitre: 7, desc: 'Pour les rues et les places du village' },
+  haie: { nom: 'Haie fleurie', raccord: 'trait', beaute: 2, aime: { maison: 1 }, cout: { bois: 5, etoiles: 1 }, chapitre: 8, desc: 'Se relie à ses voisines ; aime les maisons' },
+  muret: { nom: 'Muret de pierre', raccord: 'trait', beaute: 2, aime: { chateau: 1 }, cout: { pierre: 5 }, chapitre: 11, desc: 'Se relie à ses voisins ; aime le château' },
+  pont: { nom: 'Pont de bois', beaute: 6, sur: 'etang', aime: { chemin: 1, paves: 1 }, cout: { bois: 12, etoiles: 1 }, chapitre: 5, desc: 'Se pose sur un étang ou une rivière' },
+  nenuphars: { nom: 'Nénuphars', beaute: 5, sur: 'etang', aime: {}, cout: { etoiles: 2 }, chapitre: 5, desc: 'Se posent sur un étang' },
+
+  // Au fil des chapitres
+  banc: { nom: 'Banc', beaute: 2, aime: { arbre: 1, cerisier: 1 }, cout: { bois: 6 }, chapitre: 3, desc: 'Pour s’asseoir à l’ombre d’un arbre' },
+  tulipes: { nom: 'Parterre de tulipes', beaute: 3, aime: { moulin: 1, maison: 1 }, cout: { etoiles: 2, bois: 4 }, chapitre: 4, desc: 'Des rangs de toutes les couleurs' },
+  lampadaire: { nom: 'Lampadaire', beaute: 3, aime: { paves: 1, chemin: 1 }, cout: { pierre: 8, etoiles: 1 }, chapitre: 6, desc: 'Il s’allume le soir, au bord des chemins' },
+  rosiers: { nom: 'Rosiers', beaute: 3, aime: { maison: 1, salon: 1 }, cout: { etoiles: 3 }, chapitre: 9, desc: 'Les fleurs préférées de Rose, bien sûr' },
+  charrette: { nom: 'Charrette fleurie', beaute: 4, aime: { marche: 1, ferme: 1 }, cout: { bois: 18, etoiles: 2 }, chapitre: 11, desc: 'Au retour du marché' },
+  epouvantail: { nom: 'Épouvantail', beaute: 3, aime: { champ: 2 }, cout: { ble: 16, bois: 6 }, chapitre: 12, desc: 'Il veille sur les champs' },
+  statue: { nom: 'Statue', beaute: 5, aime: { paves: 1, haie: 1 }, cout: { pierre: 45, etoiles: 3 }, chapitre: 13, desc: 'Pour le milieu d’une place' },
+  topiaire: { nom: 'Buis taillé', beaute: 4, aime: { chateau: 1, haie: 1 }, cout: { bois: 20, etoiles: 3 }, chapitre: 14, desc: 'Un jardin à la française' },
+  cerisier: { nom: 'Cerisier en fleurs', beaute: 5, aime: { banc: 1, etang: 1 }, cout: { bois: 25, etoiles: 4 }, chapitre: 16, desc: 'Ses pétales volent au vent' },
+  pique: { nom: 'Pique-nique', beaute: 4, aime: { arbre: 1, cerisier: 1, etang: 1 }, cout: { ble: 30, etoiles: 2 }, chapitre: 17, desc: 'Une nappe, un panier, un arbre' },
+  arche: { nom: 'Arche fleurie', beaute: 6, aime: { rosiers: 1, haie: 1 }, cout: { bois: 35, etoiles: 5 }, chapitre: 18, desc: 'L’entrée du jardin' },
+  kiosque: { nom: 'Kiosque à musique', beaute: 8, aime: { paves: 1, banc: 1 }, cout: { bois: 80, pierre: 60, etoiles: 8 }, chapitre: 19, desc: 'Concert tous les dimanches' },
+  doree: { nom: 'Statue dorée', beaute: 12, aime: { paves: 1, haie: 1 }, cout: { pierre: 160, etoiles: 15 }, chapitre: 23, desc: 'En l’honneur de la bâtisseuse' },
+
+  // De saison : seulement en vente pendant la leur (saisons.js)
+  oeufs: { nom: 'Œufs de Pâques', beaute: 4, saison: 'printemps', aime: { fleurs: 1 }, cout: { etoiles: 2 }, chapitre: 2, desc: 'Au printemps seulement' },
+  citrouilles: { nom: 'Citrouilles', beaute: 4, saison: 'automne', aime: { champ: 1 }, cout: { ble: 12, etoiles: 1 }, chapitre: 2, desc: 'En automne seulement' },
+  bonhomme: { nom: 'Bonhomme de neige', beaute: 4, saison: 'hiver', aime: { maison: 1 }, cout: { etoiles: 2 }, chapitre: 2, desc: 'En hiver seulement' },
+  noel: { nom: 'Sapin décoré', beaute: 5, saison: 'hiver', aime: { maison: 1, village: 1 }, cout: { bois: 10, etoiles: 3 }, chapitre: 2, desc: 'En hiver seulement' },
 };
-export const ORDRE_DECORS = ['fleurs', 'buisson', 'arbre', 'automne', 'sapin', 'champignons', 'ruche', 'puits', 'panneau'];
+export const ORDRE_DECORS = [
+  'chemin', 'barriere', 'fleurs', 'buisson', 'arbre', 'noel', 'bonhomme', 'oeufs', 'citrouilles', 'automne', 'sapin', 'champignons', 'ruche', 'puits', 'panneau',
+  'banc', 'tulipes', 'pont', 'nenuphars', 'lampadaire', 'paves', 'haie', 'rosiers', 'muret', 'charrette', 'epouvantail', 'statue',
+  'topiaire', 'cerisier', 'pique', 'arche', 'kiosque', 'doree',
+];
+/** Les couleurs de toit : gratuites, on en change quand on veut. chapitre : quand elles arrivent. */
+export const TEINTES = {
+  '': { nom: 'D’origine', chapitre: 1, couleur: '#b4705a' },
+  bleu: { nom: 'Bleu ardoise', chapitre: 6, couleur: '#5b83ad' },
+  vert: { nom: 'Vert mousse', chapitre: 10, couleur: '#6d9150' },
+  corail: { nom: 'Corail', chapitre: 13, couleur: '#e0795c' },
+  lavande: { nom: 'Lavande', chapitre: 17, couleur: '#8d7bb8' },
+  or: { nom: 'Or', chapitre: 22, couleur: '#e6b83c' },
+};
+/** Les bâtiments dont le toit peut changer de couleur. */
+export const TEINTABLES = ['hameau', 'maison', 'ferme', 'village', 'port', 'chateau', 'moulin', 'marche', 'salon', 'theatre'];
 
 /** Aménagements du terrain : durée (minutes), coût, gain, et terrain obtenu. */
 export const AMENAGEMENTS = {
@@ -245,8 +350,21 @@ function ileRectangle(ext) {
 }
 
 export function etatVide() {
-  return { version: 3, active: 0, ressources: { bois: 0, pierre: 0, ble: 0 }, iles: ILES.map((_, n) => ileNeuve(n)) };
+  return { version: 3, active: 0, ressources: { bois: 0, pierre: 0, ble: 0 }, iles: ILES.map((_, n) => ileNeuve(n)), campagne: campagneNeuve() };
 }
+/** L'état de la campagne (voir campagne.js) : le chapitre en cours, ce qui a été compté, et le compte au début du chapitre. */
+export const campagneNeuve = () => ({ chapitre: 1, compteurs: {}, base: {}, livre: {}, jeux: {}, dernierJour: null });
+/** Une sauvegarde d'avant la campagne : elle commence au chapitre 1, mais garde tout ce qui était déjà ouvert. */
+function completer(e) {
+  while (e.iles.length < ILES.length) e.iles.push(ileNeuve(e.iles.length));
+  if (!e.campagne) {
+    e.campagne = campagneNeuve();
+    const b = beauteTotale(e);
+    if (b > 0) e.acquises = ILES.filter((ile, n) => b >= ile.seuil || Object.keys(e.iles[n].cases).length).length;
+  }
+  return e;
+}
+export const chapitre = (e) => e.campagne?.chapitre || 1;
 
 /** Anciennes dimensions des îles rectangulaires (versions 1 et 2). */
 const ANCIENNES = [{ l: 5, h: 4 }, { l: 6, h: 4 }, { l: 6, h: 5 }, { l: 7, h: 5 }];
@@ -258,6 +376,9 @@ const ANCIENNES = [{ l: 5, h: 4 }, { l: 6, h: 4 }, { l: 6, h: 5 }, { l: 7, h: 5 
  *   les autres gardent leur terre telle quelle (rien n'est perdu) et s'agrandiront case par case.
  */
 export function migrer(ancien, t) {
+  return completer(reprendre(ancien, t));
+}
+function reprendre(ancien, t) {
   if (ancien && ancien.version === 3) return ancien;
   if (ancien && ancien.version === 2) {
     const neuf = etatVide();
@@ -272,6 +393,7 @@ export function migrer(ancien, t) {
   }
   const e = etatVide();
   if (!ancien || !ancien.iles) return e;
+  delete e.campagne; // (completer() la crée, en gardant les îles déjà ouvertes)
   e.active = ancien.active || 0;
   ancien.iles.forEach((ile, n) => {
     if (!ILES[n] || !Object.keys(ile.cases || {}).length) return;
@@ -309,17 +431,38 @@ export const beauteTotale = (e) => e.iles.reduce((s, ile) => s + beauteIle(ile),
 // Mode développeur : tout est débloqué (réglé par l'écran de l'île).
 let toutOuvert = false;
 export const ouvrirTout = (oui) => { toutOuvert = Boolean(oui); };
-export const ilesOuvertes = (e) => (toutOuvert ? ILES.length : ILES.filter((ile) => beauteTotale(e) >= ile.seuil).length);
-export const estDebloque = (e, type) => toutOuvert || beauteTotale(e) >= ((BATIMENTS[type] || DECORS[type]).debloque || 0);
+export const toutEstOuvert = () => toutOuvert;
+export const ilesOuvertes = (e) => (toutOuvert ? ILES.length : Math.max(e.acquises || 1, ILES.filter((ile) => chapitre(e) >= ile.chapitre).length));
+export function estDebloque(e, type) {
+  const def = BATIMENTS[type] || DECORS[type];
+  return toutOuvert || (beauteTotale(e) >= (def.debloque || 0) && chapitre(e) >= (def.chapitre || 1));
+}
+export const teinteOuverte = (e, teinte) => toutOuvert || chapitre(e) >= TEINTES[teinte].chapitre;
+/** Repeint le toit d'un bâtiment (gratuit). */
+export function teindre(e, n, x, y, teinte) {
+  const c = e.iles[n].cases[cle(x, y)];
+  if (!c || !TEINTABLES.includes(c.type) || !TEINTES[teinte] || !teinteOuverte(e, teinte)) return false;
+  if (teinte) c.teinte = teinte; else delete c.teinte;
+  return true;
+}
+/** Victoires à un jeu (comptées par la campagne, partie après partie). */
+export const victoiresA = (e, jeu) => e.campagne?.compteurs[`gagner:${jeu}`] || 0;
+/**
+ * Ce qui manque, à part le prix, pour atteindre ce niveau : null si rien, sinon { chapitre } (les plans du
+ * Gardien) ou { jeu, victoires, faites } (les maisons de jeux).
+ */
+export function verrouNiveau(e, type, vers) {
+  if (toutOuvert) return null;
+  const def = BATIMENTS[type], ch = CHAPITRE_NIVEAU[vers];
+  if (ch && chapitre(e) < ch && !(type === 'village' || type === 'atelier' ? vers === 4 : false)) return { chapitre: ch };
+  if (def.jeu && victoiresA(e, def.jeu) < VICTOIRES_NIVEAU[vers - 1]) return { jeu: def.jeu, victoires: VICTOIRES_NIVEAU[vers - 1], faites: victoiresA(e, def.jeu) };
+  return null;
+}
 
+/** Le prochain seuil de beauté qui débloque quelque chose : { seuil, texte } ou null. */
 export function prochainPalier(e) {
-  const b = beauteTotale(e);
-  const paliers = [
-    ...ORDRE_BATIMENTS.map((t) => ({ seuil: BATIMENTS[t].debloque, texte: BATIMENTS[t].nom })),
-    ...ORDRE_DECORS.filter((t) => DECORS[t].debloque).map((t) => ({ seuil: DECORS[t].debloque, texte: DECORS[t].nom })),
-    ...ILES.slice(1).map((ile) => ({ seuil: ile.seuil, texte: ile.nom })),
-  ].filter((p) => p.seuil > b).sort((x, y) => x.seuil - y.seuil);
-  return paliers[0] || null;
+  const b = beauteTotale(e), p = paliers().find((x) => x.seuil > b);
+  return p ? { seuil: p.seuil, texte: p.nom } : null;
 }
 
 /** Points de beauté gagnés si l'on pose `type` en (x, y), voisins compris. */
@@ -392,11 +535,27 @@ export function engagerBatisseur(e, payerEtoiles) {
 export function peutPoser(ile, x, y, type) {
   if (ile.cases[cle(x, y)] || ile.travaux[cle(x, y)]) return false;
   if (BATIMENTS[type]?.cote) return estCote(ile, x, y);
-  if (!estTerre(ile, x, y) || terrainDe(ile, x, y) !== 'herbe') return false;
-  return true;
+  return estTerre(ile, x, y) && terrainDe(ile, x, y) === (DECORS[type]?.sur || 'herbe');
 }
 
-export const dureeChantier = (type, versNiveau) => BATIMENTS[type].duree * (1 + (versNiveau - 1) * 0.5) * MINUTE;
+/** Quelques minutes pour les premiers niveaux, puis de vrais grands travaux (qu'une partie gagnée fait avancer). */
+export function dureeChantier(type, versNiveau) {
+  const d = BATIMENTS[type].duree;
+  if (versNiveau === 5) return Math.max(30, d * 40) * MINUTE;
+  if (versNiveau === 4 && BATIMENTS[type].cout[3].etoiles >= 10 && type !== 'atelier') return Math.max(8, d * 12) * MINUTE;
+  return d * (1 + (versNiveau - 1) * 0.5) * MINUTE;
+}
+/** Une partie gagnée fait avancer les chantiers en cours. Renvoie le nombre de chantiers concernés. */
+export function avancerChantiers(e, minutes, t) {
+  let n = 0;
+  if (!(minutes > 0)) return 0;
+  for (const { n: i, cle: k, fin } of chantiers(e)) {
+    if (fin <= t) continue;
+    e.iles[i].cases[k].chantier.fin = Math.max(t, fin - minutes * MINUTE);
+    n++;
+  }
+  return n;
+}
 
 /** Pose un bâtiment : un chantier démarre. */
 /** Un bâtiment de ce type existe-t-il déjà (même en chantier) sur l'archipel ? */
@@ -407,6 +566,8 @@ export function construire(e, n, x, y, type, etoiles, payerEtoiles, t) {
   if (!estDebloque(e, type)) return { ok: false, raison: 'pas-debloque' };
   if (!peutPoser(ile, x, y, type)) return { ok: false, raison: 'case' };
   if (def.unique && dejaConstruit(e, type)) return { ok: false, raison: 'unique' };
+  const verrou = verrouNiveau(e, type, 1);
+  if (verrou) return { ok: false, raison: 'verrou', verrou };
   if (!batisseursLibres(e)) return { ok: false, raison: 'batisseurs' };
   if (!peutPayer(e, etoiles, def.cout[0])) return { ok: false, raison: 'cout', manque: manque(e, etoiles, def.cout[0]) };
   if (!payer(e, def.cout[0], payerEtoiles)) return { ok: false, raison: 'cout' };
@@ -422,6 +583,8 @@ export function ameliorer(e, n, x, y, etoiles, payerEtoiles, t) {
   if (!c || !BATIMENTS[c.type]) return { ok: false, raison: 'vide' };
   if (c.chantier) return { ok: false, raison: 'en-cours' };
   if (c.niveau >= niveauMax(c.type)) return { ok: false, raison: 'max' };
+  const verrou = verrouNiveau(e, c.type, c.niveau + 1);
+  if (verrou) return { ok: false, raison: 'verrou', verrou };
   if (!batisseursLibres(e)) return { ok: false, raison: 'batisseurs' };
   const cout = BATIMENTS[c.type].cout[c.niveau];
   if (!peutPayer(e, etoiles, cout)) return { ok: false, raison: 'cout', manque: manque(e, etoiles, cout) };
@@ -430,8 +593,9 @@ export function ameliorer(e, n, x, y, etoiles, payerEtoiles, t) {
   return { ok: true };
 }
 
-/** Finir tout de suite un chantier : 1 étoile par minute restante (au moins 1). */
-export const prixAcceleration = (c, t) => Math.max(1, Math.ceil((c.chantier.fin - t) / MINUTE));
+/** Finir tout de suite un chantier : 1 étoile par minute restante (au moins 1), puis 1 par tranche de 10 minutes. */
+const prixMinutes = (ms) => { const m = Math.max(1, Math.ceil(ms / MINUTE)); return m <= 10 ? m : 10 + Math.ceil((m - 10) / 10); };
+export const prixAcceleration = (c, t) => prixMinutes(c.chantier.fin - t);
 export function accelerer(e, n, x, y, payerEtoiles, t) {
   const c = e.iles[n].cases[cle(x, y)];
   if (!c?.chantier) return { ok: false };
@@ -444,7 +608,7 @@ export function accelerer(e, n, x, y, payerEtoiles, t) {
 export function prixFinir(ile, x, y, t) {
   const c = ile.cases[cle(x, y)], w = ile.travaux[cle(x, y)];
   if (c?.chantier) return prixAcceleration(c, t);
-  if (w) return Math.max(1, Math.ceil((w.fin - t) / MINUTE));
+  if (w) return prixMinutes(w.fin - t);
   return null;
 }
 /** Finit tout de suite un chantier ou un aménagement (le résultat arrive au prochain `actualiser`). */
@@ -574,18 +738,31 @@ export function paliers() {
   return [
     ...ORDRE_BATIMENTS.filter((t) => BATIMENTS[t].debloque).map((t) => ({ seuil: BATIMENTS[t].debloque, genre: 'batiment', type: t, nom: BATIMENTS[t].nom })),
     ...ORDRE_DECORS.filter((t) => DECORS[t].debloque).map((t) => ({ seuil: DECORS[t].debloque, genre: 'decor', type: t, nom: DECORS[t].nom })),
-    ...ILES.slice(1).map((ile, i) => ({ seuil: ile.seuil, genre: 'ile', type: i + 1, nom: ile.nom })),
   ].sort((a, b) => a.seuil - b.seuil);
+}
+/** Les niveaux de l'île : de plus en plus espacés, bien au-delà des derniers bâtiments à débloquer. */
+export const SEUILS_NIVEAU = [
+  5, 10, 15, 20, 30, 50, 75, 100, 130, 165, 200, 240, 285, 335, 390, 450, 520, 600, 690, 790, 900, 1020, 1150, 1290, 1440, 1600, 1800, 2000, 2250, 2500,
+];
+/** Un niveau de plus, c'est un cadeau : { niveau, etoiles }, une fois par niveau. Null s'il n'y a rien de neuf. */
+export function cadeauNiveau(e) {
+  const n = niveauIle(e);
+  if (e.niveauVu === undefined) { e.niveauVu = n; return null; }
+  if (n <= e.niveauVu) return null;
+  let etoiles = 0;
+  for (let k = e.niveauVu + 1; k <= n; k++) etoiles += 2 + Math.floor(k / 3);
+  e.niveauVu = n;
+  return { niveau: n, etoiles };
 }
 /** Le niveau de l'île : 1 au départ, +1 à chaque seuil de beauté franchi. */
 export function niveauIle(e) {
   const b = beauteTotale(e);
-  return 1 + [...new Set(paliers().map((p) => p.seuil))].filter((s) => s <= b).length;
+  return 1 + SEUILS_NIVEAU.filter((s) => s <= b).length;
 }
 /** Où en est-on entre deux seuils : { niveau, beaute, de, vers (null au maximum) }. */
 export function progressionIle(e) {
   const b = beauteTotale(e);
-  const seuils = [0, ...new Set(paliers().map((p) => p.seuil))];
+  const seuils = [0, ...SEUILS_NIVEAU];
   const vers = seuils.find((s) => s > b) ?? null;
   const de = [...seuils].reverse().find((s) => s <= b) ?? 0;
   return { niveau: niveauIle(e), beaute: b, de, vers };
@@ -794,4 +971,17 @@ export function actualiser(e, t) {
   const tresor = actualiserTresor(e, t);
   if (tresor) evenements.push(tresor);
   return evenements;
+}
+
+// ---------- Le troc avec les bateaux de passage ----------
+
+/** On donne 3 d'une ressource pour 1 d'une autre : on n'est jamais bloqué faute de pierre ou de blé. */
+export const TAUX_TROC = 3;
+/** Combien on peut recevoir au plus en échangeant tout `de`. */
+export const trocMax = (e, de) => Math.floor((e.ressources[de] || 0) / TAUX_TROC);
+export function troquer(e, de, vers, n) {
+  if (de === vers || !RESSOURCES.includes(de) || !RESSOURCES.includes(vers) || !(n > 0) || n > trocMax(e, de)) return false;
+  e.ressources[de] -= n * TAUX_TROC;
+  e.ressources[vers] += n;
+  return true;
 }

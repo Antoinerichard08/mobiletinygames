@@ -1,0 +1,62 @@
+// Le décor de l'île (rangées 7 à 10 de sprites.png), dans la palette du pack et sans contour noir.
+/** Un arbre rond : ombre en bas à gauche, soleil en haut à droite, comme les pins du pack. */
+function arbreRond(g, [ombre, moyen, clair], fruits = null) {
+  g.rect(7, 11, 2, 5, 'f').rect(8, 11, 1, 5, 'j');
+  g.ellipse(8, 6.5, 6, 5.6, ombre).ellipse(8.6, 6, 5, 4.6, moyen).ellipse(9.8, 4.6, 2.8, 2.4, clair);
+  if (fruits) for (const [x, y] of [[4, 6], [7, 3], [11, 7], [8, 9], [12, 4], [5, 9]]) g.point(x, y, fruits);
+}
+
+export const DECOR = {
+  // rangée 7 : le décor d'origine, redessiné
+  automne: [0, 7, (g) => arbreRond(g, ['#a8551e', '#d38c35', '#e9b04a'])],
+  sapin: [1, 7, (g) => g.motif(2, 0, ['.....b......', '....bbd.....', '....bdd.....', '...bbddd....', '..bbbbddd...', '....bbdd....', '...bbbddd...', '..bbbbdddd..', '.bbbbbbdddd.', '...bbbddd...', '..bbbbdddd..', '.bbbbbbdddd.', 'bbbbbbbbdddd', '.....fj.....', '.....fj.....'])],
+  arbre: [2, 7, (g) => arbreRond(g, ['b', 'd', 'H'])],
+  buisson: [3, 7, (g) => g.ellipse(5.5, 11, 4, 3.4, 'b').ellipse(10.5, 11, 4, 3.6, 'b').ellipse(8, 9.5, 4.4, 4, 'd').ellipse(9.4, 8.2, 2.2, 1.6, 'H').point(5, 10, 'R').point(8, 12, 'v').point(12, 10, 'R')],
+  champignons: [4, 7, (g) => g.motif(2, 5, ['..XXx....', '.XxvxX...', 'XvxxxxX..', '..uV..xx.', '..uV.Xxvx', '..uV..uV.', '......uV.'])],
+  ruche: [5, 7, (g) => g.motif(3, 3, ['...ys.....', '..yyss....', '.eeeeee...', '.yyysss...', 'eeeeeeee..', 'yyygssss..', 'eeeggeee..', '.yyysss...', '.f....f...']).point(13, 5, 'Y').point(12, 9, 'Y').point(2, 4, 'Y')],
+  puits: [6, 7, (g) => g.motif(2, 1, ['.....ww.....', '...ccaaaa...', '..ccccaaaa..', '.cccccaaaaa.', '..f......j..', '..f..V...j..', '..f..V...j..', '..f.zzz..j..', '.llllllllll.', '.lqDDDDDDql.', '.pnnlnnlnnl.', '.ponnlnnlnl.', '..pppnnnnl..'])],
+  panneau: [7, 7, (g) => g.motif(2, 3, ['eyyyyyyyyy..', 'eytytyytyyy.', 'eyyyyyyyyy..', '.....fj.....', '..yyyyyyyye.', '.yytyytytye.', '..yyyyyyyye.', '.....fj.....', '.....fj.....', '....dfjd....'])],
+
+  // rangée 8 : ce qui se découvre au fil des chapitres
+  banc: [0, 8, (g) => g.motif(2, 6, ['eyyyyyyyyyye', 'f..........f', 'eyyyyyyyyyye', 'zttttttttttz', 'f..........f', 'f..........f'])],
+  lampadaire: [1, 8, (g) => g.motif(5, 0, ['..q..', '.qqq.', '.YYY.', '.YvY.', '.OYO.', '..q..', '..q..', '..q..', '..q..', '..q..', '..q..', '..q..', '..q..', '.qqq.', 'nnnnn'])],
+  rosiers: [2, 8, (g) => { g.ellipse(8, 9.5, 6.4, 5, 'b').ellipse(8.6, 9, 5.4, 4.2, 'd'); for (const [x, y, c] of [[4, 8, 'M'], [8, 6, 'R'], [11, 9, 'M'], [7, 11, 'v'], [12, 6, 'R'], [4, 11, 'R'], [10, 12, 'M']]) g.rect(x, y, 2, 2, c).point(x + 1, y, 'v'); }],
+  tulipes: [3, 8, (g) => { g.rect(1, 6, 14, 9, 'f').rect(2, 7, 12, 7, 'i'); [0, 1, 2].forEach((j) => { for (let i = 0; i < 6; i++) g.point(3 + i * 2, 6 + j * 3 - 1, 'xYPRvO'[(i + j * 2) % 6]).point(3 + i * 2, 6 + j * 3, 'xYPRvO'[(i + j * 2) % 6]).point(3 + i * 2, 7 + j * 3, 'H'); }); }],
+  statue: [4, 8, (g) => g.motif(4, 0, ['...ll...', '..plll..', '...ll...', '..pnll..', '.pnnnll.', '.p.nl.l.', '...nl...', '..pnll..', '..pnll..', '.oooooo.', '.pnnnll.', '.pnnnll.', 'ppnnnlll', 'oooooooo'])],
+  cerisier: [5, 8, (g) => { arbreRond(g, ['#b8607e', '#e39ab0', '#f6c9d4'], '#ffffff'); g.point(2, 14, '#f6c9d4').point(12, 15, '#f6c9d4').point(4, 13, '#e39ab0'); }],
+  topiaire: [6, 8, (g) => g.ellipse(8, 3, 2.4, 2.2, 'b').ellipse(8.5, 2.7, 1.7, 1.6, 'H').rect(8, 5, 1, 1, 'f').ellipse(8, 7.5, 3.2, 2.6, 'b').ellipse(8.6, 7.2, 2.4, 2, 'H').rect(8, 10, 1, 2, 'f').motif(5, 12, ['kaaaak', '.kaak.', '.kkkk.'])],
+  arche: [7, 8, (g) => { g.ellipse(8, 8, 7.4, 7.6, 'd').ellipse(8, 9.2, 4.6, 6, 'G'); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const [r, v, b] = g.lire(x, y); if ((r === 0x32 && v === 0x8c && b === 0x19) || (y > 7 && x > 3 && x < 12)) g.vider(x, y); } g.rect(1, 8, 3, 8, 'd').rect(12, 8, 3, 8, 'd').rect(2, 8, 1, 8, 'f').rect(13, 8, 1, 8, 'f'); for (const [x, y, c] of [[2, 5, 'R'], [4, 2, 'v'], [7, 1, 'R'], [10, 1, 'M'], [12, 4, 'v'], [1, 9, 'v'], [3, 12, 'R'], [14, 10, 'R'], [12, 13, 'v'], [13, 7, 'M']]) g.point(x, y, c).point(x + 1, y, c); }],
+  charrette: [8, 8, (g) => g.motif(1, 5, ['..R.Y.v.P.R...', '.dRdYdvdPdRd..', '.eyyyyyyyyyye.', '.zttttttttttzf', '.ztettettettzf', '..zzzzzzzzzz.f', '..gfg....gfg..', '..fif....fif..', '..gfg....gfg..'])],
+  epouvantail: [9, 8, (g) => g.motif(2, 1, ['....sss.....', '...rrrrr....', '..sssssss...', '....uVu.....', '....uuu.....', 'j..SSSSS..j.', 'jjSSSSSSSjj.', '...SSYSS....', '...SSSSS....', '...eeeee....', '...e.f.e....', '.....f......', '.....f......', '....dfd.....'])],
+  nenuphars: [10, 8, (g) => { for (const [x, y, c] of [[4, 6, 'R'], [10, 4, null], [9, 10, 'v'], [4, 11, null]]) { g.ellipse(x + 1, y + 0.6, 2.6, 1.7, 'b').ellipse(x + 1.3, y + 0.3, 2, 1.2, 'H'); if (c) g.motif(x, y - 2, ['.1.', '1Y1', '.1.'], { 1: c === 'R' ? '#e39ab0' : '#ffffff' }); } }],
+  pont: [11, 8, (g) => { for (let x = 0; x < 16; x++) g.rect(x, 3, 1, 10, x % 4 === 3 ? 'z' : x % 4 === 1 ? 'y' : 't'); g.rect(0, 2, 16, 1, 'j').rect(0, 3, 16, 1, 'f').rect(0, 12, 16, 1, 'j').rect(0, 13, 16, 1, 'f'); for (const x of [1, 7, 13]) g.rect(x, 0, 2, 3, 'f').rect(x, 10, 2, 4, 'f').point(x + 1, 0, 'j').point(x + 1, 10, 'j'); }],
+  pontVertical: [12, 8, (g) => { for (let y = 0; y < 16; y++) g.rect(3, y, 10, 1, y % 4 === 3 ? 'z' : y % 4 === 1 ? 'y' : 't'); g.rect(2, 0, 1, 16, 'f').rect(3, 0, 1, 16, 'j').rect(12, 0, 1, 16, 'j').rect(13, 0, 1, 16, 'f'); for (const y of [1, 7, 13]) g.rect(1, y, 3, 2, 'f').rect(12, y, 3, 2, 'f').rect(1, y, 3, 1, 'j').rect(12, y, 3, 1, 'j'); }],
+  kiosque: [13, 8, (g) => g.motif(1, 0, ['......YO......', '.....cwaa.....', '...cccwaaaa...', '.ccccccaaaaaa.', '.uVuVuVuVuVuV.', '..v...v...v...', '..v...v...v...', '..v...v...v...', '.vvvvvvvvvvvv.', '.vVvVvVvVvVvV.', '.lllllllllllll', '.nnnnnnnnnnnnn'])],
+  doree: [14, 8, (g) => g.motif(4, 0, ['...YY...', '..OYvY..', '...YY...', '..OYYY..', '.OOYYYY.', '.O.YY.Y.', '...YY...', '..OYYY..', '..OYYY..', '.oooooo.', '.uVuuvv.', '.uVuuvv.', 'uVVuuvvv', 'llllllll'])],
+  pique: [15, 8, (g) => { for (let j = 0; j < 9; j++) for (let i = 0; i < 13; i++) g.point(1 + i, 6 + j, ((i >> 1) + (j >> 1)) % 2 ? 'M' : 'u'); g.motif(4, 7, ['.f.f.f.', 'ytytyty', 'eyeyeye', '.eeeee.']).point(11, 12, 'Y').point(12, 12, 'Y'); }],
+
+  // rangée 9 : saisons, petites bêtes, ailes du moulin
+  bonhomme: [0, 9, (g) => g.ellipse(8, 11.5, 4.6, 4, '#dfe9f7').ellipse(8.4, 11, 4, 3.6, 'v').ellipse(8, 5.5, 3, 2.8, '#dfe9f7').ellipse(8.3, 5.2, 2.6, 2.4, 'v').motif(5, 0, ['.qqqq.', '.qqqq.', 'qqqqqq']).point(7, 5, 'K').point(10, 5, 'K').point(8, 6, 'y').point(9, 6, 'y').rect(5, 8, 7, 1, 'M').rect(10, 9, 1, 3, 'M').point(8, 11, 'K').point(8, 13, 'K').motif(1, 8, ['f..', '.f.', '..f']).motif(13, 8, ['..f', '.f.', 'f..'])],
+  noel: [1, 9, (g) => { DECOR.sapin[2](g); for (const [x, y, c] of [[6, 3, 'x'], [9, 4, 'Y'], [5, 7, 'S'], [8, 8, 'x'], [11, 8, 'P'], [4, 11, 'Y'], [7, 11, 'R'], [10, 12, 'x'], [12, 12, 'Y'], [3, 12, 'x']]) g.point(x, y, c); g.motif(6, 0, ['.Y.', 'YYY']).rect(2, 14, 3, 2, 'M').rect(3, 14, 1, 2, 'Y').rect(11, 14, 3, 2, 'S').rect(12, 14, 1, 2, 'v'); }],
+  citrouilles: [2, 9, (g) => { for (const [x, y, r] of [[5.5, 10, 4], [11.5, 12, 2.8]]) g.ellipse(x, y, r, r * 0.8, '#b5591e').ellipse(x + 0.5, y - 0.3, r - 0.8, r * 0.64, '#e0801f').rect(Math.round(x) - 1, Math.round(y - r * 0.8) - 1, 1, 2, 'b').rect(Math.round(x - 1), Math.round(y - r * 0.5), 1, Math.round(r), '#b5591e'); }],
+  oeufs: [3, 9, (g) => { for (const [x, y, c, d] of [[3, 7, 'R', 'v'], [8, 5, 'Y', 'M'], [11, 10, 'S', 'v'], [5, 12, 'P', 'Y']]) g.motif(x, y, ['.1.', '111', '222', '111', '.1.'], { 1: { R: '#e39ab0', Y: '#ffd84a', S: '#7fa3c7', P: '#b3a3d6' }[c], 2: d === 'v' ? '#ffffff' : d === 'M' ? '#c9452f' : '#ffd84a' }); g.motif(0, 13, ['H..H..H..H..H..H', 'dHdHdHdHdHdHdHdH']); }],
+  papillon: [4, 9, (g) => g.motif(5, 6, ['R.K.R', 'RRKRR', '.RKR.'])],
+  papillon2: [5, 9, (g) => g.motif(6, 6, ['RKR', 'RKR', '.K.'])],
+  chat: [6, 9, (g) => g.motif(3, 7, ['O........', 'O....O.O.', 'O....OOO.', '.OOOOOKOK', '.OvOOOOvO', '.O.O.O.O.', '.v.v.v.v.'])],
+  chat2: [7, 9, (g) => g.motif(3, 7, ['.O.......', 'O....O.O.', 'O....OOO.', '.OOOOOKOK', '.OvOOOOvO', '..OO..OO.', '..vv..vv.'])],
+  ailes: [8, 9, (g) => { for (let i = 1; i <= 7; i++) { g.point(8, 8 - i, 'f').point(8, 8 + i, 'f').point(8 - i, 8, 'f').point(8 + i, 8, 'f'); if (i > 1) g.rect(9, 8 - i, 2, 1, i % 2 ? 'u' : 'V').rect(6, 8 + i, 2, 1, i % 2 ? 'u' : 'V').rect(8 - i, 6, 1, 2, i % 2 ? 'u' : 'V').rect(8 + i, 9, 1, 2, i % 2 ? 'u' : 'V'); } g.point(8, 8, 'g'); }],
+  ailes2: [9, 9, (g) => { for (let i = 1; i <= 5; i++) { for (const [a, b] of [[1, -1], [1, 1], [-1, 1], [-1, -1]]) { g.point(8 + a * i, 8 + b * i, 'f'); if (i > 1) { g.point(8 + a * i - b, 8 + b * i + a, 'u').point(8 + a * i - b + (a - b) / 2, 8 + b * i + a + (a + b) / 2, 'V'); } } } g.point(8, 8, 'g'); }],
+
+  // rangée 10 : les arbres et les rochers un par un (la forêt se compose, chaque case est différente)
+  pinA: [0, 10, (g) => g.copier(5 * 16 + 2, 16, 6, 8, 5, 8)],
+  pinB: [1, 10, (g) => g.copier(5 * 16 + 10, 16 + 3, 5, 9, 6, 7)],
+  pinC: [2, 10, (g) => g.copier(5 * 16 + 1, 16 + 8, 3, 6, 7, 10)],
+  pinD: [3, 10, (g) => g.copier(5 * 16 + 5, 16 + 8, 5, 8, 6, 8)],
+  rocher: [4, 10, (g) => g.copier(6 * 16, 16, 7, 9, 4, 7)],
+  rocher2: [5, 10, (g) => g.copier(6 * 16 + 9, 16 + 3, 7, 11, 4, 5)],
+  flammes: [6, 10, (g) => g.motif(5, 5, ['..Y..', '.YvY.', 'OYYYO', '.OOO.'])],
+};
+
+export function dessinerDecor(planche) {
+  for (const [c, r, f] of Object.values(DECOR)) f(planche.case(c, r));
+}

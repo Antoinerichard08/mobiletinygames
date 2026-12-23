@@ -132,6 +132,7 @@ function afficherAccueil() {
   const faites = missions.filter((x) => x.faite).length;
   const monIle = apercuIle();
   const nouvelles = [
+    monIle.chapitrePret ? 'Rose vous attend !' : '',
     monIle.bouteille ? 'Une bouteille sur la plage !' : '',
     monIle.aRamasser ? `${monIle.aRamasser} à ramasser` : '',
     monIle.chantiers ? `${monIle.chantiers} chantier${monIle.chantiers > 1 ? 's' : ''} en cours` : '',
@@ -157,7 +158,7 @@ function afficherAccueil() {
         <span class="ile-heros-texte">
           <span class="t-name">Mon île</span>
           <span class="t-desc">Niveau ${monIle.niveau} · beauté ${monIle.beaute} · ${soldeTexte()} ★ à dépenser</span>
-          ${nouvelles.length ? `<span class="ile-heros-nouvelles">${nouvelles.map((x) => `<span>${x}</span>`).join('')}</span>` : '<span class="t-desc">Construisez, récoltez, agrandissez votre île.</span>'}
+          ${nouvelles.length ? `<span class="ile-heros-nouvelles">${nouvelles.map((x) => `<span>${x}</span>`).join('')}</span>` : `<span class="t-desc">${monIle.chapitre || 'Construisez, récoltez, agrandissez votre île.'}</span>`}
           <span class="ile-heros-bouton">Aller sur mon île</span>
         </span>
       </button>

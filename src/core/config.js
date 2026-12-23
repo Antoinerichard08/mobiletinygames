@@ -5,10 +5,10 @@
 import { lire, ecrire } from './stockage.js';
 
 /**
- * POUR LE MOMENT, le mode développeur est TOUJOURS actif, sur tous les téléphones (tests plus faciles) :
- * « ?dev=0 » n'y change rien. Mettre false pour revenir à la normale. Les tests Node restent en mode normal.
+ * Mettre true pour que le mode développeur soit TOUJOURS actif, sur tous les téléphones (tests plus faciles).
+ * Attention : tout y est ouvert et gratuit, l'histoire de l'île (six mois de jeu) n'a alors plus de sens.
  */
-export const DEV_TOUJOURS = true;
+export const DEV_TOUJOURS = false;
 
 export function modeDev() {
   if (DEV_TOUJOURS && typeof document !== 'undefined') return true;

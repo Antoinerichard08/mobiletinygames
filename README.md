@@ -59,10 +59,21 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
   - Des **buissons** et des **cailloux** repoussent de temps en temps : touchez-les pour les enlever (un peu de bois
     ou de pierre en plus). Perdue sur la mer ? Touchez le **nom de l'île** en haut : on revient au centre.
   - **Jouer** (en bas à gauche) ouvre les jeux ; après la partie, on revient directement sur l'île.
-  - L'ampoule 💡 : Rose, la voisine, donne un **conseil** et montre où toucher.
+  - **Rose**, la voisine, vous guide : touchez son portrait (en bas à gauche) pour savoir quoi faire, ouvrir son
+    **carnet** ou poser une question. Au début, elle montre chaque geste, un par un.
+  - **L'histoire du Grand Phare** : 26 chapitres pour rallumer le phare du rocher voisin. Chaque chapitre demande un peu
+    de tout : bâtir, relier des chemins, donner des matériaux, gagner aux autres jeux, avancer dans l'Aventure…
+    Un jeu ne plaît pas ? « Un autre jeu » le remplace. En jouant régulièrement, il faut **environ six mois** pour tout
+    finir ; rien ne se perd si l'on s'absente.
+  - Les bâtiments ont **5 niveaux**, et changent d'allure à chaque fois. Les maisons de jeux (bibliothèque pour le
+    Sudoku, salon de thé pour le Solitaire…) grandissent avec vos victoires et rapportent des étoiles.
+  - **Chemins, pavés, haies, barrières, murets et étangs se relient tout seuls** quand on les pose côte à côte.
+  - Touchez un bâtiment puis **Couleur** pour repeindre son toit. Dans « Construire », « L'île » : le **troc** avec les
+    bateaux, et la **saison** (celle du calendrier, ou votre préférée). Le soir, les fenêtres s'allument.
+  - Chaque partie gagnée fait avancer les **chantiers** en cours de 30 minutes.
   - **Agrandir** : dans « Construire », onglet « L'île ». Les cases d'eau au bord de l'île sont marquées d'un « + » :
     touchez-en une, puis la coche ✓. Elle sort de l'eau, en herbe. Une case à la fois, comme on veut.
-  - Une île très belle en fait apparaître une nouvelle, cachée jusque-là dans les nuages !
+  - Quatre autres îles sortent de la brume au fil des chapitres.
 - **Bulles** : posez le doigt là où vous voulez envoyer la bulle (une ligne pointillée montre le début du chemin,
   de plus en plus courte au fil des niveaux ; « Ligne de visée : longue » dans la pause la rallonge), levez-le pour tirer.
   Trois bulles de la même couleur éclatent, et tout ce qui ne tient plus tombe. Chaque couleur a son symbole
@@ -108,7 +119,10 @@ src/core/                                 outils, stockage, dialogues, animation
                                           icones.js, chrono.js (temps de jeu, records)
 src/styles/                               base.css (toute l'appli), jeu.css (Sudoku, Solitaire, Dames)
 src/progression/                          Aventure : niveaux.js (carte, rythme quotidien), missions.js, carte.js (écran)
-src/ile/                                  Mon île (plein écran) : regles.js (règles, temps réel ; testé), conseil.js (le guide),
+src/ile/                                  Mon île (plein écran) : regles.js (règles, temps réel ; testé), conseil.js (le conseil du moment),
+                                          campagne.js (les 26 chapitres ; testé), rose.js (Rose, son carnet, l'aide), journal.js
+                                          (ce que les autres jeux font avancer), saisons.js, raccords.js (tuiles qui se
+                                          joignent), peintre.js (images des cases, sol des îles),
                                           plan.js (l'archipel), camera.js, gestes.js, monde.js (rendu canvas),
                                           vie.js (habitants, animaux, bateaux), index.js (écran et interface)
 src/games/<jeu>/index.js                  affichage et commandes du jeu
@@ -160,9 +174,9 @@ Le réglage est **mémorisé sur ce téléphone seulement** (les autres ne sont 
 le bouton « Quitter ce mode » du bandeau de l'accueil, ou `?dev=0` dans l'adresse. Les vraies étoiles gagnées
 entre-temps sont conservées, tout comme les vraies ressources de l'île ; les puzzles du mode développeur sont rangés à part.
 
-> **Pour le moment, ce mode est toujours actif**, sur tous les téléphones (`DEV_TOUJOURS` dans `src/core/config.js`) :
-> `?dev=0` n'y change rien et le bouton « Quitter ce mode » est masqué. Pour revenir à la normale pour tout le monde :
-> mettre `false`, puis publier une nouvelle version.
+> Pour l'activer d'office sur tous les téléphones pendant des essais : `DEV_TOUJOURS = true` dans `src/core/config.js`,
+> puis publier une nouvelle version. À remettre à `false` ensuite : tout étant ouvert et gratuit, l'histoire de l'île
+> n'a plus de sens dans ce mode.
 
 ### Lancer les tests
 
@@ -253,6 +267,11 @@ une appli légère, rapide sur un vieux téléphone et sous licence MIT, leurs t
   et compose chaque case de côte selon ses voisines (256 combinaisons, mises en cache). On agrandit case par case,
   jusqu'à 5 cases de part et d'autre du centre de départ (10 × 8 au plus) ; le prix monte doucement avec la taille.
   Les anciennes îles déjà construites gardent leur terre ; les îles vierges prennent la nouvelle forme.
+- **Mon île, raccords** : chemins, pavés, étangs, prairies, lagon et écume utilisent une « double grille » (tuile décalée
+  d'une demi-case, choisie d'après les quatre cases voisines ; 15 dessins). La disposition des planches est celle de
+  SpriteCook : une planche 4 × 4 de 64 × 64 px générée là-bas peut remplacer `assets/ile/chemin.png` telle quelle.
+- **Mon île, rythme** : `tests/campagne.test.js` fait jouer une joueuse simulée avec les vraies règles (6 jours sur 7,
+  4 parties par jour) et vérifie qu'elle finit en 165 à 215 jours. À relancer après tout changement de prix ou de but.
 - **Mon île, ressources** : production calculée à partir de l'heure (horodatages), donc aussi appli fermée,
   avec un plafond par bâtiment pour que rien ne se perde ni ne presse.
 
@@ -339,8 +358,10 @@ avec un message qui renvoie ici.
 npm run sprites
 ```
 
-Redessine `assets/ile/sprites.png` (habitants, animaux, chantiers, décor) à partir de `assets/ile/tuiles.png`
-et `design/kenney-tiny-town.png`. Les emplacements sont repris dans `src/core/tuiles.js` (constante `S`).
+Redessine toutes les planches de `assets/ile` (sauf `tuiles.png`) à partir de `assets/ile/tuiles.png` et
+`design/kenney-tiny-town.png` : `sprites.png` (habitants, animaux, décor), `batiments.png` (18 bâtiments × 5 niveaux) et
+ses variantes de toits, `batiments-neige.png`, les raccords, `phare.png` (9 étapes) et `rose.png` (6 expressions).
+Les dessins sont dans `scripts/pixels/`, leurs emplacements dans `src/core/tuiles.js` (constantes `S` et `BATIS`).
 
 ### Icônes
 

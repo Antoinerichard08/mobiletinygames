@@ -2,78 +2,38 @@
 // les chantiers et leurs minuteurs, les récoltes à ramasser, le bâtiment qu'on est en train de poser…
 // Tout est dessiné à chaque image, à partir de l'état du jeu (regles.js), de la caméra et de la vie (vie.js).
 // Graphismes : « Tiny Islands » (Majadroid, CC0), « Tiny Town » (Kenney, CC0), le reste dessiné pour l'appli.
-import { T, S, tuileBatiment } from '../core/tuiles.js';
-import { BATIMENTS, DECORS, ILES, cle, coord, terrainDe, estTerre, stock, plafond, casesAchetables } from './regles.js';
-import { origine, rectIle } from './plan.js';
-import { creerCotes, masqueCote } from './cote.js';
+import { T, S } from '../core/tuiles.js';
+import { BATIMENTS, ILES, cle, coord, stock, plafond, casesAchetables } from './regles.js';
+import { origine, rectIle, ROCHER } from './plan.js';
+import { hash, imageCase, imageType, morceaux, moyeu, chargerPlanches, peindreSol, signatureSol, MARGE } from './peintre.js';
+
+export { imageCase, imageType };
 
 const POLICE = '"Atkinson Hyperlegible", system-ui, sans-serif';
 const ICONES = { bois: T.icones.bois, pierre: T.icones.pierre, ble: T.icones.ble };
 const DUREES = { pose: 0.5, fini: 0.7, retire: 0.35, terre: 0.6, choisi: 0.35 };
 
-/** Image d'une case : { f: 't' (Tiny Islands) | 's' (sprites), c: [col, rang], echafaudage? }. */
-export function imageCase(ile, x, y, t) {
-  const k = cle(x, y), c = ile.cases[k], w = ile.travaux[k], terrain = terrainDe(ile, x, y);
-  if (c) {
-    if (c.niveau === 0 && c.chantier) {
-      if (BATIMENTS[c.type]?.cote) return { f: 't', c: tuileBatiment(c.type, 1), echafaudage: true };
-      const p = (t - c.chantier.debut) / (c.chantier.fin - c.chantier.debut);
-      return { f: 's', c: S.chantier[Math.min(2, Math.max(0, Math.floor(p * 3)))] };
-    }
-    const niveau = Math.max(1, c.niveau);
-    let img;
-    if (DECORS[c.type]) img = { f: 's', c: S.decor[c.type] || S.fleurs };
-    else if (c.type === 'carriere') img = { f: 's', c: S.carriere[niveau - 1] };
-    else if (c.type === 'atelier') img = { f: 's', c: S.atelier[Math.min(4, niveau) - 1] };
-    else img = { f: 't', c: tuileBatiment(c.type, niveau) };
-    if (c.chantier) img.echafaudage = true;
-    return img;
-  }
-  if (w) return { f: 's', c: { abattre: S.souche, casser: S.gravats, planter: S.pousse, creuser: S.chantier[0], combler: S.chantier[0], debroussailler: S.souche, cailloux: S.chantier[0] }[w.action] };
-  if (terrain === 'foret') return { f: 't', c: T.foret };
-  if (terrain === 'montagne') return { f: 't', c: T.montagne };
-  if (terrain === 'etang') return { f: 's', c: S.etang };
-  if (terrain === 'buisson') return { f: 's', c: S.broussailles };
-  if (terrain === 'caillou') return { f: 's', c: S.gravats };
-  if (terrain === 'herbe') return { f: 't', c: T.herbe };
-  // la mer : la côte se compose selon la terre voisine (voir cote.js)
-  return { f: 't', c: T.eau, eau: true, masque: masqueCote((dx, dy) => estTerre(ile, x + dx, y + dy)) };
-}
-
-/** Image d'un type de bâtiment ou de décor (pour les fantômes et la boutique). */
-export function imageType(type, niveau = 1) {
-  if (DECORS[type]) return { f: 's', c: S.decor[type] || S.fleurs };
-  if (type === 'carriere') return { f: 's', c: S.carriere[Math.min(3, niveau) - 1] };
-  if (type === 'atelier') return { f: 's', c: S.atelier[Math.min(4, niveau) - 1] };
-  return { f: 't', c: tuileBatiment(type, niveau) };
-}
-
 /** Une beauté gagnée ou perdue, écrite pour être lue d'un coup d'œil : +2, −1, 0. */
 const signe = (g) => (g > 0 ? `+${g}` : g < 0 ? `−${-g}` : '0');
-const hash = (i, j) => { let h = Math.imul(i, 374761393) + Math.imul(j, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const duree = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
+  if (s >= 3600) return `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}`;
   return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s} s`;
 };
 
+/** Le rocher du Grand Phare : une petite île à part, où l'on ne construit pas. */
+const ILOT = (() => {
+  const terre = {};
+  for (let y = 0; y < ROCHER.h; y++) for (let x = 0; x < ROCHER.l; x++) terre[cle(x, y)] = 1;
+  return { terre, terrain: {}, cases: {}, travaux: {}, ext: { x0: 0, y0: 0, x1: ROCHER.l - 1, y1: ROCHER.h - 1 } };
+})();
+
 export function creerRendu(toile) {
   const ctx = toile.getContext('2d');
-  const images = { t: new Image(), s: new Image() };
-  images.t.src = new URL('../../assets/ile/tuiles.png', import.meta.url).href;
-  images.s.src = new URL('../../assets/ile/sprites.png', import.meta.url).href;
-  const pret = Promise.all(Object.values(images).map((im) => (im.decode ? im.decode().catch(() => {}) : Promise.resolve())));
-  let mer = '#639bff';
-  let cotes = () => null;
-  pret.then(() => {
-    try { cotes = creerCotes(images.t); } catch { /* sans côtes : la mer touche l'herbe */ }
-    try { // la couleur exacte de la mer de Tiny Islands
-      const c = document.createElement('canvas'); c.width = c.height = 1;
-      const g = c.getContext('2d');
-      g.drawImage(images.t, T.eau[0] * 16 + 8, T.eau[1] * 16 + 8, 1, 1, 0, 0, 1, 1);
-      const [r, v, b] = g.getImageData(0, 0, 1, 1).data;
-      mer = `rgb(${r}, ${v}, ${b})`;
-    } catch { /* garde la couleur par défaut */ }
-  });
+  const planches = chargerPlanches();
+  const pret = planches.pret;
+  const mer = '#639bff'; // la couleur exacte de la mer de Tiny Islands
+  let tenue = null; // les planches aux couleurs de la saison
 
   let dpr = 1, L = 0, H = 0;
   const effets = { pops: new Map(), textes: [], particules: [], devoiles: new Map() };
@@ -95,27 +55,24 @@ export function creerRendu(toile) {
   const Y = (wy) => Math.round(((wy - cam.y) * cam.z + cam.h / 2) * dpr);
   const Z = () => cam.z * dpr;
 
-  function image(img, x0, y0, x1, y1, alpha = 1) {
-    const src = img.f === 's' ? images.s : images.t;
-    if (!src.complete || !src.naturalWidth) return;
-    if (alpha !== 1) ctx.globalAlpha = alpha;
-    ctx.drawImage(src, img.c[0] * 16, img.c[1] * 16, 16, 16, x0, y0, x1 - x0, y1 - y0);
-    if (alpha !== 1) ctx.globalAlpha = 1;
+  const visible = (wx, wy) => !(X(wx + 2) < 0 || Y(wy + 2) < 0 || X(wx - 1) > toile.width || Y(wy - 1) > toile.height);
+  /** Une image simple (16 × 16), étirée dans un rectangle de l'écran. */
+  function image(img, x0, y0, x1, y1) {
+    ctx.drawImage(tenue.image(img.f === 's' ? 'sprites' : 'tuiles'), img.c[0] * 16, img.c[1] * 16, 16, 16, x0, y0, x1 - x0, y1 - y0);
   }
-  /** Une case du monde (wx, wy = coin haut gauche), avec un éventuel agrandissement autour de son centre. */
-  /** Une case d'eau au bord de l'île, avec sa côte composée. */
-  function caseCote(masque, wx, wy) {
-    const tuileCote = cotes(masque);
-    if (!tuileCote) return;
-    if (X(wx + 2) < 0 || Y(wy + 2) < 0 || X(wx - 1) > toile.width || Y(wy - 1) > toile.height) return;
-    ctx.drawImage(tuileCote, X(wx), Y(wy), X(wx + 1) - X(wx), Y(wy + 1) - Y(wy));
-  }
+  /** Une image dans une case du monde ; elle peut dépasser au nord. L'agrandissement part du bas de la case. */
   function caseMonde(img, wx, wy, echelle = 1, alpha = 1, decalY = 0) {
-    if (X(wx + 2) < 0 || Y(wy + 2) < 0 || X(wx - 1) > toile.width || Y(wy - 1) > toile.height) return; // hors de l'écran
-    if (echelle === 1 && !decalY) return image(img, X(wx), Y(wy), X(wx + 1), Y(wy + 1), alpha);
-    const cx = (X(wx) + X(wx + 1)) / 2, cy = (Y(wy) + Y(wy + 1)) / 2 + decalY * Z();
-    const d = (Z() * echelle) / 2;
-    image(img, Math.round(cx - d), Math.round(cy - d), Math.round(cx + d), Math.round(cy + d), alpha);
+    if (!visible(wx, wy)) return;
+    if (alpha !== 1) ctx.globalAlpha = alpha;
+    const x0 = X(wx), y0 = Y(wy), z = Z(), p = z / 16, e = p * echelle;
+    const ox = echelle === 1 ? x0 : x0 + (z - z * echelle) / 2, oy = (echelle === 1 ? y0 : y0 + (z - z * echelle)) + decalY * z;
+    morceaux(img, (nom, sx, sy, l, h, dx, dy) => {
+      const im = tenue.image(nom);
+      if (!im) return;
+      const a = Math.round(ox + dx * e), b = Math.round(oy + dy * e);
+      ctx.drawImage(im, sx, sy, l, h, a, b, Math.round(ox + (dx + l) * e) - a, Math.round(oy + (dy + h) * e) - b);
+    }, tenue.neige);
+    if (alpha !== 1) ctx.globalAlpha = 1;
   }
   function rondRect(x, y, l, h, r) {
     ctx.beginPath();
@@ -166,84 +123,60 @@ export function creerRendu(toile) {
     return { s: 1 - p * 0.8, dy: 0, a: 1 - p };
   }
 
-  /** L'écume qui vient lécher la côte : des contours qui s'éloignent et s'effacent. */
-  function ecume(ile, ox, oy, temps) {
-    const bords = [];
-    for (const k of Object.keys(ile.terre)) {
-      const [x, y] = coord(k);
-      if (!estTerre(ile, x, y - 1)) bords.push([x, y, 'n']);
-      if (!estTerre(ile, x, y + 1)) bords.push([x, y, 's']);
-      if (!estTerre(ile, x - 1, y)) bords.push([x, y, 'o']);
-      if (!estTerre(ile, x + 1, y)) bords.push([x, y, 'e']);
-    }
-    ctx.lineWidth = Math.max(1.5, Z() * 0.045);
-    ctx.lineCap = 'round';
-    for (let i = 0; i < 2; i++) {
-      const p = (temps / 3.2 + i * 0.5) % 1, d = 0.3 + p * 0.45, r = d; // l'écart, et le débord aux coins
-      ctx.strokeStyle = `rgba(255, 255, 255, ${0.4 * (1 - p)})`;
-      ctx.beginPath();
-      for (const [x, y, cote] of bords) {
-        const wx = ox + x, wy = oy + y;
-        if (cote === 'n') { ctx.moveTo(X(wx - r * 0.5), Y(wy - d)); ctx.lineTo(X(wx + 1 + r * 0.5), Y(wy - d)); }
-        if (cote === 's') { ctx.moveTo(X(wx - r * 0.5), Y(wy + 1 + d)); ctx.lineTo(X(wx + 1 + r * 0.5), Y(wy + 1 + d)); }
-        if (cote === 'o') { ctx.moveTo(X(wx - d), Y(wy - r * 0.5)); ctx.lineTo(X(wx - d), Y(wy + 1 + r * 0.5)); }
-        if (cote === 'e') { ctx.moveTo(X(wx + 1 + d), Y(wy - r * 0.5)); ctx.lineTo(X(wx + 1 + d), Y(wy + 1 + r * 0.5)); }
-      }
-      ctx.stroke();
-    }
+  /** Le sol peint de chaque île (peintre.js), gardé tant que rien ne change. */
+  const sols = new Map();
+  function solDe(ile, n, sauf) {
+    const sig = `${tenue.saison}|${sauf || ''}|${signatureSol(ile, sauf)}`;
+    let x = sols.get(n);
+    if (!x || x.sig !== sig) { x = { sig, ...peindreSol(ile, tenue, n, sauf) }; sols.set(n, x); }
+    return x;
   }
-  /** Quelques touffes d'herbe et fleurs sur l'herbe libre (toujours les mêmes pour une case donnée). */
-  function detailsHerbe(wx, wy) {
-    const h = hash(wx * 7 + 3, wy * 13 + 5);
-    if (h > 0.75) return;
-    const p = Z() / 16, x0 = X(wx), y0 = Y(wy);
-    const nb = 1 + Math.floor(h * 4);
-    for (let i = 0; i < nb; i++) {
-      const u = hash(wx * 31 + i, wy * 17 - i), v = hash(wx * 5 - i, wy * 29 + i);
-      const px = x0 + Math.floor(2 + u * 12) * p, py = y0 + Math.floor(3 + v * 11) * p;
-      if (i === 0 && h < 0.12) {
-        // une petite fleur
-        ctx.fillStyle = h < 0.06 ? '#fff6d0' : '#ffd2e6';
-        ctx.fillRect(px - p, py, p * 3, p); ctx.fillRect(px, py - p, p, p * 3);
-        ctx.fillStyle = '#f2c94c';
-        ctx.fillRect(px, py, p, p);
-        continue;
-      }
-      ctx.fillStyle = 'rgba(20, 70, 10, .32)';
-      ctx.fillRect(px, py, p, p); ctx.fillRect(px + p, py - p, p, p); ctx.fillRect(px + 2 * p, py, p, p);
-    }
+  function dessinerSol(ile, n, ox, oy, s, sauf = null) {
+    const { sol, ecume } = solDe(ile, n, sauf);
+    const x0 = ox + ile.ext.x0 - MARGE, y0 = oy + ile.ext.y0 - MARGE;
+    const a = X(x0), b = Y(y0), l = X(x0 + sol.width / 16) - a, h = Y(y0 + sol.height / 16) - b;
+    if (a > toile.width || b > toile.height || a + l < 0 || b + h < 0) return;
+    ctx.globalAlpha = s.reduit ? 0.35 : 0.3 + 0.25 * Math.sin(s.temps * 1.3 + n * 2);
+    ctx.drawImage(ecume, a, b, l, h);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(sol, a, b, l, h);
   }
 
-  function dessinerIle(s, n, ouverte) {
+  /** Ajoute à la liste des choses à dessiner ce qui dépasse du sol sur une île (bâtiments, arbres, décor…). */
+  function listerCases(s, n, liste) {
     const ile = s.E.iles[n], { ox, oy } = origine(ile, n), { x0, y0, x1, y1 } = ile.ext;
-    // la mer de la côte d'abord (et son écume), puis la terre, pour que les cases qui « sortent de l'eau » passent par-dessus
-    for (const passe of ['mer', 'terre']) {
-      if (passe === 'terre' && ouverte && !s.reduit) ecume(ile, ox, oy, s.temps);
-      for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
-        const terre = estTerre(ile, x, y);
-        if ((passe === 'terre') !== terre) continue;
-        const k = cle(x, y), wx = ox + x, wy = oy + y;
-        const c = ile.cases[k];
-        const img = imageCase(ile, x, y, s.t);
-        const ef = echelleEffet(`${n}:${k}`, s.temps);
-        // sous un bâtiment qui apparaît, l'herbe reste en place (une terre qui sort de l'eau, elle, part de la mer)
-        if (terre && (ef.s !== 1 || ef.dy) && effets.pops.get(`${n}:${k}`)?.genre !== 'terre') caseMonde({ f: 't', c: T.herbe }, wx, wy);
-        if (!terre) {
-          // une case d'eau : sa côte, puis le port s'il y en a un (sauf pendant qu'on le déplace)
-          caseCote(c ? masqueCote((dx, dy) => estTerre(ile, x + dx, y + dy)) : img.masque, wx, wy);
-          if (!c || (s.deplacement && s.deplacement.n === n && s.deplacement.de === k)) continue;
-        } else if (s.deplacement && s.deplacement.n === n && s.deplacement.de === k) {
-          caseMonde({ f: 't', c: T.herbe }, wx, wy);
-          continue;
-        }
+    const pris = s.deplacement && s.deplacement.n === n ? s.deplacement.de : null;
+    for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
+      const k = cle(x, y), wx = ox + x, wy = oy + y;
+      if (k === pris || !visible(wx, wy)) continue;
+      const img = imageCase(ile, x, y, s.t);
+      const ef = echelleEffet(`${n}:${k}`, s.temps);
+      if (img.sol && ef.s === 1 && !ef.dy) continue;
+      if (img.eau) continue;
+      liste.push({ y: wy + 0.55, f() {
         caseMonde(img, wx, wy, ef.s, ef.a, ef.dy);
+        if (img.f === 'b' && img.type === 'moulin' && !img.echafaudage && ef.s === 1) ailes(wx, wy, img.niveau, s);
         if (img.echafaudage) echafaudage(wx, wy);
-        if (terre && !c && !ile.travaux[k] && img.c === T.herbe && ef.s === 1) detailsHerbe(wx, wy);
-      }
+      } });
     }
-    if (!ouverte) return;
-    // la bouteille à la mer
-    if (s.E.tresor && s.E.tresor.n === n) bouteille(s, ile, n);
+  }
+  /** Les ailes du moulin : quatre poses par quart de tour, au rythme d'un vent tranquille. */
+  function ailes(wx, wy, niveau, s) {
+    const m = moyeu(niveau), z = Z(), p = z / 16, pose = s.reduit ? 0 : Math.floor(s.temps * 2.5) % 2;
+    const cx = X(wx) + m.x * p, cy = Y(wy) + m.y * p;
+    image({ f: 's', c: S.ailes[pose] }, Math.round(cx - z / 2), Math.round(cy - z / 2), Math.round(cx + z / 2), Math.round(cy + z / 2));
+  }
+
+  /** Le Grand Phare sur son rocher ; il grandit avec les chapitres de la campagne. */
+  function dessinerPhare(s) {
+    const z = Z(), p = z / 16, x = X(ROCHER.x + 1), bas = Y(ROCHER.y + 1.75);
+    ctx.drawImage(tenue.image('phare'), s.phare * 32, 0, 32, 64, x, Math.round(bas - 64 * p), Math.round(32 * p), Math.round(64 * p));
+    caseMonde({ f: 's', c: S.rochers[0] }, ROCHER.x + 0.1, ROCHER.y + 0.9);
+    caseMonde({ f: 's', c: S.rochers[1] }, ROCHER.x + 2.95, ROCHER.y + 0.75);
+    if (s.appelPhare) { // Rose a quelque chose à fêter ici
+      const saut = s.reduit ? 0 : Math.abs(Math.sin(s.temps * 3)) * z * 0.15;
+      fleche(X(ROCHER.x + 2), Y(ROCHER.y - 0.6) - saut - (s.phare > 3 ? z * 1.4 : 0), Math.max(24 * dpr, z * 0.5));
+    }
   }
 
   function echafaudage(wx, wy) {
@@ -335,7 +268,7 @@ export function creerRendu(toile) {
     const taille = Math.max(15 * dpr, z * 0.36);
     cadenas(cx, cy - taille * 1.2, taille * 1.1);
     texte(ILES[n].nom, cx, cy + taille * 0.35, taille * 0.9, { couleur: '#2a3a5c', contour: '#ffffff' });
-    texte(`Beauté ${ILES[n].seuil}`, cx, cy + taille * 1.45, taille * 0.8, { couleur: '#7a5200', contour: '#fff3c4' });
+    texte(`Chapitre ${ILES[n].chapitre}`, cx, cy + taille * 1.45, taille * 0.8, { couleur: '#7a5200', contour: '#fff3c4' });
   }
   function cadenas(x, y, t) {
     ctx.lineWidth = t * 0.16;
@@ -357,46 +290,50 @@ export function creerRendu(toile) {
 
   // ---------- Les êtres ----------
 
-  function dessinerEtres(s) {
-    const liste = [];
+  /** Un être, à dessiner parmi les cases (celui qui est plus bas passe devant). */
+  function listerEtres(s, liste, dessus) {
     for (const a of s.vie.entites) {
-      if (a.genre === 'bateau' || a.genre === 'mouette') { liste.push({ a, wx: a.x, wy: a.y }); continue; }
+      if (a.genre === 'bateau' || a.genre === 'mouette') { (a.genre === 'mouette' ? dessus : liste).push({ y: a.y, f: () => etre(s, a, a.x, a.y) }); continue; }
       if (a.n >= s.ouvertes) continue;
-      const { ox, oy } = origine(s.E.iles[a.n], a.n);
-      liste.push({ a, wx: ox + a.x, wy: oy + a.y });
+      const { ox, oy } = origine(s.E.iles[a.n], a.n), wx = ox + a.x, wy = oy + a.y;
+      (a.genre === 'papillon' ? dessus : liste).push({ y: wy, f: () => etre(s, a, wx, wy) });
     }
-    liste.sort((p, q) => (p.a.genre === 'mouette') - (q.a.genre === 'mouette') || p.wy - q.wy);
+  }
+  function etre(s, a, wx, wy) {
     const z = Z(), t = s.reduit ? 0 : s.temps;
-    for (const { a, wx, wy } of liste) {
-      let img;
-      if (a.genre === 'habitant') {
-        const marche = a.etat === 'marche', pas = Math.floor(t * 7 + a.phase * 2) % 2;
-        let col = 0;
-        if (marche) col = a.charge ? 5 + pas : 1 + pas;
-        else if (['travaille', 'coupe'].includes(a.etat)) col = 3 + (Math.floor(t * 4 + a.phase * 2) % 2);
-        else if (a.charge) col = 5;
-        img = { f: 's', c: S.habitant(a.variante, col) };
-      } else if (a.genre === 'mouton') img = { f: 's', c: S.mouton[a.etat === 'attend' ? 0 : Math.floor(t * 3 + a.phase * 2) % 2] };
-      else if (a.genre === 'poule') img = { f: 's', c: S.poule[Math.floor(t * (a.etat === 'marche' ? 6 : 1.5) + a.phase * 2) % 2] };
-      else if (a.genre === 'mouette') img = { f: 's', c: S.mouette[Math.floor(t * 4 + a.phase * 2) % 2] };
-      else img = { f: 't', c: T.bateaux[a.modele] };
-      const x = ((wx - cam.x) * cam.z + cam.l / 2) * dpr, y = ((wy - cam.y) * cam.z + cam.h / 2) * dpr;
-      if (x < -z || y < -z || x > toile.width + z || y > toile.height + z) continue;
-      const taille = a.genre === 'bateau' ? z * 1.1 : a.genre === 'mouette' ? z * 0.8 : z;
-      const balance = a.genre === 'bateau' && !s.reduit ? Math.sin(s.temps * 1.8 + a.p * 9) * z * 0.04 : 0;
-      if (a.genre !== 'mouette' && a.genre !== 'bateau') {
-        ctx.fillStyle = 'rgba(0, 0, 0, .22)';
-        ctx.beginPath();
-        ctx.ellipse(x, y, z * 0.17, z * 0.06, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.save();
-      ctx.translate(Math.round(x), Math.round(y + balance));
-      if (a.gauche) ctx.scale(-1, 1);
-      const haut = a.genre === 'bateau' ? -taille * 0.7 : a.genre === 'mouette' ? -taille / 2 : -taille * 0.95;
-      image(img, Math.round(-taille / 2), Math.round(haut), Math.round(taille / 2), Math.round(haut + taille));
-      ctx.restore();
+    let img;
+    if (a.genre === 'habitant') {
+      const marche = a.etat === 'marche', pas = Math.floor(t * 7 + a.phase * 2) % 2;
+      let col = 0;
+      if (marche) col = a.charge ? 5 + pas : 1 + pas;
+      else if (['travaille', 'coupe'].includes(a.etat)) col = 3 + (Math.floor(t * 4 + a.phase * 2) % 2);
+      else if (a.charge) col = 5;
+      img = { f: 's', c: S.habitant(a.variante, col) };
+    } else if (a.genre === 'mouton') img = { f: 's', c: S.mouton[a.etat === 'attend' ? 0 : Math.floor(t * 3 + a.phase * 2) % 2] };
+    else if (a.genre === 'poule') img = { f: 's', c: S.poule[Math.floor(t * (a.etat === 'marche' ? 6 : 1.5) + a.phase * 2) % 2] };
+    else if (a.genre === 'mouette') img = { f: 's', c: S.mouette[Math.floor(t * 4 + a.phase * 2) % 2] };
+    else if (a.genre === 'chat') img = { f: 's', c: S.chat[a.etat === 'marche' ? Math.floor(t * 6 + a.phase * 2) % 2 : 0] };
+    else if (a.genre === 'papillon') img = { f: 's', c: S.papillon[Math.floor(t * 7 + a.phase * 2) % 2] };
+    else img = { f: 't', c: T.bateaux[a.modele] };
+    const x = ((wx - cam.x) * cam.z + cam.l / 2) * dpr, y = ((wy - cam.y) * cam.z + cam.h / 2) * dpr;
+    if (x < -z || y < -z || x > toile.width + z || y > toile.height + z) return;
+    const taille = a.genre === 'bateau' ? z * 1.1 : a.genre === 'mouette' ? z * 0.8 : z;
+    const balance = a.genre === 'bateau' && !s.reduit ? Math.sin(s.temps * 1.8 + a.p * 9) * z * 0.04 : 0;
+    if (!['mouette', 'bateau', 'papillon'].includes(a.genre)) {
+      ctx.fillStyle = 'rgba(0, 0, 0, .22)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, z * 0.17, z * 0.06, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y + balance));
+    if (a.gauche) ctx.scale(-1, 1);
+    const haut = a.genre === 'bateau' ? -taille * 0.7 : ['mouette', 'papillon'].includes(a.genre) ? -taille / 2 : -taille * 0.95;
+    image(img, Math.round(-taille / 2), Math.round(haut), Math.round(taille / 2), Math.round(haut + taille));
+    ctx.restore();
+  }
+  function dessinerFumee(s) {
+    const z = Z();
     // la fumée des cheminées
     for (const f of s.vie.fumees) {
       const p = f.age / 2.6;
@@ -439,7 +376,7 @@ export function creerRendu(toile) {
     rondRect(cx - l / 2, y, l, h, h / 2);
     ctx.stroke();
     const ic = h * 0.82;
-    image(res === 'pieces' ? { f: 's', c: S.piece } : { f: 't', c: ICONES[res] }, Math.round(cx - l / 2 + h * 0.12), Math.round(y + (h - ic) / 2), Math.round(cx - l / 2 + h * 0.12 + ic), Math.round(y + (h - ic) / 2 + ic));
+    image(res === 'pieces' || res === 'etoiles' ? { f: 's', c: res === 'pieces' ? S.piece : S.etoile } : { f: 't', c: ICONES[res] }, Math.round(cx - l / 2 + h * 0.12), Math.round(y + (h - ic) / 2), Math.round(cx - l / 2 + h * 0.12 + ic), Math.round(y + (h - ic) / 2 + ic));
     texte(String(q), cx + l * 0.2, y + h / 2 + dpr, h * 0.62, { couleur: '#1c2433', contour: plein ? '#ffd23f' : '#ffffff' });
     return rectCss(cx - l / 2, y, cx + l / 2, y + h);
   }
@@ -596,30 +533,105 @@ export function creerRendu(toile) {
     }
   }
 
-  /** L'ombre de grands nuages qui passent lentement : le monde respire. */
+  /** L'ombre de grands nuages qui passent lentement : le monde respire. (Une seule tache peinte, puis étirée.) */
+  const tache = document.createElement('canvas');
+  tache.width = tache.height = 128;
+  {
+    const gt = tache.getContext('2d'), g = gt.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(10, 30, 60, .13)');
+    g.addColorStop(0.6, 'rgba(10, 30, 60, .07)');
+    g.addColorStop(1, 'rgba(10, 30, 60, 0)');
+    gt.fillStyle = g;
+    gt.fillRect(0, 0, 128, 128);
+  }
   function ombresNuages(temps, rects) {
     const x0 = Math.min(...rects.map((r) => r.x0)) - 12, x1 = Math.max(...rects.map((r) => r.x1)) + 12;
     const y0 = Math.min(...rects.map((r) => r.y0)), y1 = Math.max(...rects.map((r) => r.y1));
     const z = Z();
+    ctx.imageSmoothingEnabled = true;
     for (let i = 0; i < 3; i++) {
       const largeur = x1 - x0, wx = x0 + ((temps * 0.12 + i * largeur / 3 + i * 7.3) % largeur);
       const wy = y0 + ((i * 0.37 + 0.2) % 1) * (y1 - y0) + Math.sin(temps * 0.05 + i) * 1.5;
       const cx = ((wx - cam.x) * cam.z + cam.l / 2) * dpr, cy = ((wy - cam.y) * cam.z + cam.h / 2) * dpr;
       const r = z * (3.2 + i * 0.8);
-      if (cx < -r || cy < -r || cx > toile.width + r || cy > toile.height + r) continue;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(1.5, 0.8); // une ombre allongée
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-      g.addColorStop(0, 'rgba(10, 30, 60, .13)');
-      g.addColorStop(0.6, 'rgba(10, 30, 60, .07)');
-      g.addColorStop(1, 'rgba(10, 30, 60, 0)');
+      ctx.drawImage(tache, cx - r * 1.5, cy - r * 0.8, r * 3, r * 1.6);
+    }
+    ctx.imageSmoothingEnabled = false;
+  }
+
+  // ---------- Le temps qu'il fait, et le soir ----------
+
+  /** Flocons en hiver, pétales au printemps, feuilles en automne : quelques-uns, au gré du vent. */
+  function meteo(s) {
+    const style = { hiver: { n: 46, c: ['#ffffff', '#ffffff'], v: 0.07, t: 2.4 }, printemps: { n: 10, c: ['#ffc7dd', '#fff0f6'], v: 0.05, t: 3 }, automne: { n: 9, c: ['#e39a35', '#c4672a'], v: 0.06, t: 3.6 } }[tenue.saison];
+    if (!style || s.reduit) return;
+    const l = toile.width, h = toile.height;
+    for (let i = 0; i < style.n; i++) {
+      const a = hash(i, 11), b = hash(i, 23), v = style.v * (0.6 + b * 0.8);
+      const x = ((a + Math.sin(s.temps * 0.5 + i) * 0.015 + s.temps * v * 0.35) % 1) * l, y = ((b + s.temps * v) % 1) * h;
+      const t = Math.round(style.t * dpr * (0.6 + a * 0.7));
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = style.c[i % 2];
+      ctx.fillRect(Math.round(x), Math.round(y), t, tenue.saison === 'hiver' ? t : Math.max(dpr, Math.round(t * (0.5 + 0.5 * Math.abs(Math.sin(s.temps * 2 + i))))));
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /** Une lueur ronde (peinte une fois, puis étirée). */
+  const lueur = document.createElement('canvas');
+  lueur.width = lueur.height = 64;
+  {
+    const gl = lueur.getContext('2d'), g = gl.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255, 226, 140, .75)');
+    g.addColorStop(0.45, 'rgba(255, 200, 100, .28)');
+    g.addColorStop(1, 'rgba(255, 190, 90, 0)');
+    gl.fillStyle = g;
+    gl.fillRect(0, 0, 64, 64);
+  }
+  const LUEURS = { lampadaire: [0.85, 0.35], maison: [0.6, 0.7], hameau: [0.5, 0.7], village: [0.9, 0.6], chateau: [0.8, 0.5], salon: [0.8, 0.6], bibliotheque: [0.7, 0.6], club: [0.7, 0.6], theatre: [0.9, 0.5], marche: [0.7, 0.6], chapelle: [0.6, 0.5], port: [0.6, 0.6], ferme: [0.6, 0.7], noel: [0.7, 0.5], kiosque: [0.7, 0.5] };
+  function dessinerNuit(s) {
+    const q = s.nuit;
+    if (q > 0) {
+      ctx.fillStyle = `rgba(24, 28, 92, ${0.34 * q})`;
+      ctx.fillRect(0, 0, toile.width, toile.height);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.imageSmoothingEnabled = true;
+      ctx.globalAlpha = q * 0.8;
+      const z = Z();
+      for (let n = 0; n < s.ouvertes; n++) {
+        const ile = s.E.iles[n], { ox, oy } = origine(ile, n);
+        for (const k in ile.cases) {
+          const c = ile.cases[k], l = c.niveau > 0 && LUEURS[c.type];
+          if (!l) continue;
+          const [x, y] = coord(k), r = l[0] * z * 1.25, cx = X(ox + x + 0.5), cy = Y(oy + y + l[1]);
+          if (cx > -r && cy > -r && cx < toile.width + r && cy < toile.height + r) ctx.drawImage(lueur, cx - r, cy - r, r * 2, r * 2);
+        }
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.imageSmoothingEnabled = false;
+    }
+    if (s.phare >= 7) faisceau(s, 0.35 + 0.65 * q);
+  }
+  /** Le Grand Phare est rallumé : son faisceau balaie la mer. */
+  function faisceau(s, force) {
+    const z = Z(), cx = X(ROCHER.x + 2), cy = Y(ROCHER.y + 1.75) - z * 3.35, a = s.reduit ? 0.3 : s.temps * 0.35, long = z * 15;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const sens of [0, Math.PI]) {
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, long);
+      g.addColorStop(0, `rgba(255, 236, 160, ${0.42 * force})`);
+      g.addColorStop(1, 'rgba(255, 236, 160, 0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, long, a + sens - 0.12, a + sens + 0.12);
+      ctx.closePath();
       ctx.fill();
-      ctx.restore();
     }
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(lueur, cx - z * 1.4, cy - z * 1.4, z * 2.8, z * 2.8);
+    ctx.restore();
   }
 
   // ---------- Une image complète ----------
@@ -627,7 +639,8 @@ export function creerRendu(toile) {
   /**
    * @param s { E, cam, t (heure), temps (secondes, pour les animations), ouvertes, vie, reduit,
    *            selection {n, cle}, propositions {n, gains: Map, meilleur}, fantome {n, cle, image, valide, gain},
-   *            deplacement {n, de}, agrandir (n | null), agrandirChoix (cle | null), guide {n, cle} }
+   *            deplacement {n, de}, agrandir (n | null), agrandirChoix (cle | null), guide {n, cle},
+   *            saison, nuit (0 à 1), phare (étape 0 à 8), appelPhare }
    */
   function dessiner(s) {
     s0 = s;
@@ -635,14 +648,30 @@ export function creerRendu(toile) {
     cibles = [];
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
+    tenue = planches.tenue(s.saison);
+    if (!tenue) { ctx.fillStyle = mer; ctx.fillRect(0, 0, toile.width, toile.height); return; }
     const rects = s.E.iles.map((ile, n) => rectIle(ile, n));
-    dessinerMer(s.reduit ? 0 : s.temps, rects);
-    s.E.iles.forEach((_, n) => dessinerIle(s, n, n < s.ouvertes));
-    dessinerEtres(s);
+    dessinerMer(s.reduit ? 0 : s.temps, [...rects, { x0: ROCHER.x - 1, y0: ROCHER.y - 1, x1: ROCHER.x + ROCHER.l + 1, y1: ROCHER.y + ROCHER.h + 1 }]);
+    const liste = [], dessus = [];
+    s.E.iles.forEach((ile, n) => {
+      const { ox, oy } = origine(ile, n);
+      dessinerSol(ile, n, ox, oy, s, s.deplacement?.n === n ? s.deplacement.de : null);
+      listerCases(s, n, liste);
+    });
+    dessinerSol(ILOT, 9, ROCHER.x, ROCHER.y, s);
+    liste.push({ y: ROCHER.y + 1.6, f: () => dessinerPhare(s) });
+    listerEtres(s, liste, dessus);
+    liste.sort((a, b) => a.y - b.y);
+    for (const x of liste) x.f();
+    dessinerFumee(s);
+    for (const x of dessus) x.f();
+    dessinerNuit(s);
+    if (s.E.tresor && s.E.tresor.n < s.ouvertes) bouteille(s, s.E.iles[s.E.tresor.n], s.E.tresor.n);
     dessinerDessus(s);
     dessinerChoix(s);
     dessinerEffets(s);
     if (!s.reduit) ombresNuages(s.temps, rects);
+    meteo(s);
     for (let n = s.ouvertes; n < s.E.iles.length; n++) dessinerNuages(s, n);
     for (const [n, debut] of effets.devoiles) { if (s.temps - debut < 2.2) dessinerNuages(s, n); else effets.devoiles.delete(n); }
   }

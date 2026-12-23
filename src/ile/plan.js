@@ -4,7 +4,9 @@
 import { cle, estTerre, estCote } from './regles.js';
 
 /** Centre de chaque île dans le monde : un petit archipel, avec de la mer entre les îles. */
-export const EMPLACEMENTS = [[0, 0], [19, -2], [3, 15], [22, 13]];
+export const EMPLACEMENTS = [[0, 0], [19, -2], [3, 15], [22, 13], [3, -14]];
+/** Le rocher du Grand Phare, à l'ouest de la première île : on n'y construit pas, il suit la campagne. (coin haut gauche, en cases) */
+export const ROCHER = { x: -11, y: 0, l: 4, h: 2 };
 /** Couloirs de mer où naviguent les bateaux (entre les îles, quelle que soit leur taille). */
 export const COULOIRS = [
   { de: [-14, 7.2], vers: [38, 7.2] },
@@ -29,7 +31,7 @@ export function rectIle(ile, n) {
 
 /** Le rectangle de tout l'archipel, avec une marge de mer. */
 export function rectMonde(e, marge = 3) {
-  const r = e.iles.map((ile, n) => rectIle(ile, n));
+  const r = [...e.iles.map((ile, n) => rectIle(ile, n)), { x0: ROCHER.x - 1, y0: ROCHER.y - 3, x1: ROCHER.x + ROCHER.l + 1, y1: ROCHER.y + ROCHER.h + 1 }];
   return {
     x0: Math.min(...r.map((a) => a.x0)) - marge, y0: Math.min(...r.map((a) => a.y0)) - marge,
     x1: Math.max(...r.map((a) => a.x1)) + marge, y1: Math.max(...r.map((a) => a.y1)) + marge,
@@ -49,6 +51,9 @@ export function caseSous(e, ouvertes, wx, wy) {
   }
   return null;
 }
+
+/** Touche-t-on le rocher du phare (ou le phare lui-même, qui monte haut) ? */
+export const surRocher = (wx, wy) => wx >= ROCHER.x && wx < ROCHER.x + ROCHER.l && wy >= ROCHER.y - 2.4 && wy < ROCHER.y + ROCHER.h;
 
 /** L'île la plus proche d'un point du monde (pour savoir laquelle on regarde). */
 export function ileProche(e, ouvertes, wx, wy) {
