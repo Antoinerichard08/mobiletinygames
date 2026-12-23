@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   ILES, BATIMENTS, DECORS, MINUTE, PLAFOND_PAR_NIVEAU, etatVide, migrer, cle, coord, estTerre, estCote, terrainDe,
   peutPoser, construire, ameliorer, accelerer, prixAcceleration, actualiser, decorer, retirer, produit, stock,
-  ramasser, toutRamasser, amenager, peutAmenager, acheterCase, coutCase, casesAchetables, peutAcheter, nbTerres, beauteIle, beauteTotale,
+  ramasser, recoltePrete, recoltesPretes, periode, plafond, toutRamasser, amenager, peutAmenager, acheterCase, coutCase, casesAchetables, peutAcheter, nbTerres, beauteIle, beauteTotale,
   PORTEE_MAX, formeOrganique,
   ilesOuvertes, estDebloque, apercu, habitants, manque, pointsCase, voisinsDe,
 } from '../src/ile/regles.js';
@@ -111,11 +111,13 @@ test('production en temps réel, avec un plafond, même appli fermée', () => {
   actualiser(e, fin);
   const ile = e.iles[0];
   const unite = BATIMENTS.champ.prod.minutes * MINUTE;
+  assert.equal(stock(ile, x, y, fin), PLAFOND_PAR_NIVEAU, 'le tout premier champ arrive avec sa récolte');
+  ramasser(e, 0, x, y, fin);
   assert.equal(stock(ile, x, y, fin + unite * 3.5), 3);
   assert.equal(stock(ile, x, y, fin + unite * 1000), PLAFOND_PAR_NIVEAU, 'plafond atteint, rien ne se perd');
   const r = ramasser(e, 0, x, y, fin + unite * 3.5);
   assert.deepEqual(r, { res: 'ble', n: 3 });
-  assert.equal(e.ressources.ble, 3);
+  assert.equal(e.ressources.ble, PLAFOND_PAR_NIVEAU + 3);
   assert.equal(stock(ile, x, y, fin + unite * 4), 1, 'l’unité en cours est conservée');
 });
 
@@ -322,4 +324,43 @@ test('les ports se posent sur l’eau du bord, le reste sur l’herbe', () => {
   assert.equal(peutPoser(ile, cx, cy, 'maison'), false);
   const [x, y] = caseHerbe(e);
   assert.equal(peutPoser(ile, x, y, 'port'), false);
+});
+
+test('récoltes : une bulle seulement quand la réserve est pleine, jamais toutes les deux minutes', () => {
+  const H = 60 * MINUTE;
+  for (const [type, def] of Object.entries(BATIMENTS)) {
+    if (!['bois', 'pierre', 'ble'].includes(def.prod?.res)) continue;
+    for (const niveau of [1, 3, 8]) {
+      const plein = plafond({ type, niveau }) * periode({ type, niveau });
+      assert.ok(plein >= 1.2 * H && plein <= 2.6 * H, `${type} ${niveau} : pleine en ${plein / H} h`);
+    }
+  }
+  const e = etatVide(), [x, y] = caseHerbe(e), ile = e.iles[0], k = cle(x, y);
+  ile.cases[k] = { type: 'champ', niveau: 1, depuis: T0 };
+  const p = periode(ile.cases[k]);
+  assert.equal(stock(ile, x, y, T0 + 14 * p), 14);
+  assert.equal(recoltePrete(ile, x, y, T0 + 14 * p), false);
+  assert.equal(recoltesPretes(e, T0 + 14 * p, 1), 0, 'le panier reste caché');
+  assert.equal(recoltePrete(ile, x, y, T0 + 15 * p), true);
+  assert.equal(recoltesPretes(e, T0 + 15 * p, 1), 15);
+  assert.equal(ramasser(e, 0, x, y, T0 + 14 * p).n, 14, 'mais on peut ramasser avant');
+  // une réserve lente se montre au bout de huit heures, dès qu'il y a quelque chose dedans
+  ile.cases[k] = { type: 'atelier', niveau: 5, depuis: T0 };
+  assert.equal(stock(ile, x, y, T0 + 7 * H), 2);
+  assert.equal(recoltePrete(ile, x, y, T0 + 7 * H), false);
+  assert.equal(recoltePrete(ile, x, y, T0 + 8 * H), true);
+  ile.cases[k] = { type: 'atelier', niveau: 1, depuis: T0 };
+  assert.equal(recoltePrete(ile, x, y, T0 + 7.9 * H), false);
+});
+
+test('la première récolte est offerte une seule fois par sorte de bâtiment', () => {
+  const e = etatVide(), payer = bourse(50), [x, y] = caseHerbe(e), k = cle(x, y);
+  const batir = (t) => { construire(e, 0, x, y, 'champ', 50, payer, t); actualiser(e, t + MINUTE * 5); return stock(e.iles[0], x, y, t + BATIMENTS.champ.duree * MINUTE); };
+  assert.equal(batir(T0), PLAFOND_PAR_NIVEAU);
+  delete e.iles[0].cases[k];
+  assert.equal(batir(T0 + 60 * MINUTE), 0, 'reconstruit : plus de cadeau');
+  const ancienne = etatVide();
+  delete ancienne.premieres;
+  ancienne.iles[0].cases[k] = { type: 'champ', niveau: 2, depuis: T0 };
+  assert.deepEqual(migrer(ancienne, T0).premieres, ['champ'], 'une île déjà commencée ne le reçoit pas');
 });

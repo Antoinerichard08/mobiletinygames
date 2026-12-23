@@ -20,7 +20,7 @@ import { JEUX } from '../registre.js';
 import {
   ILES, BATIMENTS, DECORS, AMENAGEMENTS, ORDRE_BATIMENTS, ORDRE_DECORS, CHEMINS, FAMILLES, seSuivent, rayonDe, RESSOURCES, NOMS_RESSOURCES,
   MINUTE, migrer, cle, coord, estTerre, estCote, terrainDe, construire, ameliorer, decorer, retirer, produit, stock,
-  plafond, periode, ramasser, toutRamasser, peutAmenager, amenager, acheterCase, coutCase, casesAchetables, peutAcheter, actualiser, beauteTotale,
+  plafond, periode, recoltePrete, recoltesPretes, ramasser, toutRamasser, peutAmenager, amenager, acheterCase, coutCase, casesAchetables, peutAcheter, actualiser, beauteTotale,
   ilesOuvertes, estDebloque, apercu, habitants, peutPayer, manque, niveauMax, pointsCase, ouvrirTout, batisseurs,
   batisseursLibres, chantiers, prixBatisseur, engagerBatisseur, prixFinir, finir, peutDeplacer, apercuDeplacement,
   deplacer, ramasserTresor, paliers, progressionIle, dureeChantier, voisinsDe, dejaConstruit, quantite,
@@ -543,8 +543,7 @@ function majHud() {
   ui.voeuFait = E.meteo.voeu === E.nature.jour;
   // tout ramasser
   const t = maintenant();
-  let q = 0;
-  for (let n = 0; n < ouvertes(); n++) for (const k of Object.keys(E.iles[n].cases)) q += stock(E.iles[n], ...coord(k), t);
+  const q = recoltesPretes(E, t, ouvertes());
   const b = $('#ile-ramasser', scene);
   b.hidden = q === 0;
   $('#ile-ramasser .compte', scene).textContent = String(q);
@@ -748,8 +747,8 @@ async function toucher(p) {
     return deselectionner();
   }
   const ile = E.iles[sous.n], [x, y] = coord(sous.cle), c = ile.cases[sous.cle];
-  // toucher un bâtiment qui a une récolte prête : on ramasse tout de suite
-  if (c && BATIMENTS[c.type] && stock(ile, x, y, maintenant()) > 0 && !(ui.selection?.n === sous.n && ui.selection.cle === sous.cle)) {
+  // toucher un bâtiment qui a une récolte prête : on ramasse tout de suite ; sinon il s'ouvre, avec « Ramasser » s'il y a déjà un peu
+  if (c && BATIMENTS[c.type] && recoltePrete(ile, x, y, maintenant()) && !(ui.selection?.n === sous.n && ui.selection.cle === sous.cle)) {
     recolter(sous.n, sous.cle);
     return;
   }
@@ -873,7 +872,6 @@ async function recolter(n, k) {
   const c = centreCase(ile, n, x, y);
   rendu.texte(c.x, c.y - 0.6, `+${quantite(q, res)}`, temps);
   rendu.gerbe(c.x, c.y - 0.4, 'etoiles', temps);
-  dire(`+${quantite(q, res)} !`, 2500);
   await voler(c, res, q);
   majHud();
   majActions();
@@ -1929,7 +1927,7 @@ async function tutoriel(dejaBonjour = false) {
       { texte: 'Glissez le doigt sur la mer pour vous promener. Essayez ! Deux doigts servent à zoomer.', libre: true, humeur: 'parle', bravo: 'Très bien ! C’est tout ce qu’il faut savoir pour se promener.',
         avant: () => { depart = { x: cam.x, y: cam.y }; }, fait: () => !ui.vol && Math.hypot(cam.x - depart.x, cam.y - depart.y) > 1, apres: () => { ui.inertie = null; volerVers(cameraPourIle(E.active), 500); } },
       { texte: 'Voici vos étoiles. On les gagne en jouant, et elles servent à bâtir votre village.', cible: sel('#ile-etoiles') },
-      { texte: 'Touchez-les pour voir le reste : bois, pierre, blé… Les habitants en récoltent même quand l’appli est fermée. Touchez les bulles, sur l’île, pour ramasser.', cible: sel('#ile-res'),
+      { texte: 'Touchez-les pour voir le reste : bois, pierre, blé… Les habitants en récoltent même quand l’appli est fermée. Quand une réserve est pleine, une bulle apparaît sur l’île : touchez-la.', cible: sel('#ile-res'),
         avant: () => ouvrirReserves(true), apres: () => ouvrirReserves(false) },
       { texte: '« Jouer » ouvre vos jeux. Chaque partie rapporte des étoiles, et une partie gagnée fait avancer vos chantiers de 30 minutes !', cible: sel('#ile-jouer') },
       { texte: 'Pour bâtir ou décorer, c’est ici. Touchez « Construire » !', cible: sel('#ile-construire') },
@@ -2202,9 +2200,7 @@ export function apercuIle() {
       }
     });
   }
-  let aRamasser = 0;
-  const ouv = ilesOuvertes(etat);
-  for (let n = 0; n < ouv; n++) for (const k of Object.keys(etat.iles[n].cases)) aRamasser += stock(etat.iles[n], ...coord(k), t);
+  const aRamasser = recoltesPretes(etat, t);
   const p = progressionIle(etat);
   return { miniature, peindre, niveau: p.niveau, beaute: p.beaute, aRamasser, chantiers: chantiers(etat).length, bouteille: Boolean(etat.tresor), fete: feteDe(etat, new Date()), etat, chapitrePret: chapitrePret(etat), chapitre: chapitreActuel(etat) ? `Chapitre ${chapitre(etat)} : ${chapitreActuel(etat).titre}` : 'Le Grand Phare brille !' };
 }

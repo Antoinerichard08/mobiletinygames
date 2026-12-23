@@ -68,19 +68,19 @@ export const CHAPITRE_NIVEAU = { 4: 7, 5: 14 };
 export const BATIMENTS = {
   hameau: {
     nom: 'Cabane de bûcheron', base: 2, debloque: 0, duree: 0.5, aime: { foret: 1, champ: 1, fleurs: 1 }, habitants: 1,
-    prod: { res: 'bois', minutes: 1.5, besoin: 'foret', portee: 2 },
+    prod: { res: 'bois', minutes: 6, besoin: 'foret', portee: 2 },
     cout: [{ etoiles: 3 }, { etoiles: 2, bois: 5 }, { etoiles: 3, bois: 10, pierre: 3 }, { etoiles: 10, bois: 60, pierre: 40, ble: 30 }, { etoiles: 18, bois: 140, pierre: 110, ble: 80 }],
     desc: 'Coupe du bois s’il y a une forêt tout près',
   },
   champ: {
     nom: 'Champ de blé', base: 1, debloque: 0, duree: 0.5, aime: { ferme: 2, champ: 1, ruche: 1 }, habitants: 0,
-    prod: { res: 'ble', minutes: 2 },
+    prod: { res: 'ble', minutes: 8 },
     cout: [{ etoiles: 3 }, { etoiles: 2, bois: 4 }, { etoiles: 3, bois: 6, pierre: 2 }, { etoiles: 10, bois: 60, pierre: 30, ble: 40 }, { etoiles: 18, bois: 140, pierre: 90, ble: 110 }],
     desc: 'Donne du blé',
   },
   carriere: {
     nom: 'Carrière', base: 1, debloque: 5, duree: 0.75, aime: { montagne: 1 }, habitants: 0,
-    prod: { res: 'pierre', minutes: 2.5, besoin: 'montagne', portee: 1 },
+    prod: { res: 'pierre', minutes: 10, besoin: 'montagne', portee: 1 },
     cout: [{ etoiles: 3, bois: 5 }, { etoiles: 2, bois: 8 }, { etoiles: 3, bois: 10, pierre: 5 }, { etoiles: 10, bois: 70, pierre: 30, ble: 30 }, { etoiles: 18, bois: 150, pierre: 90, ble: 80 }],
     desc: 'Donne de la pierre, à côté des rochers', surMontagne: false,
   },
@@ -91,7 +91,7 @@ export const BATIMENTS = {
   },
   ferme: {
     nom: 'Ferme', base: 3, debloque: 10, duree: 1, aime: { champ: 1, foret: 1 }, habitants: 1,
-    prod: { res: 'ble', minutes: 2.5 },
+    prod: { res: 'ble', minutes: 10 },
     cout: [{ etoiles: 5, bois: 8 }, { etoiles: 3, bois: 10, pierre: 4 }, { etoiles: 4, bois: 12, pierre: 8 }, { etoiles: 12, bois: 70, pierre: 40, ble: 50 }, { etoiles: 22, bois: 160, pierre: 110, ble: 130 }],
     desc: 'Des moutons, du blé ; aime les champs',
   },
@@ -132,7 +132,7 @@ export const BATIMENTS = {
   // ---------- Ce que la campagne débloque, chapitre après chapitre ----------
   moulin: {
     nom: 'Moulin', base: 5, debloque: 0, chapitre: 5, duree: 1.5, aime: { champ: 2, ferme: 1 }, habitants: 1,
-    prod: { res: 'ble', minutes: 1.5 },
+    prod: { res: 'ble', minutes: 6 },
     cout: [{ etoiles: 7, bois: 20, pierre: 14 }, { etoiles: 5, bois: 24, pierre: 18, ble: 10 }, { etoiles: 7, bois: 34, pierre: 28, ble: 18 }, { etoiles: 14, bois: 90, pierre: 80, ble: 60 }, { etoiles: 24, bois: 190, pierre: 180, ble: 140 }],
     desc: 'Ses ailes tournent toute la journée ; il aime les champs',
   },
@@ -163,17 +163,17 @@ export const BATIMENTS = {
     desc: 'On y fait les découvertes ; l’agrandir, c’est changer d’ère',
   },
   forge: {
-    nom: 'Forge', base: 6, debloque: 0, duree: 2, aime: { carriere: 2, village: 1, hameau: 1 }, habitants: 1, prod: { res: 'pierre', minutes: 2.5 },
+    nom: 'Forge', base: 6, debloque: 0, duree: 2, aime: { carriere: 2, village: 1, hameau: 1 }, habitants: 1, prod: { res: 'pierre', minutes: 10 },
     cout: [{ etoiles: 8, bois: 50, pierre: 60 }, { etoiles: 9, bois: 80, pierre: 100, ble: 40 }, { etoiles: 12, bois: 120, pierre: 160, ble: 70 }, { etoiles: 18, bois: 160, pierre: 200, ble: 110 }, { etoiles: 28, bois: 240, pierre: 280, ble: 190 }],
     desc: 'Le marteau chante, et la pierre arrive même sans rochers',
   },
   serre: {
-    nom: 'Serre', base: 7, debloque: 0, duree: 2.5, aime: { champ: 1, chateau: 2, rosiers: 1, tulipes: 1 }, habitants: 0, prod: { res: 'ble', minutes: 1.5 },
+    nom: 'Serre', base: 7, debloque: 0, duree: 2.5, aime: { champ: 1, chateau: 2, rosiers: 1, tulipes: 1 }, habitants: 0, prod: { res: 'ble', minutes: 6 },
     cout: [{ etoiles: 12, bois: 150, pierre: 200, ble: 80 }, { etoiles: 12, bois: 200, pierre: 260, ble: 120 }, { etoiles: 15, bois: 280, pierre: 340, ble: 200 }, { etoiles: 20, bois: 180, pierre: 220, ble: 140 }, { etoiles: 30, bois: 260, pierre: 300, ble: 220 }],
     desc: 'Un jardin sous le verre, où il fait toujours doux',
   },
   manufacture: {
-    nom: 'Manufacture', base: 8, debloque: 0, duree: 4, aime: { rails: 1, forge: 2, port: 1 }, habitants: 2, prod: { res: 'bois', minutes: 1.2 },
+    nom: 'Manufacture', base: 8, debloque: 0, duree: 4, aime: { rails: 1, forge: 2, port: 1 }, habitants: 2, prod: { res: 'bois', minutes: 5 },
     cout: [{ etoiles: 18, bois: 700, pierre: 800, ble: 500 }, { etoiles: 18, bois: 800, pierre: 900, ble: 600 }, { etoiles: 22, bois: 950, pierre: 1050, ble: 750 }, { etoiles: 26, bois: 600, pierre: 650, ble: 450 }, { etoiles: 34, bois: 400, pierre: 420, ble: 300 }],
     desc: 'Ses machines à vapeur débitent le bois toute la journée',
   },
@@ -426,7 +426,9 @@ export const MAX_OBSTACLES = 3; // par île
 /** Beauté apportée par certains terrains. */
 const BEAUTE_TERRAIN = { etang: 3 };
 
-export const PLAFOND_PAR_NIVEAU = 10; // stock maximal d'un bâtiment producteur, par niveau
+export const PLAFOND_PAR_NIVEAU = 15; // stock maximal d'un bâtiment producteur, par niveau : il se remplit en une heure et demie à deux heures et demie
+/** Une réserve lente (étoiles, pièces, savoir) n'attend pas d'être pleine : au bout de ce temps, ce qu'il y a est bon à prendre. */
+export const ATTENTE_RECOLTE = 8 * 60 * MINUTE;
 export const BATISSEURS_DEPART = 2; // chantiers menés en même temps (les aménagements n'en demandent pas)
 export const PRIX_BATISSEURS = [15, 30]; // en étoiles : le 3e, puis le 4e bâtisseur
 export const INTERVALLE_TRESOR = 40 * MINUTE; // une bouteille s'échoue sur la plage de temps en temps
@@ -532,7 +534,7 @@ function ileRectangle(ext) {
 }
 
 export function etatVide() {
-  return { version: 3, active: 0, ressources: { bois: 0, pierre: 0, ble: 0 }, iles: ILES.map((_, n) => ileNeuve(n)), campagne: campagneNeuve(), science: scienceNeuve(), fetes: fetesNeuves(), nature: natureNeuve(), meteo: meteoNeuve(), services: servicesNeufs() };
+  return { version: 3, active: 0, ressources: { bois: 0, pierre: 0, ble: 0 }, iles: ILES.map((_, n) => ileNeuve(n)), campagne: campagneNeuve(), science: scienceNeuve(), premieres: [], fetes: fetesNeuves(), nature: natureNeuve(), meteo: meteoNeuve(), services: servicesNeufs() };
 }
 /** L'état de la campagne (voir campagne.js) : le chapitre en cours, ce qui a été compté, et le compte au début du chapitre. */
 export const campagneNeuve = () => ({ chapitre: 1, compteurs: {}, base: {}, livre: {}, jeux: {}, dernierJour: null });
@@ -540,6 +542,7 @@ export const campagneNeuve = () => ({ chapitre: 1, compteurs: {}, base: {}, livr
 function completer(e) {
   while (e.iles.length < ILES.length) e.iles.push(ileNeuve(e.iles.length));
   if (!e.science) e.science = scienceNeuve();
+  e.premieres ||= [...new Set(e.iles.flatMap((ile) => Object.values(ile.cases).filter((c) => c.niveau > 0).map((c) => c.type)))]; // déjà bâtis : déjà vus
   e.fetes = { ...fetesNeuves(), ...e.fetes };
   const neuve = natureNeuve();
   e.nature = { ...neuve, ...e.nature, prises: { ...neuve.prises, ...e.nature?.prises } };
@@ -1042,6 +1045,23 @@ export function stock(ile, x, y, t) {
   return Math.max(0, Math.min(plafond(c, ile), Math.floor((t - c.depuis) / periode(c, ile))));
 }
 
+/**
+ * La récolte vaut-elle un signe sur l'île ? Seulement réserve pleine : sinon une bulle reviendrait sans cesse.
+ * Avant cela, on peut toujours ramasser, en touchant le bâtiment.
+ */
+export function recoltePrete(ile, x, y, t) {
+  const q = stock(ile, x, y, t);
+  if (!q) return false;
+  const c = ile.cases[cle(x, y)];
+  return q >= plafond(c, ile) || t - c.depuis >= ATTENTE_RECOLTE;
+}
+/** Tout ce qui attend sur les îles ouvertes ; 0 tant qu'aucune récolte n'est prête. */
+export function recoltesPretes(e, t, ouvertes = ilesOuvertes(e)) {
+  let total = 0, prete = false;
+  for (const ile of e.iles.slice(0, ouvertes)) for (const k of Object.keys(ile.cases)) { total += stock(ile, ...coord(k), t); prete ||= recoltePrete(ile, ...coord(k), t); }
+  return prete ? total : 0;
+}
+
 /** Ramasse la récolte d'un bâtiment. Renvoie { res, n }. */
 export function ramasser(e, n, x, y, t) {
   const ile = e.iles[n], c = ile.cases[cle(x, y)];
@@ -1162,6 +1182,13 @@ function recaler(e, t) {
   if (e.prochainTresor > t + INTERVALLE_TRESOR) e.prochainTresor = t + INTERVALLE_TRESOR;
 }
 
+/** Le tout premier bâtiment de ce genre (bois, pierre, blé) arrive avec sa réserve pleine. Une seule fois, même si on le retire. */
+function premiereRecolte(e, type) {
+  if (!RESSOURCES.includes(BATIMENTS[type]?.prod?.res) || e.premieres.includes(type)) return false;
+  e.premieres.push(type);
+  return true;
+}
+
 /**
  * Termine ce qui doit l'être (chantiers, travaux, arbres qui poussent).
  * Renvoie la liste des événements pour l'affichage : { genre, n, x, y, ... }.
@@ -1185,6 +1212,7 @@ export function actualiser(e, t) {
         c.niveau = c.chantier.vers;
         if (etaitNeuf) c.depuis = c.chantier.fin;
         c.chantier = null;
+        if (etaitNeuf && premiereRecolte(e, c.type)) c.depuis -= plafond(c, ile) * periode(c, ile); // on découvre tout de suite ce qu'il donne
         if (c.type === 'academie') entrerDansEre(e, c.niveau);
         evenements.push({ genre: etaitNeuf ? 'construit' : 'agrandi', n, cle: k, type: c.type, niveau: c.niveau, gain: beauteIle(ile) - avant });
       }

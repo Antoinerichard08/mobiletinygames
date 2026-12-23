@@ -9,7 +9,7 @@ import { pret, buts } from './campagne.js';
 import { DECOUVERTES, ere, restantes, empechement, ERES } from './science.js';
 import {
   BATIMENTS, DECORS, ORDRE_BATIMENTS, ORDRE_DECORS, quantite, cle, coord, estDebloque, peutPayer, apercu,
-  stock, plafond, produit, batisseursLibres, chantiers, niveauMax, ilesOuvertes, terrainDe,
+  stock, plafond, recoltePrete, produit, batisseursLibres, chantiers, niveauMax, ilesOuvertes, terrainDe,
   dejaConstruit, verrouNiveau, trouver, estCadeau,
 } from './regles.js';
 
@@ -62,10 +62,10 @@ export function conseil(e, etoiles, t, n = 0) {
   // 2. une récolte à ramasser (la plus pleine)
   let recolte = null;
   parcourir(e, (ile, m, x, y, k, c) => {
-    const q = BATIMENTS[c.type]?.prod ? stock(ile, x, y, t) : 0;
+    const q = BATIMENTS[c.type]?.prod && recoltePrete(ile, x, y, t) ? stock(ile, x, y, t) : 0;
     if (q && (!recolte || q / plafond(c, ile) > recolte.part)) recolte = { n: m, cle: k, c, q, part: q / plafond(c, ile) };
   });
-  if (recolte && recolte.part >= 0.3) {
+  if (recolte) {
     const def = BATIMENTS[recolte.c.type];
     return { texte: `${quantite(recolte.q, def.prod.res)} ${def.prod.res === 'pieces' && recolte.q > 1 ? 'vous attendent' : 'vous attend'} ${aLa(def.nom)}. Touchez-${pronom(def.nom)} pour le ramasser.`, cible: { genre: 'case', n: recolte.n, cle: recolte.cle } };
   }

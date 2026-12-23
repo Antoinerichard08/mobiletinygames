@@ -8,12 +8,22 @@ import { moteur, lireAmbiance } from './ambiance.js';
 import { ecouter } from './evenements.js';
 
 export const MORCEAUX = { accueil: 'accueil-1.mp3', mahjong: 'mahjong-1.mp3', backgammon: 'backgammon-1.mp3' };
-/** Où l'on entend quoi. Un lieu absent n'a pas de musique (la route et l'île ont leurs bruits de nature : fonds.js). */
+/**
+ * Où l'on entend quoi : le premier morceau ouvre, les autres suivent. Si celui qui joue déjà est dans la liste, il continue.
+ * Pour qu'un jeu ait son air à lui en venant de l'accueil, ne pas y mettre « accueil ». La nature s'ajoute sur la route et sur l'île (fonds.js).
+ */
 export const LIEUX = {
   accueil: ['accueil'],
   sudoku: ['accueil', 'backgammon'], // les deux, l'un après l'autre
   backgammon: ['backgammon'],
   mahjong: ['mahjong'],
+  solitaire: ['mahjong', 'backgammon'],
+  dames: ['backgammon', 'mahjong'],
+  bulles: ['accueil', 'mahjong'],
+  memory: ['mahjong', 'backgammon'],
+  puzzle: ['backgammon', 'accueil', 'mahjong'], // de longues séances : les trois
+  niveaux: ['accueil', 'backgammon', 'mahjong'],
+  ile: ['backgammon', 'mahjong'],
   musee: ['mahjong'],
 };
 const FONDU = 4; // secondes avant la fin du morceau où commence le suivant
@@ -128,8 +138,8 @@ async function lancer(id) {
 
 const ici = () => parenthese || lieu;
 const enMarche = () => lireAmbiance().musique && !document.hidden && moteur()?.ctx.state === 'running';
-/** Sous une musique, la nature se fait plus discrète. */
-const poserLeFond = () => { const m = moteur(); if (m) m.canaux.fond.gain.setTargetAtTime(active ? 0.3 : 1, m.ctx.currentTime, 0.5); };
+/** Sous une musique, la nature se fait plus discrète, sans disparaître. */
+const poserLeFond = () => { const m = moteur(); if (m) m.canaux.fond.gain.setTargetAtTime(active ? 0.5 : 1, m.ctx.currentTime, 0.5); };
 
 function accorder() {
   if (!enMarche()) {

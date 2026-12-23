@@ -66,8 +66,8 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
   jour s'ouvre chaque jour** (le lendemain d'une étape réussie ; une absence ne fait rien perdre), et le paysage change
   tous les 10 jours : **365 jours, 37 paysages**. On voit les deux jours suivants, fermés ; plus haut, des **nuages** cachent la suite
   (on peut tirer un peu dedans, puis la route redescend) et un nouveau paysage ne se découvre qu'en y arrivant. Les jours déjà réussis se rejouent quand on veut pour gagner plus d'étoiles. Un cadeau au milieu de chaque paysage, un coffre au bout. Les **missions du jour** donnent des étoiles en plus.
-- **Musique et bruits** : une musique à l'accueil, au Sudoku, au Backgammon, au Mahjong et au musée de l'île ; la mer, le vent, les oiseaux ou les
-  grillons sur la route et sur l'île. Dans les **Options**, « Musique » et « Sons » se coupent séparément. Les musiques se téléchargent une seule fois (8 Mo).
+- **Musique et bruits** : une musique partout, qui passe de l'une à l'autre en douceur ; la mer, le vent, les oiseaux ou les grillons s'y
+  ajoutent sur la route et sur l'île. Dans les **Options**, « Musique » et « Sons » se coupent séparément. Les musiques se téléchargent une seule fois (8 Mo).
 - **Mon île** : c'est le cœur de l'appli. Elle s'ouvre **en plein écran, à l'horizontale** (tournez le téléphone).
   - On se promène en faisant **glisser le doigt** ; on peut zoomer en écartant deux doigts.
   - **Construire** (en bas à droite) : choisissez un bâtiment, il apparaît sur l'île en transparence. Touchez une
@@ -79,7 +79,8 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
     Ramasser, Finir, Déplacer, Retirer). Touchez une forêt pour l'abattre, des rochers pour les casser, l'herbe
     pour planter ou creuser un étang.
   - Les **bâtisseurs** (comptés en haut de « Construire ») mènent un chantier chacun. Les habitants récoltent tout seuls du
-    **bois**, de la **pierre** et du **blé**, même appli fermée : une bulle apparaît, il suffit de la toucher.
+    **bois**, de la **pierre** et du **blé**, même appli fermée. Quand une réserve est pleine (deux heures environ), une bulle apparaît : il suffit de la toucher, ou de tout
+    ramasser avec le panier. Pour ne pas attendre : toucher le bâtiment, puis « Ramasser ».
   - De temps en temps, une **bouteille** s'échoue sur la plage : touchez-la, c'est un petit cadeau.
   - Des **buissons** et des **cailloux** repoussent de temps en temps : touchez-les pour les enlever (un peu de bois
     ou de pierre en plus). Perdue sur la mer ? **« Revenir à l'île »** s'affiche en haut : touchez-le.

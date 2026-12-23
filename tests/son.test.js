@@ -27,6 +27,12 @@ test('le Sudoku alterne ses deux morceaux ; les autres reprennent le leur', () =
   assert.equal(suivant(LIEUX.mahjong, 'mahjong'), 'mahjong');
 });
 
+test('chaque jeu, l’Aventure, l’île et le musée ont une musique ; aucun ne répète le même morceau s’il peut en changer', () => {
+  for (const lieu of ['accueil', 'niveaux', 'ile', 'musee', 'sudoku', 'solitaire', 'dames', 'backgammon', 'bulles', 'mahjong', 'memory', 'puzzle']) assert.ok(LIEUX[lieu]?.length, lieu);
+  for (const liste of Object.values(LIEUX)) assert.equal(new Set(liste).size, liste.length);
+  for (const m of Object.keys(MORCEAUX)) assert.ok(Object.values(LIEUX).filter((l) => l.includes(m)).length >= 4, `${m} s’entend un peu partout`);
+});
+
 test('chaque paysage de la route a ses bruits', () => {
   assert.deepEqual(Object.keys(FONDS_ROUTE).sort(), THEMES.map((t) => t.id).sort());
   for (const [id, liste] of Object.entries(FONDS_ROUTE)) { assert.ok(liste.length <= 3, id); for (const c of liste) assert.ok(COUCHES[c], `${id} : ${c}`); }

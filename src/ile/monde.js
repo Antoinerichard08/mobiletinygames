@@ -3,7 +3,7 @@
 // Tout est dessiné à chaque image, à partir de l'état du jeu (regles.js), de la caméra et de la vie (vie.js).
 // Graphismes : « Tiny Islands » (Majadroid, CC0), le reste dessiné pour l'appli dans le même style.
 import { T, S, BATIS } from '../core/tuiles.js';
-import { BATIMENTS, ILES, cle, coord, stock, plafond, casesAchetables } from './regles.js';
+import { BATIMENTS, ILES, cle, coord, recoltePrete, casesAchetables } from './regles.js';
 import { origine, rectIle, ROCHER } from './plan.js';
 import { creerCiel } from './ciel.js';
 import { mursAuJardin } from './nature.js';
@@ -13,6 +13,7 @@ export { imageCase, imageType };
 
 const POLICE = '"Atkinson Hyperlegible", system-ui, sans-serif';
 const ICONES = { bois: T.icones.bois, pierre: T.icones.pierre, ble: T.icones.ble };
+const CENTRES = { bois: [10.5, 12], pierre: [12, 10.5], ble: [10.5, 11.5] }; // le milieu du dessin, dans sa tuile de 16 px
 const DUREES = { pose: 0.5, fini: 0.7, retire: 0.35, terre: 0.6, choisi: 0.35 };
 
 /** Une beauté gagnée ou perdue, écrite pour être lue d'un coup d'œil : +2, −1, 0. */
@@ -422,28 +423,29 @@ export function creerRendu(toile) {
     texte(libelle, cx, haut - taillePolice(0.17, 12) * 0.62, taillePolice(0.26, 14));
   }
 
-  function bulle(cx, bas, res, q, plein, temps, reduit) {
-    const z = Z(), l = Math.max(48 * dpr, z * 0.78), h = Math.max(30 * dpr, z * 0.48);
-    const flotte = reduit ? 0 : Math.sin(temps * (plein ? 5 : 2.5)) * z * 0.04;
+  /** Une récolte prête : une petite bulle ronde, avec seulement ce qu'on y gagne. La zone à toucher est plus large qu'elle. */
+  function bulle(cx, bas, res, temps, reduit) {
+    const z = Z(), h = Math.max(32 * dpr, z * 0.46), l = h, marge = Math.max(0, 46 * dpr - h) / 2;
+    const flotte = reduit ? 0 : Math.sin(temps * 1.8 + cx * 0.01) * z * 0.03;
     const y = bas - h + flotte;
     ctx.fillStyle = 'rgba(0, 0, 0, .25)';
     rondRect(cx - l / 2, y + 3 * dpr, l, h, h / 2);
     ctx.fill();
-    ctx.fillStyle = plein ? '#ffd23f' : '#ffffff';
+    ctx.fillStyle = '#fffaf0';
     rondRect(cx - l / 2, y, l, h, h / 2);
     ctx.fill();
     ctx.beginPath();
     ctx.moveTo(cx - h * 0.18, y + h - 1); ctx.lineTo(cx, y + h + h * 0.24); ctx.lineTo(cx + h * 0.18, y + h - 1);
     ctx.fill();
     ctx.lineWidth = Math.max(2, dpr * 1.5);
-    ctx.strokeStyle = plein ? '#b37b00' : '#3a4a5e';
+    ctx.strokeStyle = '#d99a2b';
     rondRect(cx - l / 2, y, l, h, h / 2);
     ctx.stroke();
-    const ic = h * 0.82;
     const special = { pieces: S.piece, etoiles: S.etoile, savoir: S.fiole, jardin: S.nature.tomate }[res];
-    image(special ? { f: 's', c: special } : { f: 't', c: ICONES[res] }, Math.round(cx - l / 2 + h * 0.12), Math.round(y + (h - ic) / 2), Math.round(cx - l / 2 + h * 0.12 + ic), Math.round(y + (h - ic) / 2 + ic));
-    texte(String(q), cx + l * 0.2, y + h / 2 + dpr, h * 0.62, { couleur: '#1c2433', contour: plein ? '#ffd23f' : '#ffffff' });
-    return rectCss(cx - l / 2, y, cx + l / 2, y + h);
+    // les tuiles des ressources sont dessinées dans un coin de leur carré : on les agrandit et on les recentre
+    const [ex, ey] = CENTRES[res] || [8, 8], ic = h * (special ? 0.76 : 1.02), x0 = Math.round(cx - (ex / 16) * ic), y0 = Math.round(y + h / 2 - (ey / 16) * ic);
+    image(special ? { f: 's', c: special } : { f: 't', c: ICONES[res] }, x0, y0, Math.round(x0 + ic), Math.round(y0 + ic));
+    return rectCss(cx - l / 2 - marge, y - marge, cx + l / 2 + marge, y + h + marge);
   }
 
   function dessinerDessus(s) {
@@ -463,14 +465,14 @@ export function creerRendu(toile) {
       for (const [k, c] of Object.entries(ile.cases)) {
         if (c.type === 'potager' && !(s.deplacement?.n === n && s.deplacement.de === k)) { // des plantes mûres attendent au potager
           const mur = c.niveau > 0 && mursAuJardin(s.E, s.t);
-          if (mur) { const [x, y] = coord(k); cibles.push({ genre: 'jardin', ...bulle((X(ox + x) + X(ox + x + 1)) / 2, Y(oy + y) + z * 0.12, 'jardin', mur, false, s.temps, s.reduit) }); }
+          if (mur) { const [x, y] = coord(k); cibles.push({ genre: 'jardin', ...bulle((X(ox + x) + X(ox + x + 1)) / 2, Y(oy + y) + z * 0.12, 'jardin', s.temps, s.reduit) }); }
         }
         if (!BATIMENTS[c.type]?.prod || (s.deplacement?.n === n && s.deplacement.de === k)) continue;
-        const [x, y] = coord(k), q = stock(ile, x, y, s.t);
-        if (!q) continue;
+        const [x, y] = coord(k);
+        if (!recoltePrete(ile, x, y, s.t)) continue;
         const cx = (X(ox + x) + X(ox + x + 1)) / 2;
         const bas = Y(oy + y) + z * 0.12 - (c.chantier ? z * 0.5 : 0);
-        const r = bulle(cx, bas, BATIMENTS[c.type].prod.res, q, q >= plafond(c, ile), s.temps, s.reduit);
+        const r = bulle(cx, bas, BATIMENTS[c.type].prod.res, s.temps, s.reduit);
         cibles.push({ genre: 'bulle', n, cle: k, ...r });
       }
     }
