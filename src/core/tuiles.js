@@ -22,7 +22,7 @@ export const T = {
  */
 export const S = {
   habitant: (variante, image) => [image, variante], // variante 0..4 ; image 0 debout, 1-2 marche, 3-4 travail, 5-6 porte
-  mouton: [[0, 5], [1, 5]], poule: [[2, 5], [3, 5]], mouette: [[4, 5], [5, 5]], bouteille: [6, 5], broussailles: [7, 5], piece: [12, 5],
+  mouton: [[0, 5], [1, 5]], poule: [[2, 5], [3, 5]], mouette: [[4, 5], [5, 5]], bouteille: [6, 5], broussailles: [7, 5], piece: [12, 5], lots: { sachet: [8, 5], boite: [9, 5], coffret: [10, 5] },
   chat: [[6, 9], [7, 9]], papillon: [[4, 9], [5, 9]], ailes: [[8, 9], [9, 9]],
   helice: [[10, 11], [11, 11]], fiole: [12, 11], vapeur: [13, 11], train: [14, 11], trainFace: [15, 11],
   chantier: [[0, 6], [1, 6], [2, 6]], souche: [3, 6], gravats: [4, 6], etang: [5, 6], pousse: [7, 6],
@@ -38,7 +38,7 @@ export const S = {
     balancelle: [8, 10], gramophone: [9, 10], fanions: [10, 10], lampions: [11, 10], fantome: [12, 10], chaudron: [13, 10], traineau: [14, 10], cadeaux: [15, 10],
     pots: [0, 12], boite: [1, 12], nichoir: [2, 12], parasol: [3, 12], moulinet: [4, 12], brouette: [5, 12], vasque: [6, 12], nain: [7, 12], balancoire: [8, 12], tonnelle: [9, 12], mare: [10, 12], coq: [11, 12], toboggan: [12, 12], hamac: [13, 12], feu: [14, 12], lavande: [15, 12],
     tournesols: [0, 13], transat: [1, 13], jet: [2, 13], barque: [3, 13], velo: [4, 13], niche: [5, 13], lessive: [6, 13], sable: [7, 13], horloge: [8, 13], manege: [9, 13], cabane: [10, 13], palmier: [11, 13], chatpierre: [12, 13], paon: [13, 13], longuevue: [14, 13], lanternes: [15, 13],
-    fontaine2: [0, 14], roue: [1, 14], minuscule: [2, 14], rose: [3, 14], etoiles: [4, 14], licorne: [5, 14], aquarium: [7, 14], voliere: [8, 14], corbeille: [9, 14], chevalet: [10, 14],
+    fontaine2: [0, 14], roue: [1, 14], minuscule: [2, 14], rose: [3, 14], etoiles: [4, 14], licorne: [5, 14], palette: [6, 14], aquarium: [7, 14], voliere: [8, 14], corbeille: [9, 14], chevalet: [10, 14],
   },
   // les collections (src/ile/nature.js), et le petit matériel de la pêche et du potager
   nature: {
@@ -86,6 +86,8 @@ export const BATIS = {
   fusee: { rang: 26, hauts: [16, 15, 7, 5, 3] },
   potager: { rang: 27, hauts: [16, 16, 14, 13, 13] },
   musee: { rang: 28, hauts: [16, 16, 16, 14, 1] },
+  pagode: { rang: 29, hauts: [16, 16, 13, 7, 0] },
+  souvenirs: { rang: 30, hauts: [16, 16, 16, 12, 4] },
 };
 
 /** Un bâtiment en HTML, entier, dans un carré de `taille` pixels. */

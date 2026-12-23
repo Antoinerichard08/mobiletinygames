@@ -724,7 +724,7 @@ export function creerRendu(toile) {
     gl.fillStyle = g;
     gl.fillRect(0, 0, 64, 64);
   }
-  const LUEURS = { lampadaire: [0.85, 0.35], maison: [0.6, 0.7], hameau: [0.5, 0.7], village: [0.9, 0.6], chateau: [0.8, 0.5], salon: [0.8, 0.6], bibliotheque: [0.7, 0.6], club: [0.7, 0.6], theatre: [0.9, 0.5], marche: [0.7, 0.6], chapelle: [0.6, 0.5], port: [0.6, 0.6], ferme: [0.6, 0.7], noel: [0.7, 0.5], kiosque: [0.7, 0.5],
+  const LUEURS = { lampadaire: [0.85, 0.35], maison: [0.6, 0.7], hameau: [0.5, 0.7], village: [0.9, 0.6], chateau: [0.8, 0.5], salon: [0.8, 0.6], bibliotheque: [0.7, 0.6], club: [0.7, 0.6], souvenirs: [0.7, 0.6], pagode: [0.9, 0.6], theatre: [0.9, 0.5], marche: [0.7, 0.6], chapelle: [0.6, 0.5], port: [0.6, 0.6], ferme: [0.6, 0.7], noel: [0.7, 0.5], kiosque: [0.7, 0.5],
     academie: [0.8, 0.6], forge: [0.8, 0.7], serre: [0.8, 0.6], manufacture: [1, 0.5], gare: [0.9, 0.5], centrale: [0.8, 0.5], cinema: [1.2, 0.5], planetarium: [0.9, 0.4], fusee: [1, 0.4], reverbere: [1.3, 0.3], auto: [0.5, 0.6], antenne: [0.5, 0.1], bulle: [0.9, 0.5], feu: [1.3, 0.55], lanternes: [1.3, 0.4], manege: [1, 0.5], roue: [1.1, 0.45], minuscule: [1, 0.15], etoiles: [1.1, 0.4], horloge: [0.6, 0.3], musee: [0.9, 0.5], lampions: [1, 0.35], chaudron: [0.7, 0.8], traineau: [0.5, 0.5], fusees: [0.5, 0.3], fantome: [0.6, 0.5] };
   function dessinerNuit(s) {
     const q = s.nuit;

@@ -225,6 +225,8 @@ export const BATIMENTS = {
   pavillon: maisonDeJeu('Pavillon des dames', 'dames', 4, { haie: 1, topiaire: 1, village: 2 }, 'Le rendez-vous des Dames'),
   fontaine: maisonDeJeu('Fontaine aux bulles', 'bulles', 6, { paves: 1, fleurs: 1, village: 2 }, 'Le rendez-vous des Bulles'),
   club: maisonDeJeu('Club de backgammon', 'backgammon', 8, { port: 1, lampadaire: 1, maison: 1 }, 'Le rendez-vous du Backgammon'),
+  souvenirs: maisonDeJeu('Maison des souvenirs', 'memory', 9, { maison: 1, rosiers: 1, banc: 1 }, 'Le rendez-vous du Memory : tout y va par deux'),
+  pagode: maisonDeJeu('Pagode', 'mahjong', 13, { cerisier: 1, etang: 1, paves: 1 }, 'Le rendez-vous du Mahjong'),
 };
 // Les grands niveaux coûtent cher en matériaux : à ce moment de l'histoire, les récoltes sont abondantes.
 for (const def of Object.values(BATIMENTS)) def.cout.forEach((c, i) => {
@@ -237,7 +239,7 @@ for (const type of MODERNISABLES) {
   const def = BATIMENTS[type], p = 0.7 + def.base / 10;
   [[24, 1300], [30, 1900], [36, 2600]].forEach(([etoiles, q]) => def.cout.push({ etoiles: Math.round(etoiles * p), bois: Math.round((q * p) / 50) * 50, pierre: Math.round((q * 0.9 * p) / 50) * 50, ble: Math.round((q * 0.8 * p) / 50) * 50 }));
 }
-export const ORDRE_BATIMENTS = ['hameau', 'champ', 'maison', 'potager', 'carriere', 'ferme', 'musee', 'academie', 'atelier', 'bibliotheque', 'salon', 'pavillon', 'fontaine', 'club', 'village', 'port', 'moulin', 'chateau', 'marche', 'chapelle', 'theatre', 'forge', 'serre', 'manufacture', 'gare', 'centrale', 'cinema', 'planetarium', 'fusee'];
+export const ORDRE_BATIMENTS = ['hameau', 'champ', 'maison', 'potager', 'carriere', 'ferme', 'musee', 'academie', 'atelier', 'bibliotheque', 'salon', 'pavillon', 'fontaine', 'club', 'souvenirs', 'pagode', 'village', 'port', 'moulin', 'chateau', 'marche', 'chapelle', 'theatre', 'forge', 'serre', 'manufacture', 'gare', 'centrale', 'cinema', 'planetarium', 'fusee'];
 /** Ce qu'on gagne en temps de travail de l'Atelier (minutes) : une partie gagnée selon sa difficulté, une mission. */
 export const AVANCE_PARTIE = { facile: 30, moyen: 45, difficile: 60 };
 export const AVANCE_PARTIE_DEFAUT = 45;
@@ -319,6 +321,7 @@ export const DECORS = {
   voliere: { nom: 'Serre aux papillons', beaute: 14, musee: 'papillon', aime: { musee: 2, fleurs: 1 }, cout: {}, desc: 'Ils entrent et sortent comme ils veulent' },
   corbeille: { nom: 'Corbeille d’abondance', beaute: 14, musee: 'jardin', aime: { potager: 2, marche: 1 }, cout: {}, desc: 'Tout ce que le jardin a donné de meilleur' },
   chevalet: { nom: 'Chevalet du maître', beaute: 14, musee: 'tableau', aime: { musee: 2, atelier: 1 }, cout: {}, desc: 'Il attend votre prochain chef-d’œuvre' },
+  palette: { nom: 'Palette d’or', beaute: 22, musee: 'tableau', aime: { musee: 2, chevalet: 2 }, cout: {}, desc: 'Cent tableaux terminés : une vraie collection' },
 };
 
 /** À chaque niveau de l'île, une nouvelle décoration : de la deuxième à la dernière, dans l'ordre. */
@@ -374,7 +377,7 @@ export const ORDRE_DECORS = [
   ...DECORS_NIVEAU,
   'cadran', 'montgolfiere', 'rails', 'telegraphe', 'reverbere', 'auto', 'antenne', 'panneaux', 'eolienne', 'robot', 'bulle',
   'fusees', 'coeur', 'lapin', 'cloche', 'muguet', 'bouquet', 'balancelle', 'gramophone', 'fanions', 'lampions', 'fantome', 'chaudron', 'traineau', 'cadeaux',
-  'aquarium', 'voliere', 'corbeille', 'chevalet',
+  'aquarium', 'voliere', 'corbeille', 'chevalet', 'palette',
 ];
 /** Les couleurs de toit : gratuites, on en change quand on veut. chapitre : quand elles arrivent. */
 export const TEINTES = {

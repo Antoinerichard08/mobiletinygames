@@ -93,8 +93,9 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
     gagnée fait avancer la recherche de 30 minutes. Quand tout est découvert, on agrandit la Maison et la ville **change d'ère** :
     Pionniers, Artisans, Lumières, Vapeur, Électricité, Étoiles. Avec une gare et quatre rails reliés, un petit train roule.
   - Les bâtiments ont **5 niveaux**, et changent d'allure à chaque fois ; huit d'entre eux (maison, champ, port…) vont jusqu'au
-    **niveau 8**, un par ère moderne. Les maisons de jeux (bibliothèque pour le
-    Sudoku, salon de thé pour le Solitaire…) grandissent avec vos victoires et rapportent des étoiles.
+    **niveau 8**, un par ère moderne. Chaque jeu a sa **maison** (bibliothèque pour le Sudoku,
+    salon de thé pour le Solitaire, maison des souvenirs pour le Memory au chapitre 9, pagode pour le Mahjong au chapitre 13…) :
+    elles grandissent avec vos victoires et rapportent des étoiles.
   - **Chemins, pavés, haies, barrières, murets et étangs se relient tout seuls** quand on les pose côte à côte.
   - Touchez un bâtiment puis **Couleur** pour repeindre son toit. Dans « Construire », « L'île » : le **troc** avec les
     bateaux, et la **saison** (celle du calendrier, ou votre préférée). Le soir, les fenêtres s'allument.
@@ -108,7 +109,8 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
     poisson manqué ne coûte rien. **Le potager** : on sème, on arrose, on cueille, avec des graines différentes à chaque saison.
     Des **papillons** arrivent chaque matin : touchez-les pour les connaître.
   - **Le musée** (30 de beauté) expose les 16 poissons, les 12 papillons, les 20 plantes et les tableaux finis dans le
-    Puzzle. Une salle qui se remplit, c'est un cadeau, et une décoration unique quand elle est complète.
+    Puzzle. Une salle qui se remplit, c'est un cadeau, et une décoration unique quand elle est complète. Les tableaux
+    en offrent à 3, 12, 40 et 100 œuvres.
   - **La météo** : petites pluies (elles arrosent le potager), arc-en-ciel, brume du matin, neige l'hiver, étoiles filantes
     certains soirs (touchez-en une pour faire un vœu). On peut la couper dans « Saison et lumière ».
   - **Une nouvelle décoration à chaque niveau de l'île** : 38 en tout, des pots fleuris jusqu'à la licorne.
@@ -135,8 +137,11 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
   On y place ses **pièces de puzzle** : le tableau, flou au début, se précise. Quand il a toutes ses pièces, touchez
   « Assembler » : faites glisser chaque pièce à sa place (ou touchez-la, puis touchez sa place), elle s'aimante toute
   seule. « Annuler » reprend la dernière. Le tableau terminé rejoint la **Bibliothèque**, un nouveau prend sa place.
+  Il y a **194 tableaux** (4740 pièces) : de quoi tenir plus d'un an.
 - Les **pièces de puzzle** se fabriquent à l'**Atelier du puzzle**, sur l'île (il se débloque à 15 de beauté).
   Chaque partie gagnée et chaque mission du jour le font avancer, et l'Aventure offre 4 pièces tous les 10 niveaux.
+- La **boutique aux pièces** (dans le Puzzle, ou en touchant l'Atelier sur l'île) échange des étoiles contre des pièces : un
+  sachet de 3 (9 ★), une boîte de 8 (22 ★), un coffret de 20 (50 ★), un de chaque par jour (`src/progression/boutique.js`).
 - Le **Solitaire**, les **Dames**, le **Sudoku**, le **Backgammon**, les **Bulles**, le **Mahjong**, le **Memory** et le **Puzzle** se jouent aussi téléphone tourné à l'horizontale.
 - Le bouton **Retour** du téléphone ferme d'abord la fenêtre ouverte (menu, règles, pause) avant de quitter l'écran.
 - Une partie gagnée est comptée **dès le dernier coup** : on peut quitter pendant l'animation sans rien perdre (`conclure()` dans `src/core/partie.js`).
@@ -313,13 +318,15 @@ une appli légère, rapide sur un vieux téléphone et sous licence MIT, leurs t
     2 à 3 jours et un grand en une dizaine de jours : c'est vérifié par un test (`tests/puzzle.test.js`).
   - Les pièces sont rangées à part (`src/core/pieces.js`), comme les étoiles. Les tailles des puzzles se règlent
     dans `src/games/puzzle/moteur.js` (`TAILLES`).
-- **Tableaux du Puzzle** : 27 œuvres du **Metropolitan Museum of Art**, publiées sous licence **CC0** (Open Access),
-  récupérées sur Wikimedia Commons. `node scripts/telecharger-puzzles.mjs` vérifie la licence de chaque fichier
+- **Tableaux du Puzzle** : 194 œuvres du **Metropolitan Museum of Art**, publiées sous licence **CC0** (Open Access).
+  Les 27 premières viennent de Wikimedia Commons : `node scripts/telecharger-puzzles.mjs` vérifie la licence de chaque fichier
   (il refuse tout ce qui n'est pas CC0), télécharge l'image en 960 px dans `assets/puzzles/` et une vignette de 20 px,
   et écrit `data/catalogue-puzzles.json` (titre, artiste, date, licence, page d'origine). Le catalogue est mis en
   cache avec l'appli ; les images, non : chaque téléphone ne télécharge que celles dont il a besoin, depuis notre site,
   les convertit en WebP (1000 px) et les garde dans IndexedDB. Ensuite tout marche hors ligne, bibliothèque comprise.
-  Pour ajouter des tableaux : compléter la liste `CHOIX` du script, le relancer, puis changer de version.
+  Les 167 suivantes viennent des données ouvertes du musée : `python3 scripts/tableaux-met.py` (avec Pillow) vérifie deux fois la
+  licence, enlève les cadres, réduit les images et complète le catalogue. Pour ajouter des tableaux : compléter la liste
+  `TABLEAUX` de ce script, le relancer, puis changer de version.
 - **Mon île** : inspiré d'*Islanders* (points selon les voisins), sans malus, sans minuteur, sans échec.
   L'**interface** reprend celle de *Clash of Clans* : monde plein écran qu'on parcourt du doigt (caméra avec élan,
   zoom à deux doigts), ressources en haut à droite, niveau en haut à gauche, « Jouer » et « Construire » en bas,

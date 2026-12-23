@@ -16,7 +16,7 @@ const choisir = (liste) => liste[Math.floor(Math.random() * liste.length)];
 /** Un nombre stable entre 0 et 1 pour une chaîne (les poules ne changent pas de maison à chaque dessin). */
 const empreinte = (s) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return ((h >>> 0) % 1000) / 1000; };
 
-const MAISONS = new Set(['maison', 'village', 'hameau', 'chateau', 'ferme', 'atelier', 'bibliotheque', 'salon', 'pavillon', 'club', 'moulin', 'marche', 'theatre', 'academie', 'forge', 'serre', 'manufacture', 'gare', 'cinema']);
+const MAISONS = new Set(['maison', 'village', 'hameau', 'chateau', 'ferme', 'atelier', 'bibliotheque', 'salon', 'pavillon', 'club', 'souvenirs', 'pagode', 'moulin', 'marche', 'theatre', 'academie', 'forge', 'serre', 'manufacture', 'gare', 'cinema']);
 const CHEMINEES = new Set(['maison', 'village', 'hameau', 'atelier', 'salon', 'club', 'bibliotheque']);
 /** Les cheminées d'usine : { type: { niveau: [[x, y], …] } }, en pixels dans la case de 16 × 32. Ailleurs, plus de fumée après le niveau 6. */
 const USINES = {

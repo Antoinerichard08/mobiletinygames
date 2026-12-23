@@ -21,6 +21,8 @@ const AIDE = [
   ['Comment relier les chemins ?', 'Posez-les côte à côte : ils se joignent tout seuls, comme les pavés, les haies, les barrières et les étangs. Un bâtiment au-dessus d’un chemin s’y raccorde aussi.', 'decors', 'Voir les chemins'],
   ['Comment avoir plus de beauté ?', 'Chaque bâtiment aime certains voisins : touchez-le puis « Infos » pour savoir lesquels. Quand vous posez, le nombre sur la case est la beauté gagnée.', null],
   ['Comment revenir en arrière ?', 'Aucun souci : touchez le bâtiment, puis « Déplacer » (c’est gratuit) ou « Retirer » (tout vous est rendu).', null],
+  ['Où trouver des pièces de puzzle ?', 'L’Atelier du puzzle en fabrique, même quand l’appli est fermée. L’Aventure, les voisins et le musée en offrent. Et la boutique en vend contre des étoiles, chaque jour.', 'pieces', 'La boutique'],
+  ['À quoi servent les maisons de jeux ?', 'Chacun de vos jeux a la sienne : vous les bâtirez au fil du carnet. Gagnez des parties de ce jeu pour l’agrandir : elle vous donnera des étoiles, et le village vivra davantage.', 'maisons', 'Voir les maisons'],
   ['Un jeu ne me plaît pas', 'Dans le carnet, touchez « Un autre jeu » à côté de la demande : vous choisissez celui que vous préférez.', 'carnet', 'Ouvrir le carnet'],
   ['Et si je ne joue pas pendant des semaines ?', 'Rien ne se perd et rien ne s’abîme. L’île vous attend, et les réserves se remplissent toutes seules.', null],
   ['Que faire quand je n’ai pas envie de jouer ?', 'Touchez le petit ciel, en haut : « Ma journée ». Deux voisins vous y demandent un petit service, et vous pouvez pêcher, jardiner ou chercher les papillons du jour.', 'journee', 'Ma journée'],
@@ -31,7 +33,7 @@ const AIDE = [
 
 /**
  * @param {object} o  les outils de l'écran : etat(), scene(), fenetre(), dire(), guider(texte, cible, ms, humeur),
- *   boutique(cible), agrandir(), troc(), jouer(), aller(adresse), choisir(n, k), sauver(), majHud(), gagnerEtoiles(n),
+ *   boutique(cible), agrandir(), troc(), jouer(), aller(adresse), boutiquePieces(), choisir(n, k), sauver(), majHud(), gagnerEtoiles(n),
  *   imageHtml(img, taille), recherche(), texteVerrou(v), trouver(type), confettis(), decollage(), feter(), regarderPhare(), devoiler(n)
  */
 export function creerRose(o) {
@@ -179,6 +181,8 @@ export function creerRose(o) {
     if (suite === 'carnet') return carnet();
     if (suite === 'journee') return o.journee();
     if (suite === 'musee') return o.musee();
+    if (suite === 'pieces') return o.boutiquePieces();
+    if (suite === 'maisons') return o.boutique({ onglet: 'batiments', montrer: Object.keys(BATIMENTS).find((t) => BATIMENTS[t].jeu && !dejaConstruit(E(), t)) || 'salon' });
     if (suite === 'decors') return o.boutique({ onglet: 'decors', montrer: 'chemin' });
   }
 

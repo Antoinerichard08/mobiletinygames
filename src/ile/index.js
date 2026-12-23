@@ -12,6 +12,7 @@ import { revenir } from '../core/navigation.js';
 import { mouvementReduit } from '../core/mouvement.js';
 import { lireAmbiance, reglerAmbiance } from '../core/ambiance.js';
 import { visiter, arreterVisite, visiteVue, noterVisite } from '../core/visite.js';
+import { demanderBoutique } from '../progression/boutique.js';
 import { T, S, tuile, sprite, bati, ilot } from '../core/tuiles.js';
 import { modeDev } from '../core/config.js';
 import { JEUX } from '../registre.js';
@@ -602,6 +603,7 @@ function actionsPour(n, k) {
     if (c.type === 'academie' && c.niveau > 0) out.push({ id: 'recherche', texte: 'Découvrir', image: sprite(S.fiole, 40), couleur: 'bleu' });
     if (c.type === 'potager' && c.niveau > 0) out.push({ id: 'jardiner', texte: 'Jardiner', image: sprite(S.arrosoir, 40), couleur: 'vert' });
     if (c.type === 'musee' && c.niveau > 0) out.push({ id: 'musee', texte: 'Visiter', icone: ICONE.livre, couleur: 'jaune' });
+    if (c.type === 'atelier' && c.niveau > 0) out.push({ id: 'boutique-pieces', texte: 'Boutique', image: sprite(S.lots.sachet, 40), couleur: 'orange' });
     if (c.type === 'port' && c.niveau > 0) out.push({ id: 'pecher:mer', texte: 'Pêcher', image: sprite(S.bouchon, 40), couleur: 'bleu' });
     if (bat && c.niveau > 0 && !c.chantier && c.niveau < niveauMax(c.type)) out.push({ id: 'ameliorer', texte: c.type === 'academie' ? 'Nouvelle ère' : 'Améliorer', icone: ICONE.monter, couleur: 'vert', prix: bat.cout[c.niveau] });
     if (bat?.jeu && c.niveau > 0 && !c.chantier) out.push({ id: `jouer:${bat.jeu}`, texte: 'Jouer', icone: ICONE.etoile, couleur: 'jaune' });
@@ -766,6 +768,7 @@ async function action(id) {
   if (id === 'teinte') return fenetreTeinte(n, k);
   if (id === 'recherche') return fenetreRecherche();
   if (id.startsWith('jouer:')) return allerJouer(id.split(':')[1]);
+  if (id === 'boutique-pieces') return boutiquePieces();
   if (id === 'jardiner') return activites.jardiner();
   if (id === 'musee') return musee.ouvrir();
   if (id.startsWith('pecher:')) return activites.pecher(id.split(':')[1]);
@@ -1686,6 +1689,12 @@ async function fenetreSaison() {
   sauver();
 }
 
+/** La boutique aux pièces est dans le jeu Puzzle. */
+function boutiquePieces() {
+  demanderBoutique();
+  allerJouer('puzzle');
+}
+
 /** Quitter l'île pour un jeu (ou l'accueil) ; le bouton Retour du jeu ramène ici. */
 function allerJouer(adresse) {
   quitterPleinEcran();
@@ -1804,9 +1813,9 @@ async function tutoriel(dejaBonjour = false) {
       ...(dejaBonjour ? [] : [{ texte: 'Bonjour, c’est Rose ! Je vous fais visiter l’île ? Cela prend une minute.', humeur: 'rit', suivant: 'Oui, montrez-moi' }]),
       { texte: 'Glissez le doigt sur la mer pour vous promener. Essayez ! Deux doigts servent à zoomer.', libre: true, humeur: 'parle', bravo: 'Très bien ! C’est tout ce qu’il faut savoir pour se promener.',
         avant: () => { depart = { x: cam.x, y: cam.y }; }, fait: () => !ui.vol && Math.hypot(cam.x - depart.x, cam.y - depart.y) > 1, apres: () => { ui.inertie = null; volerVers(cameraPourIle(E.active), 500); } },
-      { texte: 'Voici vos étoiles. On les gagne en jouant, et elles servent à bâtir.', cible: sel('#ile-etoiles') },
-      { texte: 'En dessous : le bois, la pierre, le blé… Les habitants les récoltent tout seuls, même quand l’appli est fermée.', cible: sel('#ile-res') },
-      { texte: '« Jouer » ouvre vos jeux. Chaque partie rapporte des étoiles, même perdue.', cible: sel('#ile-jouer') },
+      { texte: 'Voici vos étoiles. On les gagne en jouant, et elles servent à bâtir votre village.', cible: sel('#ile-etoiles') },
+      { texte: 'En dessous : le bois, la pierre, le blé… Les habitants récoltent même quand l’appli est fermée. Touchez les bulles, sur l’île, pour ramasser.', cible: sel('#ile-res') },
+      { texte: '« Jouer » ouvre vos jeux. Chaque partie rapporte des étoiles, et une partie gagnée fait avancer vos chantiers de 30 minutes !', cible: sel('#ile-jouer') },
       { texte: 'Pour bâtir ou décorer, c’est ici. Touchez « Construire » !', cible: sel('#ile-construire') },
       { texte: 'Choisissez une carte : son prix est écrit en bas. Ensuite, touchez la case qui vous plaît, puis la coche verte.', cible: sel('#ile-fenetre .cartes .carte'),
         avant: () => { ouvrirBoutique({ onglet: 'batiments' }).then(() => { if (scene && ui.visite === 'boutique') visite.suivant(); }); ui.visite = 'boutique'; return new Promise((ok) => setTimeout(ok, 420)); },
@@ -1814,8 +1823,8 @@ async function tutoriel(dejaBonjour = false) {
       { texte: 'Touchez une case de l’île : son nom s’affiche, et tout ce qu’on peut y faire apparaît ici.', cible: sel('#ile-actions'),
         avant: () => { const k = caseAMontrer(); if (k) choisir(E.active, k); return new Promise((ok) => setTimeout(ok, 350)); }, apres: deselectionner },
       { texte: 'La fiole, c’est votre savoir : chaque partie en donne. Avec la Maison des savants, vous ferez des découvertes, et la ville changera d’ère.', cible: sel('#ile-science') },
-      { texte: 'Mon carnet : l’histoire du Grand Phare, chapitre après chapitre. Suivez-le à votre rythme.', cible: sel('#ile-chapitre') },
-      { texte: 'Ce petit ciel, c’est votre journée : le temps qu’il fait, deux voisins à aider, la pêche, le potager et les papillons.', cible: sel('#ile-jour') },
+      { texte: 'Mon carnet : l’histoire du Grand Phare, chapitre après chapitre. En chemin, chacun de vos jeux aura sa maison sur l’île.', cible: sel('#ile-chapitre') },
+      { texte: 'Ce petit ciel, c’est votre journée : le temps qu’il fait, deux voisins à aider, la pêche, le potager, les papillons… Vos trouvailles iront au musée.', cible: sel('#ile-jour') },
       { texte: 'Un doute ? Touchez mon portrait : je vous dis quoi faire, et je réponds à vos questions.', cible: sel('#ile-carnet'), humeur: 'rit' },
       { texte: 'C’est tout ! Pour revoir ce tutoriel, touchez cette roue : ce sont les options.', cible: sel('#ile-options'), humeur: 'rit' },
     ],
@@ -1952,7 +1961,7 @@ function brancher() {
     bois: ['Le bois vient des cabanes de bûcheron (près d’une forêt), des forêts qu’on abat et des buissons.', null],
     pierre: ['La pierre vient de la carrière (à côté des rochers), des rochers qu’on casse et des cailloux. Les bateaux en échangent aussi : « Construire », « L’île », « Troc ».', null],
     ble: ['Le blé vient des champs et des fermes. Touchez leur bulle pour le ramasser.', null],
-    pieces: ['Les pièces de puzzle viennent de l’Atelier du puzzle. Chaque partie gagnée et chaque mission le font avancer, et l’Aventure en offre tous les 10 jours. On les place dans le jeu Puzzle.', null],
+    pieces: ['Les pièces de puzzle viennent de l’Atelier du puzzle. Chaque partie gagnée et chaque mission le font avancer, et l’Aventure en offre tous les 10 jours. Sa boutique en vend aussi, dans le jeu Puzzle.', null],
     habitants: ['Les habitants vivent dans les maisons, les cabanes, les fermes et les villages. Ils travaillent tout seuls.', null],
   };
   $('#ile-res', scene).addEventListener('click', (e) => {
@@ -2102,7 +2111,7 @@ export default {
     majHeure();
     rose = creerRose({
       etat: () => E, scene: () => scene, fenetre, fermer: () => ui.fermerFenetre?.(''), dire, guider: montrerGuide, boutique: ouvrirBoutique,
-      agrandir: commencerAgrandir, troc: fenetreTroc, jouer: fenetreJouer, aller: allerJouer, sauver, majHud, imageHtml, devoiler: annoncerIle, etoiles: solde,
+      agrandir: commencerAgrandir, troc: fenetreTroc, jouer: fenetreJouer, aller: allerJouer, boutiquePieces, sauver, majHud, imageHtml, devoiler: annoncerIle, etoiles: solde,
       choisir: (n, k) => { choisir(n, k); montrerCase(n, k, Math.max(cam.z, 56)); },
       gagnerEtoiles: (n) => ajouterEtoiles(n, 'chapitre'),
       feter: () => { for (const dx of [-3, 0, 3]) rendu.gerbe(ROCHER.x + 2 + dx * 0.6, ROCHER.y - 1, 'confettis', temps + 0.7); vibrer(30); },

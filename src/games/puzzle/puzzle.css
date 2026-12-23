@@ -106,3 +106,36 @@
 .pz-aide.vide { display: flex; align-items: center; gap: 12px; }
 .pz-aide.vide p { margin: 0; flex: 1; }
 .pz-aide.vide .btn { flex: none; padding-inline: 16px; }
+
+/* la boutique aux pièces */
+.pz-portes { flex: 1 1 300px; display: flex; gap: 10px; }
+.pz-portes .btn { flex: 1 1 auto; padding-inline: 12px; white-space: nowrap; }
+.pz-boutique h3, .pz-boutique p { margin: 0; }
+.pz-boutique .petit { color: var(--muted); font-size: 1rem; }
+.pz-bourse { display: flex; gap: 10px; }
+.pz-bourse > span { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 14px; border-radius: 999px; background: var(--surface-2); border: 2px solid var(--gold); font-size: 1.05rem; }
+.pz-bourse b { font-size: 1.2rem; }
+.pz-etals { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pz-etals li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 18px; background: var(--surface-2); border: 2px solid var(--line); }
+.pz-lot { flex: none; display: grid; place-items: center; }
+.pz-lot-nom { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 1.1rem; line-height: 1.25; }
+.pz-lot-nom b { font-size: 1.15rem; }
+.pz-etals .btn { flex: none; min-width: 96px; min-height: 56px; white-space: nowrap; }
+.pz-lot-etat { flex: none; min-width: 96px; text-align: center; font-weight: 700; color: var(--muted); line-height: 1.25; }
+.pz-lot-etat small { display: block; font-weight: 400; font-size: .95rem; }
+.pz-etals .vendu .pz-lot, .pz-etals .cher .pz-lot { opacity: .55; }
+.pz-vol { position: fixed; z-index: 60; pointer-events: none; }
+@media (max-width: 380px) {
+  .pz-etals li { gap: 8px; padding: 10px; }
+  .pz-lot-nom b, .pz-lot-nom span { white-space: nowrap; }
+  .pz-etals .btn, .pz-lot-etat { width: 88px; min-width: 0; padding-inline: 6px; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .pz-haut { margin-right: calc(var(--cote) + 8px); } /* la place du bouton « Accueil » */
+  .pz-boutique { max-width: 720px; display: grid; grid-template-columns: 1fr auto; align-items: center; }
+  .pz-boutique > :nth-child(n + 3) { grid-column: 1 / -1; }
+  .pz-etals { grid-template-columns: repeat(3, 1fr); }
+  .pz-etals li { padding: 8px 10px; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .pz-etals .btn, .pz-lot-etat { flex: 1 0 100%; min-height: 50px; }
+  .pz-lot-nom { flex: 0 1 auto; }
+}

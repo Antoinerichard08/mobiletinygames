@@ -5,6 +5,7 @@
 import { Planche, PAL, ROSE, BRIQUE, BLEU, VERT, ARDOISE, pignon, longere, tour, pin, grandPin } from './outils.mjs';
 import { BATIMENTS_ERES, MODERNES } from './eres.mjs';
 import { BATIMENTS_NATURE } from './batiments-nature.mjs';
+import { BATIMENTS_JEUX } from './batiments-jeux.mjs';
 
 const B = 31; // dernière ligne
 /** Fleurs éparses au pied des bâtiments. */
@@ -262,7 +263,7 @@ export const nbNiveaux = (nom) => (MODERNES[nom] ? NIVEAUX : nom === 'academie' 
 export const NIVEAUX = 8;
 
 export function dessinerBatiments() {
-  const tous = { ...BATIMENTS, ...BATIMENTS_ERES, ...BATIMENTS_NATURE }, noms = Object.keys(tous), p = new Planche(NIVEAUX, noms.length, 16, 32);
+  const tous = { ...BATIMENTS, ...BATIMENTS_ERES, ...BATIMENTS_NATURE, ...BATIMENTS_JEUX }, noms = Object.keys(tous), p = new Planche(NIVEAUX, noms.length, 16, 32);
   noms.forEach((nom, r) => {
     const hauts = [];
     for (let n = 1; n <= nbNiveaux(nom); n++) {

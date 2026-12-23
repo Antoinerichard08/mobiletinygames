@@ -4,14 +4,14 @@
 // Les images (960 px de large, JPEG) vont dans assets/puzzles/ : l'appli les demande à NOTRE site, au moment
 // où l'on en a besoin, puis les garde sur le téléphone (voir src/games/puzzle/images.js).
 // Chaque entrée garde une minuscule vignette (20 px) en base64 : le puzzle s'affiche flou tout de suite, même sans réseau.
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const API = 'https://commons.wikimedia.org/w/api.php';
-// Wikimedia demande un « User-Agent » qui dit qui télécharge et comment nous joindre
-const ENTETES = { 'User-Agent': "MomsGames/1.8 (jeux pour seniors, sans publicité ; https://github.com/Antoinerichard08/mobiletinygames)" };
+// Wikimedia demande un « User-Agent » qui dit quel programme télécharge
+const ENTETES = { 'User-Agent': 'telecharger-puzzles/1.0 (script Node.js)' };
 const LICENCES_ACCEPTEES = ['CC0'];
 
 /** [identifiant, fichier sur Commons, titre en français, taille du puzzle] */
@@ -99,6 +99,10 @@ for (const [id, fichier, titre, taille] of CHOIX) {
   console.log(`✓ ${titre} (${texte(m.Artist?.value)}) : ${licence}, ${grande.thumbwidth}×${grande.thumbheight}${jpeg ? `, ${Math.round(jpeg.length / 1024)} ko` : ' (déjà là)'}`);
   await attendre(400);
 }
-const catalogue = { version: 1, note: 'Généré par scripts/telecharger-puzzles.mjs : ne pas modifier à la main.', images };
-writeFileSync(join(racine, 'data/catalogue-puzzles.json'), `${JSON.stringify(catalogue, null, 2)}\n`);
+// les tableaux ajoutés par tableaux-met.py restent à la suite
+const fichierCatalogue = join(racine, 'data/catalogue-puzzles.json');
+const deja = existsSync(fichierCatalogue) ? JSON.parse(readFileSync(fichierCatalogue, 'utf8')).images : [];
+images.push(...deja.filter((t) => !images.some((i) => i.id === t.id)));
+const catalogue = { version: 1, note: 'Généré par scripts/telecharger-puzzles.mjs et scripts/tableaux-met.py : ne pas modifier à la main.', images };
+writeFileSync(fichierCatalogue, `${JSON.stringify(catalogue, null, 2)}\n`);
 console.log(`\n${images.length} images, catalogue écrit : data/catalogue-puzzles.json`);

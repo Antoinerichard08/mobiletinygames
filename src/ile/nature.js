@@ -196,6 +196,7 @@ export const REMERCIEMENTS = [
   { id: 'papillon-1', collection: 'papillon', n: 5, pieces: 6 }, { id: 'papillon-2', collection: 'papillon', n: 12, decor: 'voliere' },
   { id: 'jardin-1', collection: 'jardin', n: 8, pieces: 6 }, { id: 'jardin-2', collection: 'jardin', n: 20, decor: 'corbeille' },
   { id: 'tableau-1', collection: 'tableau', n: 3, pieces: 6 }, { id: 'tableau-2', collection: 'tableau', n: 12, decor: 'chevalet' },
+  { id: 'tableau-3', collection: 'tableau', n: 40, pieces: 24 }, { id: 'tableau-4', collection: 'tableau', n: 100, decor: 'palette' },
 ];
 /** `tableaux` : combien de tableaux différents sont terminés dans le Puzzle. */
 export const compteDe = (e, collection, tableaux = 0) => (collection === 'tableau' ? tableaux : combien(e, collection).vus);

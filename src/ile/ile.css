@@ -303,11 +303,11 @@ button.capsule { cursor: pointer; font: inherit; color: #fff; }
 
 .panneau :not(.carte-image) > .bati-cadre { background: #7cbf5e; border-radius: 10px; }
 
-/* bâtiments entiers (batiments.png : 8 niveaux × 29 rangées de 16 × 32) et raccords */
+/* bâtiments entiers (batiments.png : 8 niveaux × 31 rangées de 16 × 32) et raccords */
 .bati-cadre { --e: calc(var(--taille) / max(16, var(--h))); width: var(--taille); height: var(--taille); flex: none; display: grid; justify-items: center; align-items: end; }
 .bati {
   width: calc(var(--e) * 16); height: calc(var(--e) * var(--h)); image-rendering: pixelated;
-  background: url('../../assets/ile/batiments.png') calc(var(--tc) * var(--e) * -16) calc((var(--tr) * 32 + 32 - var(--h)) * var(--e) * -1) / calc(var(--e) * 128) calc(var(--e) * 928) no-repeat;
+  background: url('../../assets/ile/batiments.png') calc(var(--tc) * var(--e) * -16) calc((var(--tr) * 32 + 32 - var(--h)) * var(--e) * -1) / calc(var(--e) * 128) calc(var(--e) * 992) no-repeat;
 }
 .teinte-bleu { background-image: url('../../assets/ile/batiments-bleu.png'); }
 .teinte-vert { background-image: url('../../assets/ile/batiments-vert.png'); }
@@ -505,7 +505,10 @@ button.capsule { cursor: pointer; font: inherit; color: #fff; }
 @keyframes ile-appel { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 220, 80, .9), 0 5px 0 var(--c3, #4e2a0c); } 50% { box-shadow: 0 0 0 12px rgba(255, 220, 80, 0), 0 5px 0 var(--c3, #4e2a0c); } }
 
 /* ---------- Petits écrans ---------- */
-@container scene (max-width: 960px) { .hud-hc { left: calc(50% + 34px); } } /* le nom de l'île laisse sa place à la jauge de beauté */
+@container scene (max-width: 960px) {
+  .hud-hc { left: calc(50% + 34px); } /* le nom de l'île laisse sa place à la jauge de beauté */
+  .choix-actif .hud-bg #ile-carnet, .choix-actif .hud-bd #ile-ramasser { display: none; } /* la place des boutons de la case choisie */
+}
 @container scene (max-width: 760px) {
   .niveau-info { min-width: 0; padding-right: 10px; }
   .niveau-info small { display: none; }
@@ -516,7 +519,6 @@ button.capsule { cursor: pointer; font: inherit; color: #fff; }
   .ruban-nom { font-size: 1.05rem; padding: 0 4px; }
   .ruban-fleche { width: 40px; }
   .teintes { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
-  .choix-actif .hud-bg #ile-carnet, .choix-actif .hud-bd #ile-ramasser { display: none; }
   .guide-tete { width: 66px; height: 66px; }
   .guide-tete .rose { --rt: 62px !important; }
   .carnet-pages { grid-template-columns: 180px minmax(0, 1fr); }

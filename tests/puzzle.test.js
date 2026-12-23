@@ -187,7 +187,7 @@ test('catalogue : des tableaux CC0 vérifiés, complets, avec leur fichier et le
     ids.add(t.id);
     for (const champ of ['titre', 'artiste', 'date', 'licence', 'source', 'page', 'fichier']) assert.ok(t[champ], `${t.id} : ${champ}`);
     assert.match(t.licence, /^CC0/, `${t.id} : licence CC0`);
-    assert.match(t.page, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+    assert.match(t.page, /^https:\/\/(commons\.wikimedia\.org\/wiki\/File:|www\.metmuseum\.org\/art\/collection\/search\/\d+$)/);
     assert.ok(['petit', 'moyen', 'grand'].includes(t.taille));
     assert.ok(existsSync(new URL(`../${t.fichier}`, import.meta.url)), `${t.fichier} présent`);
     assert.match(t.vignette, /^data:image\/jpeg;base64,/);
@@ -195,15 +195,17 @@ test('catalogue : des tableaux CC0 vérifiés, complets, avec leur fichier et le
     assert.ok(t.largeur > 0 && t.hauteur > 0);
   }
   const parTaille = (x) => catalogue.images.filter((t) => t.taille === x).length;
-  assert.ok(parTaille('petit') >= 3 && parTaille('moyen') >= 1 && parTaille('grand') >= 1, 'de quoi remplir les 5 emplacements');
+  assert.ok(parTaille('petit') >= 70 && parTaille('moyen') >= 60 && parTaille('grand') >= 35, 'de quoi jouer toute l’année sans revoir un tableau');
+  assert.equal(new Set(catalogue.images.map((t) => t.titre + t.artiste)).size, catalogue.images.length, 'jamais deux fois le même titre du même peintre');
 });
 
 test('service worker : le catalogue est gardé hors ligne, les tableaux sont téléchargés au besoin', async () => {
   const { listerFichiersAppli, listerImagesPuzzles } = await import('../scripts/fichiers-appli.mjs');
   const appli = listerFichiersAppli();
   assert.ok(appli.includes('data/catalogue-puzzles.json'));
-  assert.ok(!appli.some((f) => f.startsWith('assets/puzzles/')), 'les 8 Mo de tableaux ne sont pas mis en cache d’avance');
-  assert.equal(listerImagesPuzzles().length, 27);
+  assert.ok(!appli.some((f) => f.startsWith('assets/puzzles/')), 'les tableaux ne sont pas mis en cache d’avance');
+  const catalogue = JSON.parse((await import('node:fs')).readFileSync(new URL('../data/catalogue-puzzles.json', import.meta.url), 'utf8'));
+  assert.deepEqual(listerImagesPuzzles(), catalogue.images.map((t) => t.fichier).sort(), 'chaque image publiée est au catalogue, et l’inverse');
 });
 
 // ---------- Le jeu Puzzle ----------

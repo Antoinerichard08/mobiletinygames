@@ -65,9 +65,9 @@ export const CHAPITRES = [
   { titre: 'Les joueurs du soir', etoiles: 18, recit: 'Les pêcheurs aimeraient un endroit pour le backgammon, le soir. Et une belle haie pour couper le vent !',
     fin: 'On entend rouler les dés jusqu’au port. Cinq maisons de jeux sur l’archipel : on ne sait plus où s’asseoir !',
     buts: [batir('club'), batir('port'), relier('haie', 5), gagner('backgammon', 3), gagner('dames', 3), missions(6), jours(6)] },
-  { titre: 'Cap sur le large', etoiles: 20, recit: 'Une troisième île est sortie de la brume, avec de belles criques pour les bateaux. J’y planterais bien mes rosiers.',
+  { titre: 'Cap sur le large', etoiles: 20, recit: 'Une troisième île est sortie de la brume ! J’y planterais bien mes rosiers… Et mes vieilles photos, rangées par paires, méritent une petite maison.',
     fin: 'Trois îles ! Les marins disent qu’on voit notre échafaudage à une heure de navigation.',
-    buts: [batir('port', 1, 3), batir('village', 2), poser('rosiers', 3), peupler(35), puzzle(1), gagner('memory', 3), aventure(4), jours(6)] },
+    buts: [batir('port', 1, 3), batir('village', 2), poser('rosiers', 3), batir('souvenirs'), puzzle(1), gagner('memory', 3), aventure(4), jours(6)] },
   { titre: 'Jour de marché', etoiles: 20, recit: 'Avec tout ce blé et toutes ces pommes, il est temps d’ouvrir un marché ! Il sera plus beau sur une place pavée.',
     fin: 'Quel monde ! Avec les recettes du marché, nous avons acheté la chaux pour les murs du phare.',
     buts: [batir('marche'), relier('paves', 6), livrer('ble', 250), agrandirJeux(1, 2), gagner('sudoku', 5), missions(7), jours(6), decouvrir(7)] },
@@ -77,9 +77,9 @@ export const CHAPITRES = [
   { titre: 'La cloche du matin', etoiles: 22, recit: 'Quand il y a du brouillard, une cloche guide les bateaux. Bâtissons une chapelle, en attendant la lumière.',
     fin: 'Ding, dong ! Un bateau est rentré par temps de brume, grâce à vous.',
     buts: [batir('chapelle'), batir('champ', 2, 3), poser('epouvantail', 2), agrandirJeux(2, 2), gagner('bulles', 6), missions(8), jours(6), batir('forge')] },
-  { titre: 'La place du village', etoiles: 24, recit: 'Notre village mérite une vraie grande place : des pavés, des lampadaires, et une statue au milieu.',
+  { titre: 'La place du village', etoiles: 24, recit: 'Notre village mérite une vraie grande place : des pavés, des lampadaires, une statue au milieu. Et une pagode pour les joueurs de Mahjong !',
     fin: 'Hier soir, tout le monde a dansé sur la place. Même moi !',
-    buts: [batir('village', 1, 4), poser('statue', 1), poser('lampadaire', 5), relier('paves', 12), puzzle(1), gagner('mahjong', 3), aventure(5), jours(6)] },
+    buts: [batir('village', 1, 4), poser('statue', 1), poser('lampadaire', 5), relier('paves', 12), batir('pagode'), gagner('mahjong', 3), aventure(5), jours(6)] },
   { titre: 'Le carnet retrouvé', etoiles: 25, recit: 'La dernière page du carnet était collée ! Dessous : les plans du niveau 5. Des merveilles, qui demandent de la patience.',
     fin: 'C’est magnifique. Le Gardien serait si fier de vous.',
     buts: [batir('maison', 1, 5), batir('chateau', 1, 2), agrandirJeux(3, 2), livrer('bois', 700), gagner('dames', 6), missions(9), jours(7), entrer(3)] },
@@ -264,11 +264,11 @@ export const pret = (e) => !finie(e) && buts(e).every((b) => b.ok);
 const majuscule = (t) => t[0].toUpperCase() + t.slice(1);
 const NOMS_PLURIEL = {
   hameau: 'cabanes de bûcheron', maison: 'maisons', champ: 'champs de blé', carriere: 'carrières', ferme: 'fermes', village: 'villages', port: 'ports', moulin: 'moulins',
-  chemin: 'cases de chemin', paves: 'cases d’allée pavée', haie: 'haies', muret: 'murets', fleurs: 'massifs de fleurs', rosiers: 'rosiers', epouvantail: 'épouvantails', lampadaire: 'lampadaires',
+  chemin: 'cases de chemin', paves: 'cases d’allée pavée', haie: 'haies', muret: 'murets', fleurs: 'massifs de fleurs', rosiers: 'rosiers', epouvantail: 'épouvantails', lampadaire: 'lampadaires', tulipes: 'parterres de tulipes',
   cerisier: 'cerisiers', pique: 'pique-niques', topiaire: 'buis taillés',
   rails: 'rails', telegraphe: 'télégraphes', reverbere: 'réverbères', auto: 'automobiles', panneaux: 'panneaux solaires', eolienne: 'éoliennes', robot: 'robots jardiniers', bulle: 'jardins sous bulle',
 };
-const FEMININS = ['hameau', 'maison', 'carriere', 'ferme', 'bibliotheque', 'fontaine', 'chapelle', 'statue', 'doree', 'arche', 'haie', 'barriere', 'academie', 'forge', 'serre', 'manufacture', 'gare', 'centrale', 'fusee', 'montgolfiere', 'rails', 'auto', 'antenne', 'eolienne'];
+const FEMININS = ['hameau', 'maison', 'souvenirs', 'pagode', 'carriere', 'ferme', 'bibliotheque', 'fontaine', 'chapelle', 'statue', 'doree', 'arche', 'haie', 'barriere', 'academie', 'forge', 'serre', 'manufacture', 'gare', 'centrale', 'fusee', 'montgolfiere', 'rails', 'auto', 'antenne', 'eolienne'];
 export function nommer(type, n = 1) {
   const nom = (BATIMENTS[type] || DECORS[type]).nom;
   if (n > 1) return `${n} ${NOMS_PLURIEL[type] || nom.toLowerCase()}`;

@@ -30,7 +30,7 @@ const ENVIES = {
 /** Près de quoi : les bâtiments, avec leur article. */
 const PRES = {
   maison: 'd’une maison', hameau: 'd’une cabane', ferme: 'd’une ferme', champ: 'd’un champ de blé', village: 'd’un village', moulin: 'd’un moulin', marche: 'd’un marché', chapelle: 'd’une chapelle', chateau: 'd’un château',
-  bibliotheque: 'de la bibliothèque', salon: 'du salon de thé', pavillon: 'du pavillon des dames', fontaine: 'de la fontaine aux bulles', club: 'du club de backgammon', atelier: 'de l’atelier du puzzle', theatre: 'd’un théâtre',
+  bibliotheque: 'de la bibliothèque', salon: 'du salon de thé', pavillon: 'du pavillon des dames', fontaine: 'de la fontaine aux bulles', club: 'du club de backgammon', souvenirs: 'de la maison des souvenirs', pagode: 'de la pagode', atelier: 'de l’atelier du puzzle', theatre: 'd’un théâtre',
   potager: 'du potager', musee: 'du musée', academie: 'de la Maison des savants',
 };
 

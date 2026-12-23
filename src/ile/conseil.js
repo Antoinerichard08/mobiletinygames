@@ -17,7 +17,7 @@ const duree = (ms) => {
   const s = Math.max(1, Math.ceil(ms / 1000));
   return s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`;
 };
-const feminin = (nom) => /^(Cabane|Maison|Ferme|Carrière|Forge|Serre|Manufacture|Gare|Centrale|Fusée|Bibliothèque|Chapelle|Fontaine)/.test(nom);
+const feminin = (nom) => /^(Cabane|Maison|Pagode|Ferme|Carrière|Forge|Serre|Manufacture|Gare|Centrale|Fusée|Bibliothèque|Chapelle|Fontaine)/.test(nom);
 const voyelle = (nom) => /^[aeiouéèâ]/i.test(nom);
 const article = (nom) => `${voyelle(nom) ? 'l’' : feminin(nom) ? 'la ' : 'le '}${nom.toLowerCase()}`;
 const pronom = (nom) => (feminin(nom) ? 'la' : 'le');

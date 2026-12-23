@@ -17,7 +17,9 @@ import { sprite, S } from '../../core/tuiles.js';
 import {
   TAILLES, NOMS_TAILLES, etatNeuf, investir, terminer, pret, manquantes, grille, formes, bordsPiece, aimantee, melangees,
 } from './moteur.js';
-import { chargerCatalogue, obtenirImage, imageGardee } from './images.js';
+import { chargerCatalogue, obtenirImage, imageGardee, quandVisible } from './images.js';
+import { ouvrirBoutique } from './boutique.js';
+import { boutiqueDemandee, peutAcheter } from '../../progression/boutique.js';
 
 chargerStyle(new URL('./puzzle.css', import.meta.url));
 
@@ -35,6 +37,7 @@ const sauver = () => ecrire(cleEtat(), etat);
 const tableau = (id) => catalogue.images.find((t) => t.id === id);
 const icone = (taille = 26) => sprite(S.piece, taille);
 const soldeTexte = () => (modeDev() ? '∞' : String(soldePieces()));
+const motPiece = () => (soldePieces() > 1 ? 'pièces' : 'pièce');
 
 async function charger() {
   catalogue = await chargerCatalogue();
@@ -96,7 +99,7 @@ function carte(e, i) {
 /** En haut de l'écran : quoi faire, ou d'où viendront les prochaines pièces. */
 function aide() {
   if (bienvenue) return `<p class="pz-aide offre"><b>Un cadeau pour commencer\u00a0: ${TAILLES.petit}\u00a0pièces\u00a0!</b> C’est assez pour un petit tableau. Choisissez-en un, puis «\u00a0Placer\u00a0${TAILLES.petit}\u00a0».</p>`;
-  if (!modeDev() && soldePieces() < 1 && !etat.emplacements.some(pret)) return `<div class="pz-aide vide"><p><b>Plus de pièces pour l’instant.</b> L’Atelier du puzzle, sur votre île, en fabrique même quand l’appli est fermée.</p><button class="btn primary" id="pz-ile">Mon île</button></div>`;
+  if (!modeDev() && soldePieces() < 1 && !etat.emplacements.some(pret)) return `<div class="pz-aide vide"><p><b>Plus de pièces pour l’instant.</b> L’Atelier du puzzle, sur votre île, en fabrique même quand l’appli est fermée.${peutAcheter() ? ' La boutique en vend aussi.' : ''}</p><button class="btn primary" id="pz-ile">Mon île</button></div>`;
   return '<p class="pz-aide">Placez vos pièces sur le tableau de votre choix. Quand il les a toutes, assemblez-le\u00a0: le tableau se révèle\u00a0!</p>';
 }
 
@@ -106,17 +109,18 @@ function dessinerAccueil() {
   racine.innerHTML = `
     <div class="pz">
       <div class="pz-haut">
-        <span class="pz-solde" aria-label="${soldeTexte()} pièces de puzzle">${icone(30)}<b>${soldeTexte()}</b> pièces</span>
-        <button class="btn" id="pz-biblio">Bibliothèque${tous ? ` (${tous})` : ''}</button>
+        <span class="pz-solde" aria-label="${soldeTexte()} ${motPiece()} de puzzle">${icone(30)}<b>${soldeTexte()}</b> <span>${motPiece()}</span></span>
+        <div class="pz-portes"><button class="btn" id="pz-boutique">Boutique</button><button class="btn" id="pz-biblio">Bibliothèque${tous ? ` (${tous})` : ''}</button></div>
       </div>
       ${aide()}
       <p class="status pz-message" id="pz-message" aria-live="polite" hidden></p>
       <div class="pz-cartes">${etat.emplacements.map(carte).join('')}</div>
-      <p class="pz-note">Les pièces se fabriquent à l’<b>Atelier du puzzle</b>, sur votre île (dès 15 de beauté). Chaque partie gagnée et chaque mission le font avancer. L’Aventure, les voisins et le musée en offrent aussi.</p>
+      <p class="pz-note">Les pièces se fabriquent à l’<b>Atelier du puzzle</b>, sur votre île (dès 15 de beauté). Chaque partie gagnée et chaque mission le font avancer. L’Aventure, les voisins et le musée en offrent aussi, et la <b>boutique</b> en vend contre des étoiles.</p>
       <p class="pz-note petit">Seules les images des tableaux sont téléchargées, depuis le site de l’appli, sans identifiant ni envoi de données. Une fois reçues, elles restent sur ce téléphone.</p>
     </div>`;
   $$('.pz-carte', racine).forEach((el, n) => apparaitre(el, { delai: 40 + n * 50 }));
   $('#pz-biblio', racine).addEventListener('click', dessinerBibliotheque);
+  $('#pz-boutique', racine).addEventListener('click', allerBoutique);
   racine.onclick = (ev) => { if (ev.target.closest('#pz-ile')) revenir('ile'); }; // l'encart se redessine à chaque pièce placée
   $('.pz-cartes', racine).addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-action]');
@@ -127,6 +131,15 @@ function dessinerAccueil() {
   });
   // les images nettes déjà sur le téléphone apparaissent en fondu ; celles qui ont des pièces sont demandées
   etat.emplacements.forEach((e, i) => montrerNette(i, e.investies > 0));
+}
+
+async function allerBoutique() {
+  const ecran = racine, achetees = await ouvrirBoutique();
+  if (!achetees || racine !== ecran || vue !== 'accueil') return;
+  const y = window.scrollY;
+  dessinerAccueil();
+  window.scrollTo(0, y);
+  dire(`${pluriel(achetees, 'pièce')} de plus : choisissez votre tableau !`);
 }
 
 async function montrerNette(i, telecharger) {
@@ -145,7 +158,7 @@ async function montrerNette(i, telecharger) {
 function placer(i, combien) {
   const e = etat.emplacements[i];
   const voulu = Math.min(combien, manquantes(e), modeDev() ? Infinity : soldePieces());
-  if (voulu < 1) return dire('Plus de pièces pour l’instant : votre Atelier en fabrique, même appli fermée.');
+  if (voulu < 1) return dire('Plus de pièces pour l’instant : votre Atelier en fabrique, et la boutique en vend.');
   if (!depenserPieces(voulu)) return;
   investir(etat, i, voulu);
   bienvenue = false;
@@ -155,6 +168,7 @@ function placer(i, combien) {
   const neuf = $(`.pz-carte[data-i="${i}"]`, racine);
   pop($('.pz-barre', neuf), 1.06);
   $('.pz-solde b', racine).textContent = soldeTexte();
+  $('.pz-solde > span:last-child', racine).textContent = motPiece();
   $('.pz-aide', racine).outerHTML = aide();
   $$('.pz-carte', racine).forEach((c) => {
     // le nombre de pièces disponibles a changé : on met à jour les boutons des autres cartes (sans les redessiner)
@@ -498,6 +512,7 @@ async function dessinerBibliotheque() {
   racine.innerHTML = `
     <div class="pz">
       <div class="pz-haut"><button class="btn" id="pz-retour">← Puzzles</button><b class="pz-titre-biblio">Ma bibliothèque</b></div>
+      ${finis.length ? `<p class="pz-note"><b>${pluriel(finis.length, 'tableau', 'tableaux')}</b> sur ${catalogue.images.length}</p>` : ''}
       ${finis.length ? `<div class="pz-galerie">${finis.map((f, n) => {
         const t = tableau(f.id);
         return t ? `<button class="pz-oeuvre" data-id="${t.id}" data-n="${n}">
@@ -510,14 +525,14 @@ async function dessinerBibliotheque() {
     const b = ev.target.closest('.pz-oeuvre');
     if (b) voirTableau(tableau(b.dataset.id));
   });
-  // les images nettes sont sur le téléphone : pas besoin du réseau
-  for (const b of $$('.pz-oeuvre', racine)) {
+  // les images nettes sont sur le téléphone (pas besoin du réseau) ; chacune n'est lue qu'en arrivant à l'écran
+  quandVisible($$('.pz-oeuvre', racine), async (b) => {
     const url = await urlNette(tableau(b.dataset.id), true);
-    if (!url || vue !== 'bibliotheque' || !b.isConnected) continue;
+    if (!url || vue !== 'bibliotheque' || !b.isConnected) return;
     const img = $('.pz-nette', b);
     img.src = url;
     img.hidden = false;
-  }
+  });
 }
 
 async function voirTableau(t) {
@@ -567,6 +582,7 @@ export default {
     }
     if (racine !== conteneur) return;
     dessinerAccueil();
+    if (boutiqueDemandee()) allerBoutique();
     surRedim = () => {
       if (vue !== 'assemblage' || !assemblage || !racine || assemblage.fini) return;
       if (assemblage.tenue) assemblage.redessiner = true; // une pièce est au bout du doigt : on attend qu'elle soit lâchée

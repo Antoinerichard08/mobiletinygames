@@ -3,10 +3,13 @@ Tableaux du jeu Puzzle
 
 Toutes ces images sont des reproductions d'œuvres du domaine public, publiées par
 The Metropolitan Museum of Art (New York) sous licence Creative Commons CC0 1.0
-(« Open Access ») et récupérées sur Wikimedia Commons.
+(« Open Access »). Les 27 premières ont été récupérées sur Wikimedia Commons, les
+suivantes dans le jeu de données public du musée (gcs-public-data--met) ; leur bord
+(cadre de la photo, papier) a été retiré et elles ont été réduites.
 
   https://creativecommons.org/publicdomain/zero/1.0/deed.fr
   https://www.metmuseum.org/policies/image-resources
 
 La liste complète (titre, artiste, date, page d'origine) est dans data/catalogue-puzzles.json.
-Elle est construite par scripts/telecharger-puzzles.mjs, qui vérifie la licence de chaque image.
+Elle est construite par scripts/telecharger-puzzles.mjs et scripts/tableaux-met.py, qui vérifient
+la licence de chaque image.

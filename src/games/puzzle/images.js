@@ -74,6 +74,13 @@ async function compresser(blob) {
   }
 }
 
+/** Appelle `f(element)` une fois pour chaque élément, quand il approche de l'écran (une bibliothèque peut compter deux cents tableaux). */
+export function quandVisible(elements, f, racine = null) {
+  if (typeof IntersectionObserver === 'undefined') return elements.forEach((el) => f(el));
+  const guet = new IntersectionObserver((vus) => vus.forEach((v) => { if (v.isIntersecting) { guet.unobserve(v.target); f(v.target); } }), { root: racine, rootMargin: '300px' });
+  elements.forEach((el) => guet.observe(el));
+}
+
 const enCours = new Map();
 /**
  * L'image nette d'un tableau : celle du téléphone, sinon on la télécharge (une seule fois à la fois).

@@ -207,6 +207,7 @@ function afficherAccueil() {
   for (const jeu of JEUX) {
     const el = document.createElement('button');
     el.className = 'tile';
+    el.dataset.jeu = jeu.id;
     el.innerHTML = `${jeu.icone}<span><span class="t-name"></span><span class="t-desc"></span>${etiquettes(attendus[jeu.id])}</span>`;
     $('.t-name', el).textContent = jeu.nom;
     $('.t-desc', el).textContent = texteTuile(jeu);
@@ -252,17 +253,19 @@ function proposerTutoriel() {
 async function tutoriel() {
   const sel = (q) => () => $(q, app);
   const montrer = (q) => () => { $(q, app)?.scrollIntoView({ block: 'center', behavior: 'instant' }); };
+  const tuile = () => $('.tiles:not(.grandes) .tile:has(.attentes)', app) || $('.tiles:not(.grandes) .tile', app); // de préférence un jeu qu'on attend
   const etape = (q, texte, plus = {}) => ({ texte, cible: sel(q), avant: montrer(q), ...plus });
   const fini = await visiter({
     hote: document.body, portrait: (h) => portrait(h, 70, true), ecran: () => ({ l: document.documentElement.clientWidth, h: window.innerHeight }),
     cadre: (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, l: r.width, h: r.height }; },
     etapes: [
       { texte: 'Bonjour ! Je suis Rose. Bienvenue dans Mom’s games ! Je vous montre où tout se trouve ?', humeur: 'rit', suivant: 'Oui, montrez-moi' },
-      etape('.tiles:not(.grandes) .tile', 'Vos jeux sont ici : Sudoku, Solitaire, Dames et les autres. Une partie commencée vous attend toujours où vous l’avez laissée.'),
-      etape('.star-chip', 'Chaque partie vous fait gagner des étoiles.'),
+      etape('.star-chip', 'Chaque partie vous fait gagner des étoiles, même perdue.'),
       etape('.ile-heros', 'Avec vos étoiles, bâtissez votre île ! Je vous y attends : c’est là que j’habite.'),
       etape('.tile.mode', 'L’Aventure : une longue route, de la plage jusqu’aux étoiles. Un nouveau jour s’ouvre chaque jour.'),
       etape('.missions-accueil', 'Et trois petites missions par jour, pour quelques étoiles de plus.'),
+      { texte: 'Vos jeux sont ici. Une étiquette « Mission », « Voisin » ou « Rose » ? C’est qu’on attend une partie de ce jeu !', cible: tuile, avant: () => { tuile()?.scrollIntoView({ block: 'center', behavior: 'instant' }); } },
+      etape('.tile[data-jeu="puzzle"]', 'Au Puzzle, des tableaux célèbres se révèlent pièce après pièce. Les pièces se gagnent un peu partout, et la boutique en vend contre des étoiles.'),
       etape('#options', 'La taille des textes, les sons, une copie de sauvegarde, et ce tutoriel : tout est dans les options. Amusez-vous bien !', { humeur: 'rit' }),
     ],
   }).fini;

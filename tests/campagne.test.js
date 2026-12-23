@@ -9,7 +9,7 @@ import {
   dejaConstruit, avancerChantiers, cadeauNiveau, engagerBatisseur, prixBatisseur, niveauMax, apercu, produit, voisinsDe, troquer, trocMax, trouver,
 } from '../src/ile/regles.js';
 import {
-  CHAPITRES, NB_CHAPITRES, buts, pret, finie, terminerChapitre, noterPartie, noterPuzzle, donner, etapePhare, nouveautes, texteBut,
+  CHAPITRES, NB_CHAPITRES, buts, pret, finie, terminerChapitre, noterPartie, noterPuzzle, donner, etapePhare, nouveautes, texteBut, nommer,
 } from '../src/ile/campagne.js';
 import { ERES, ere, restantes, chercher, avancerRecherche, nbConnues, IDS, DECOUVERTES, DECOUVERTE_DE } from '../src/ile/science.js';
 
@@ -191,6 +191,15 @@ test('presque chaque chapitre apporte du neuf', () => {
     if (!x.batiments.length && !x.decors.length && !x.teintes.length && !x.niveau && x.ile < 0) vides++;
   }
   assert.ok(vides <= 4, `${vides} chapitres sans nouveauté`);
+});
+
+test('les demandes de Rose sont écrites en bon français (une pagode, 5 parterres)', () => {
+  const FEMININ = /^(cabane|maison|pagode|ferme|carrière|forge|serre|manufacture|gare|centrale|fusée|bibliothèque|chapelle|fontaine|statue|arche|haie|barrière|antenne|automobile|éolienne|montgolfière) /;
+  for (const type of Object.keys(BATIMENTS)) {
+    const [article, ...nom] = nommer(type).split(' ');
+    assert.equal(article, FEMININ.test(`${nom.join(' ')} `) ? 'une' : 'un', nommer(type));
+  }
+  for (const c of CHAPITRES) for (const b of c.buts) if ((b.t === 'batir' || b.t === 'poser') && b.n > 1) assert.match(nommer(b.type, b.n).split(' ').slice(1).join(' '), /^(\S+[sx]\b|pique-niques)/, nommer(b.type, b.n));
 });
 
 test('RYTHME : une joueuse régulière finit en un an environ, une ère après l’autre', () => {

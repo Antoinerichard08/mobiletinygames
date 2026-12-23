@@ -7,7 +7,7 @@ import { S, sprite } from '../core/tuiles.js';
 import { DECORS, trouver } from './regles.js';
 import { COLLECTIONS, ESPECES, REMERCIEMENTS, especesDe, connu, combien, compteDe, aRecevoir, recevoir, aRegarder, deSaison } from './nature.js';
 import { nomSaison } from './activites.js';
-import { chargerCatalogue, imageGardee } from '../games/puzzle/images.js';
+import { chargerCatalogue, imageGardee, quandVisible } from '../games/puzzle/images.js';
 import { ICONE } from './icones.js';
 
 /** Les tableaux différents terminés dans le Puzzle, du plus récent au plus ancien : [{ id, date }]. */
@@ -40,8 +40,10 @@ export function creerMusee(o) {
     };
     const cadreTableau = (f) => { const t = tableau(f.id); return t ? `<button class="piece-musee toile" data-toile="${t.id}"><span class="cadre-dore"><img src="${t.vignette}" alt=""></span><b>${t.titre}</b><small>${t.artiste}</small></button>` : ''; };
     const merci = () => {
-      const total = salle === 'tableau' ? 12 : combien(E(), salle).total, vus = compteDe(E(), salle, finis.length), prets = construit ? aRecevoir(E(), finis.length).map((r) => r.id) : [];
-      const etapes = REMERCIEMENTS.filter((r) => r.collection === salle).map((r) => {
+      const tous = REMERCIEMENTS.filter((r) => r.collection === salle), recus = tous.filter((r) => E().nature.offerts[r.id]).length;
+      const debut = Math.min(2 * Math.floor(recus / 2), tous.length - 2), cadeaux2 = tous.slice(debut, debut + 2); // deux cadeaux à la fois : les suivants arrivent ensuite
+      const total = cadeaux2[1].n, vus = compteDe(E(), salle, finis.length), prets = construit ? aRecevoir(E(), finis.length).map((r) => r.id) : [];
+      const etapes = cadeaux2.map((r) => {
         const image = r.decor ? sprite(S.decor[r.decor], 40) : `<span class="prix">${o.icone('pieces', 28)}<b>${r.pieces}</b></span>`, recu = E().nature.offerts[r.id];
         return `<li class="${recu ? 'ok' : prets.includes(r.id) ? 'pret' : ''}">${image}${recu ? `<b>${ICONE.coche}</b>` : prets.includes(r.id) ? `<button class="petit-bouton vert" data-recevoir="${r.id}">Recevoir</button>` : `<b>${vus}/${r.n}</b>`}</li>`;
       }).join('');
@@ -66,16 +68,14 @@ export function creerMusee(o) {
       if (salle === 'tableau') nettes();
     };
     /** Les images nettes sont gardées sur le téléphone : on les met à la place des vignettes. */
-    async function nettes() {
-      for (const b of $$('[data-toile]', fond)) {
-        const blob = await imageGardee(b.dataset.toile);
-        if (!blob || !b.isConnected) continue;
-        const url = URL.createObjectURL(blob);
-        adresses.push(url);
-        b.dataset.url = url;
-        $('img', b).src = url;
-      }
-    }
+    const nettes = () => quandVisible($$('[data-toile]', fond), async (b) => {
+      const blob = await imageGardee(b.dataset.toile);
+      if (!blob || !b.isConnected) return;
+      const url = URL.createObjectURL(blob);
+      adresses.push(url);
+      b.dataset.url = url;
+      $('img', b).src = url;
+    });
     const vues = () => { for (const id of salle === 'tableau' ? [] : especesDe(salle)) delete E().nature.neufs[id]; }; // regardées : plus de pastille la prochaine fois
     const surClic = (ev) => {
       const q = (s) => ev.target.closest(s);
