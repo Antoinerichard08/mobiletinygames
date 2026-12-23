@@ -5,6 +5,7 @@ import { BATIMENTS, DECORS, TEINTES, ILES, NOMS_RESSOURCES, ilesOuvertes, cle, c
 import { NB_CHAPITRES, JEUX_CAMPAGNE, buts, pret, finie, chapitreActuel, terminerChapitre, donner, changerJeu } from './campagne.js';
 import { imageType } from './peintre.js';
 import { ICONE } from './icones.js';
+import { S, sprite } from '../core/tuiles.js';
 
 export const HUMEURS = { calme: 0, parle: 1, cligne: 2, rit: 3, montre: 4, etonnee: 5 };
 /** Son portrait ; il s'anime tout seul en CSS (elle cligne des yeux, elle parle). */
@@ -192,7 +193,7 @@ export function creerRose(o) {
     if (!o.scene()) return;
     await o.fenetre({
       titre: r.derniere ? 'Le Grand Phare brille !' : `Chapitre ${r.numero} terminé !`, large: 'moyen', classe: 'nouveau carnet',
-      corps: `<div class="rayons" aria-hidden="true"></div><div class="carnet-pages"><div class="carnet-gauche">${portrait('rit', 112, true)}<p class="cadeau"><b>+${r.etoiles}</b> <span class="ic-etoile">${ICONE.etoile}</span></p></div>
+      corps: `<div class="rayons" aria-hidden="true"></div><div class="carnet-pages"><div class="carnet-gauche">${portrait('rit', 112, true)}<p class="cadeau"><b>+${r.etoiles}</b> ${sprite(S.etoile, 40)}</p></div>
         <div><p class="bulle-rose">${r.fin}</p>${nouveautesHtml(r.nouveautes)}</div></div>`,
       boutons: [{ id: 'ok', texte: r.derniere ? 'Merci Rose !' : 'La suite', classe: 'vert' }],
     });

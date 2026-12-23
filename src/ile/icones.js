@@ -22,5 +22,6 @@ export const ICONE = {
   puzzle: svg('<path d="M4 8h4a2.6 2.6 0 1 1 5 0h4v4a2.6 2.6 0 1 1 0 5v4H4v-4a2.6 2.6 0 1 0 0-5z" fill="currentColor" stroke="rgba(0,0,0,.35)" stroke-width="1.2" stroke-linejoin="round"/>'),
   pinceau: svg('<path d="M20.5 3.5c-1-1-2.4-.6-3.4.4L9.3 12l2.7 2.7 8-7.9c1-1 1.4-2.4.5-3.3zM8 13.2c-2.2 0-3.4 1.6-3.6 3.6-.1 1.4-.8 2.3-1.9 2.9 3.6 1.7 8.4.7 8.3-3.7z" fill="currentColor"/>'),
   livre: svg('<path d="M12 6.2C9.8 4.6 6.6 4 3 4.3v14.4c3.6-.3 6.8.3 9 1.9 2.2-1.6 5.4-2.2 9-1.9V4.3c-3.6-.3-6.8.3-9 1.9z" fill="currentColor"/><path d="M12 6.5v13" stroke="rgba(0,0,0,.4)" stroke-width="1.6"/>'),
+  options: svg('<circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="4"/><path d="M12 2.4v2.8M12 18.8v2.8M2.4 12h2.8M18.8 12h2.8M5.2 5.2l2 2M16.8 16.8l2 2M5.2 18.8l2-2M16.8 7.2l2-2" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>'),
   personne: svg('<circle cx="12" cy="7" r="4" fill="currentColor"/><path d="M4 21a8 8 0 0 1 16 0z" fill="currentColor"/>'),
 };

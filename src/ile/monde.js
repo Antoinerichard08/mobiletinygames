@@ -1,7 +1,7 @@
 // Rendu du monde de l'île sur un <canvas> : la mer animée, l'archipel en pixel art, les habitants,
 // les chantiers et leurs minuteurs, les récoltes à ramasser, le bâtiment qu'on est en train de poser…
 // Tout est dessiné à chaque image, à partir de l'état du jeu (regles.js), de la caméra et de la vie (vie.js).
-// Graphismes : « Tiny Islands » (Majadroid, CC0), « Tiny Town » (Kenney, CC0), le reste dessiné pour l'appli.
+// Graphismes : « Tiny Islands » (Majadroid, CC0), le reste dessiné pour l'appli dans le même style.
 import { T, S } from '../core/tuiles.js';
 import { BATIMENTS, ILES, cle, coord, stock, plafond, casesAchetables } from './regles.js';
 import { origine, rectIle, ROCHER } from './plan.js';

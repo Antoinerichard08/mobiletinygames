@@ -20,6 +20,9 @@ import carte from './progression/carte.js';
 import { niveau, etat as etatAventure, niveauCourant, statut } from './progression/niveaux.js';
 import { liste as listeMissions } from './progression/missions.js';
 import ile, { apercuIle } from './ile/index.js';
+import { portrait } from './ile/rose.js';
+import { visiter, arreterVisite, visiteVue, noterVisite } from './core/visite.js';
+import { ouvrirMenu, rubriqueAmbiance } from './core/menu.js';
 import { accueillir, demarrerCache, installer, majZoneInstallation, ouvrirInstallation, ouvrirPartage } from './installation.js';
 
 lireModeDevDansAdresse(); // « ?dev=1 » active le mode développeur sur ce téléphone
@@ -78,6 +81,7 @@ function changerEcran(dessinerEcran, sens) {
 }
 
 function route() {
+  arreterVisite();
   fermerDialogue(false);
   document.querySelectorAll('.sheet.result-sheet, .sheet.temp').forEach((s) => s.remove()); // fenêtres de fin de partie, de choix…
   if (actif) {
@@ -145,7 +149,8 @@ function afficherAccueil() {
           <h1>Mom's games</h1>
           <p class="lede">Vos jeux préférés, sans publicité.</p>
         </div>
-        <span class="star-chip" aria-label="Vos étoiles">★ <b>${soldeTexte()}</b></span>
+        <div class="home-droite"><span class="star-chip" aria-label="Vos étoiles">★ <b>${soldeTexte()}</b></span>
+          <button class="btn bouton-options" id="options">${ICONES.reglages}Options</button></div>
       </div>
       ${modeDev() ? `<div class="dev-bandeau"><span><b>Mode développeur</b> : étoiles et ressources illimitées, tout est ouvert.</span>${DEV_TOUJOURS ? '' : '<button class="btn" id="dev-quitter">Quitter ce mode</button>'}</div>` : ''}
       <div class="install-zone">
@@ -173,7 +178,7 @@ function afficherAccueil() {
       <p class="titre-section">Jeux libres</p>
       <div class="tiles"></div>
       <button class="btn partage" id="partage">${ICONE_QR} Partager ou mettre à jour</button>
-      <p class="foot">Aucune publicité, aucun compte. Vos parties restent sur ce téléphone.<br>Seules les images du jeu Puzzle sont téléchargées, au besoin, depuis le site de l’appli : sans identifiant ni envoi de données.<br>Graphismes de l’île : « Tiny Islands » par Majadroid, « Tiny Town » par Kenney. Tableaux : The Metropolitan Museum of Art (domaine public, CC0).<br>Version ${VERSION}</p>
+      <p class="foot">Aucune publicité, aucun compte. Vos parties restent sur ce téléphone.<br>Seules les images du jeu Puzzle sont téléchargées, au besoin, depuis le site de l’appli : sans identifiant ni envoi de données.<br>Graphismes de l’île : « Tiny Islands » par Majadroid. Tableaux : The Metropolitan Museum of Art (domaine public, CC0).<br>Version ${VERSION}</p>
     </section>`;
   monIle.peindre($('.miniature', app));
   const tuiles = $('.tiles:not(.grandes)', app);
@@ -193,7 +198,53 @@ function afficherAccueil() {
   $('#dev-quitter', app)?.addEventListener('click', () => { definirModeDev(false); location.replace(location.pathname); });
   $('#install-aide', app).addEventListener('click', ouvrirInstallation);
   $('#partage', app).addEventListener('click', ouvrirPartage);
+  $('#options', app).addEventListener('click', ouvrirOptions);
+  if (!visiteVue('accueil')) proposerTutoriel();
   majZoneInstallation();
+}
+
+// ---------- Options et tutoriel ----------
+
+function ouvrirOptions() {
+  ouvrirMenu('Options', [
+    ...rubriqueAmbiance(),
+    { type: 'action', nom: 'Revoir le tutoriel', icone: 'indice', principal: true, surClic: tutoriel },
+    { type: 'action', nom: 'Revoir le tutoriel de l’île', icone: 'indice', surClic: () => { noterVisite('ile', false); location.hash = '#/ile'; } },
+    { type: 'action', nom: 'Partager ou mettre à jour', icone: 'recommencer', surClic: ouvrirPartage },
+  ]);
+}
+
+/** À la première ouverture, dès que l'accueil est libre (pas pendant l'installation ou l'annonce d'une mise à jour). */
+function proposerTutoriel() {
+  const home = $('#home', app);
+  setTimeout(() => {
+    if (!home.isConnected || visiteVue('accueil')) return;
+    if (document.querySelector('.visite, .sheet:not([hidden])')) proposerTutoriel();
+    else tutoriel();
+  }, 900);
+}
+
+/** Rose présente l'accueil. */
+async function tutoriel() {
+  const sel = (q) => () => $(q, app);
+  const montrer = (q) => () => { $(q, app)?.scrollIntoView({ block: 'center', behavior: 'instant' }); };
+  const etape = (q, texte, plus = {}) => ({ texte, cible: sel(q), avant: montrer(q), ...plus });
+  const fini = await visiter({
+    hote: document.body, portrait: (h) => portrait(h, 70, true), ecran: () => ({ l: document.documentElement.clientWidth, h: window.innerHeight }),
+    cadre: (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, l: r.width, h: r.height }; },
+    etapes: [
+      { texte: 'Bonjour ! Je suis Rose. Bienvenue dans Mom’s games ! Je vous montre où tout se trouve ?', humeur: 'rit', suivant: 'Oui, montrez-moi' },
+      etape('.tiles:not(.grandes) .tile', 'Vos jeux sont ici : Sudoku, Solitaire, Dames et les autres. Une partie commencée vous attend toujours où vous l’avez laissée.'),
+      etape('.star-chip', 'Chaque partie vous fait gagner des étoiles.'),
+      etape('.ile-heros', 'Avec vos étoiles, bâtissez votre île ! Je vous y attends : c’est là que j’habite.'),
+      etape('.tile.mode', 'L’Aventure : une carte à parcourir, avec 3 nouveaux niveaux chaque jour.'),
+      etape('.missions-accueil', 'Et trois petites missions par jour, pour quelques étoiles de plus.'),
+      etape('#options', 'Les sons, les vibrations, et ce tutoriel si vous voulez le revoir : tout est dans les options. Amusez-vous bien !', { humeur: 'rit' }),
+    ],
+  }).fini;
+  if (fini === null) return; // on a changé d'écran en route
+  noterVisite('accueil');
+  window.scrollTo({ top: 0, behavior: mouvementReduit() ? 'auto' : 'smooth' });
 }
 
 // ---------- Écrans : jeu, carte, île ----------

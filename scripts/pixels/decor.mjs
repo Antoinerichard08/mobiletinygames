@@ -6,6 +6,9 @@ function arbreRond(g, [ombre, moyen, clair], fruits = null) {
   if (fruits) for (const [x, y] of [[4, 6], [7, 3], [11, 7], [8, 9], [12, 4], [5, 9]]) g.point(x, y, fruits);
 }
 
+/** Les couleurs du marteau du pack : métal du clair au sombre (1 à 5), manche (G, I au soleil, H à l'ombre). */
+const OUTIL = { 1: '#dadadb', 2: '#aeb0b3', 3: '#939396', 4: '#7b7d80', 5: '#666669', G: '#714114', I: '#c8772c', H: '#593411', W: '#4e2f12', D: '#3f2510' };
+
 export const DECOR = {
   // rangée 7 : le décor d'origine, redessiné
   automne: [0, 7, (g) => arbreRond(g, ['#a8551e', '#d38c35', '#e9b04a'])],
@@ -16,6 +19,16 @@ export const DECOR = {
   ruche: [5, 7, (g) => g.motif(3, 3, ['...ys.....', '..yyss....', '.eeeeee...', '.yyysss...', 'eeeeeeee..', 'yyygssss..', 'eeeggeee..', '.yyysss...', '.f....f...']).point(13, 5, 'Y').point(12, 9, 'Y').point(2, 4, 'Y')],
   puits: [6, 7, (g) => g.motif(2, 1, ['.....ww.....', '...ccaaaa...', '..ccccaaaa..', '.cccccaaaaa.', '..f......j..', '..f..V...j..', '..f..V...j..', '..f.zzz..j..', '.llllllllll.', '.lqDDDDDDql.', '.pnnlnnlnnl.', '.ponnlnnlnl.', '..pppnnnnl..'])],
   panneau: [7, 7, (g) => g.motif(2, 3, ['eyyyyyyyyy..', 'eytytyytyyy.', 'eyyyyyyyyy..', '.....fj.....', '..yyyyyyyye.', '.yytyytytye.', '..yyyyyyyye.', '.....fj.....', '.....fj.....', '....dfjd....'])],
+
+  // outils (boutons d'aménagement) : le métal et le manche du marteau de « Tiny Islands », sans contour
+  hache: [8, 7, (g) => g.motif(0, 2, ['...GI...........', '..1GIH..........', '.112GIH.........', '.1223GIH........', '112233GIH.......', '1122334GIH......', '.122344.GIH.....', '..2345...GIH....', '...55.....GIH...', '...........GIH..', '............GIH.', '.............GH.'], OUTIL)],
+  pioche: [9, 7, (g) => g.motif(0, 2, ['.......11111....', '.....112222335..', '....12233455....', '...1235GI.......', '..1235.GIH......', '..123...GIH.....', '.123.....GIH....', '.123......GIH...', '.13........GIH..', '.35.........GIH.', '.5...........GH.'], OUTIL)],
+  pelle: [10, 7, (g) => g.motif(0, 1, ['..GI............', '.GIH............', '.IHGI...........', '...GIH..........', '....GIH.........', '.....GIH........', '......GIH11.....', '.......G1122....', '.......112223...', '.......1222333..', '.......2223334..', '........2333445.', '.........334455.', '...........555..'], OUTIL)],
+  fourche: [11, 7, (g) => g.motif(1, 1, ['...13.13.13.....', '...13.13.13.....', '...13.13.13.....', '...13.13.13.....', '...12222223.....', '....3344445.....', '......GI........', '......GI........', '......GI........', '......GI........', '......GI........', '......GI........', '......GI........', '......GH........'], OUTIL)],
+  seau: [13, 7, (g) => g.motif(1, 1, ['....222233......', '...2......3.....', '..2........4....', '..2........4....', '..IIIIIIIIIH....', '..GWWWWWWWDH....', '..GIIIGIIGHH....', '..2222333344....', '...GIIGIIGH.....', '...GIIGIIGH.....', '...33334444....', '....GIGIGH......', '....GGGHHH......'], OUTIL)],
+  // rangée 5 : une pièce de puzzle (icône des récoltes et du compteur), et les buissons qui repoussent
+  piece: [12, 5, (g) => g.motif(0, 2, ['....LMMD........', '....LMMD........', '.....MM.........', '.LLLLMMLLLL.....', '.LMMMMMMMMD.LM..', '.LMMMMMMMMMMMMD.', '..DDMMMMMMMMMMD.', '....MMMMMMMD.DD.', '.LLLMMMMMMMD....', '.LMMMMMMMMMD....', '.LMMMDDMMMMD....', '.DDDD..DDDDD....'], { L: '#ffe28a', M: '#f4b02d', D: '#d9821c' })],
+  broussailles: [7, 5, (g) => { for (const [x, y, r] of [[5, 10, 3], [10.8, 8.5, 3.3], [8.4, 12.2, 2.6]]) g.ellipse(x, y, r, r * 0.9, 'b').ellipse(x + 0.5, y - 0.4, r * 0.78, r * 0.68, 'd').ellipse(x + 1, y - 0.9, r * 0.42, r * 0.34, 'H'); g.point(10, 7, 'R').point(4, 10, 'Y').point(8, 12, 'R'); }],
 
   // rangée 8 : ce qui se découvre au fil des chapitres
   banc: [0, 8, (g) => g.motif(2, 6, ['eyyyyyyyyyye', 'f..........f', 'eyyyyyyyyyye', 'zttttttttttz', 'f..........f', 'f..........f'])],

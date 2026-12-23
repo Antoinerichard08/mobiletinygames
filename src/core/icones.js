@@ -11,5 +11,6 @@ export const ICONES = {
   nouveau: trait('<path d="M12 5v14M5 12h14"/>'),
   menu: trait('<path d="M4 7h16M4 12h16M4 17h16"/>'),
   fermer: trait('<path d="M6 6l12 12M18 6L6 18"/>'),
+  reglages: trait('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'),
   recommencer: trait('<path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4"/><path d="M19.5 3.5v4h-4"/>'),
 };

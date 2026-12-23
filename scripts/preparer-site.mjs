@@ -8,7 +8,7 @@ import { RACINE, listerFichiersAppli, listerImagesPuzzles } from './fichiers-app
 const dest = join(RACINE, process.argv[2] || '_site');
 rmSync(dest, { recursive: true, force: true });
 
-const fichiers = [...listerFichiersAppli(), 'sw.js', 'assets/fonts/LICENCE-atkinson-hyperlegible.txt', 'assets/fonts/LICENCE-young-serif.txt', 'assets/ile/LICENCE.txt', 'assets/ile/LICENCE-kenney.txt', ...listerImagesPuzzles(), 'assets/puzzles/LICENCE.txt'];
+const fichiers = [...listerFichiersAppli(), 'sw.js', 'assets/fonts/LICENCE-atkinson-hyperlegible.txt', 'assets/fonts/LICENCE-young-serif.txt', 'assets/ile/LICENCE.txt', ...listerImagesPuzzles(), 'assets/puzzles/LICENCE.txt'];
 for (const f of fichiers) {
   mkdirSync(dirname(join(dest, f)), { recursive: true });
   cpSync(join(RACINE, f), join(dest, f));

@@ -4,8 +4,16 @@
 html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior: none; }
 .screen.plein { padding: 0; margin: 0; max-width: none; }
 
+/* Le bord des lettres blanches prend la teinte foncée de ce qui les porte (bouton vert → vert sombre) : jamais de noir. */
+.ile-scene, .ile-scene :is(.gros-bouton, .gros, .petit-bouton, .ruban, .panneau > header, .onglets button, .carte-prix) {
+  --contour: 0 2px 0 rgba(0, 0, 0, .2), 1.5px 1.5px 0 var(--trait), -1.5px 1.5px 0 var(--trait), 1.5px -1.5px 0 var(--trait), -1.5px -1.5px 0 var(--trait), 0 0 3px var(--trait);
+}
+.ile-scene { --trait: #2b4a86; }
+.ile-scene :is(.gros-bouton, .gros, .petit-bouton) { --trait: var(--c3); }
+.ile-scene :is(.ruban, .panneau > header, .onglets button) { --trait: #7a4316; }
+.ile-scene .carte-prix { --trait: #2a6d12; }
+
 .ile-scene {
-  --contour: 0 2px 0 rgba(0, 0, 0, .35), 1.5px 1.5px 0 #1c2433, -1.5px 1.5px 0 #1c2433, 1.5px -1.5px 0 #1c2433, -1.5px -1.5px 0 #1c2433, 0 0 3px #1c2433;
   --bord-g: max(10px, env(safe-area-inset-left));
   --bord-d: max(10px, env(safe-area-inset-right));
   position: fixed; left: 0; top: 0; z-index: 20; overflow: hidden; transform-origin: 0 0;
@@ -109,7 +117,6 @@ button.capsule { cursor: pointer; font: inherit; color: #fff; }
 .capsule.petite { cursor: pointer; }
 .capsule-etoiles { border-color: #ffd23f; background: linear-gradient(90deg, rgba(16, 22, 40, .72), rgba(110, 70, 0, .8)); }
 .capsule.petite { height: 30px; min-width: 96px; font-size: 1rem; }
-.ic-etoile { display: inline-block; color: #ffc21a; filter: drop-shadow(0 1.5px 0 #7a4a00) drop-shadow(0 0 1px #7a4a00); line-height: 0; }
 
 /* compteur de « Tout ramasser » */
 #ile-ramasser { width: 62px; height: 62px; font-size: 30px; }
@@ -192,6 +199,11 @@ button.capsule { cursor: pointer; font: inherit; color: #fff; }
 .bouton-rose .rose { border-radius: 50%; }
 .alerte-rose[hidden] { display: none; }
 .pastilles { grid-column: 1 / -1; display: flex; gap: 6px; }
+/* options de l'île */
+.pastille-options { padding: 0; width: 44px; justify-content: center; }
+.pastille-options svg { width: 24px; height: 24px; }
+/* pendant le tutoriel, seule la mer se laisse glisser */
+.en-visite .hud > * { pointer-events: none; }
 .pastille-chapitre { padding: 0 12px 0 10px; gap: 6px; font-size: 1rem; white-space: nowrap; }
 .pastille-chapitre svg { width: 22px; height: 22px; color: #ffd98a; }
 .pastille-chapitre span { color: #ffe9a6; }

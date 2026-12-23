@@ -3,17 +3,15 @@
 //   batiments*.png   les bâtiments, leurs cinq niveaux, leurs variantes de toits et leur neige (scripts/pixels/batiments.mjs)
 //   chemin.png, eau.png, haie.png…   les raccords (scripts/pixels/raccords.mjs)
 //   phare.png, rose.png   le grand phare et le portrait de Rose (scripts/pixels/personnages.mjs)
-// Tout est dans la palette de « Tiny Islands » (Majadroid, CC0) ; les outils viennent de « Tiny Town » (Kenney, CC0).
+// Tout est dans la palette de « Tiny Islands » (Majadroid, CC0), et comme lui SANS CONTOUR NOIR : le volume vient
+// des teintes (ombre à gauche, soleil à droite). tests/sprites.test.js le vérifie pour chaque dessin.
 // L'emplacement de chaque dessin est repris dans src/core/tuiles.js.
-import { join } from 'node:path';
-import { lirePng } from './png.mjs';
-import { Planche, RACINE } from './pixels/outils.mjs';
+import { Planche } from './pixels/outils.mjs';
 import { dessinerBatiments } from './pixels/batiments.mjs';
 import { dessinerRaccords } from './pixels/raccords.mjs';
 import { dessinerDecor } from './pixels/decor.mjs';
 import { dessinerPhare, dessinerRose } from './pixels/personnages.mjs';
 
-const kenney = lirePng(join(RACINE, 'design/kenney-tiny-town.png'));
 const planche = new Planche(16, 11);
 const point = (c, r, x, y, couleur, alpha) => planche.case(c, r).point(x, y, couleur, alpha);
 const motif = (c, r, x, y, lignes, palette) => planche.case(c, r).motif(x, y, lignes, palette);
@@ -80,34 +78,6 @@ motif(6, 5, 2, 2, [
   '...ggg......',
 ], BOUTEILLE);
 
-// broussailles qui repoussent sur l'herbe (rangée 5, colonne 7) : trois petits buissons, à l'échelle des pins de Tiny Islands
-for (const [cx, cy, r] of [[5, 10, 2.6], [10.5, 8.5, 2.9], [8, 12.2, 2.2]]) {
-  ellipse(7, 5, cx, cy + 0.8, r + 0.6, r * 0.55, '#1c4a12'); // ombre
-  ellipse(7, 5, cx, cy, r + 0.5, r + 0.3, '#16380d'); // contour
-  ellipse(7, 5, cx, cy, r, r - 0.2, '#2f7a22');
-  ellipse(7, 5, cx - r * 0.25, cy - r * 0.3, r * 0.55, r * 0.45, '#56a83a');
-}
-point(7, 5, 9, 7, '#e85d5d'); point(7, 5, 4, 9, '#f2c94c'); // deux baies
-
-// une pièce de puzzle (icône des récoltes et du compteur), sur fond transparent (rangée 5, colonne 12) :
-// un carré, un ergot rond en haut et à droite, une encoche à gauche, contour sombre et reflet
-{
-  const dans = (x, y) => {
-    const carre = x >= 2.5 && x <= 11.5 && y >= 3.5 && y <= 12.5;
-    const ergotHaut = Math.hypot(x - 7, y - 2.6) <= 2.1;
-    const ergotDroit = Math.hypot(x - 12.6, y - 8) <= 2.1;
-    const encoche = Math.hypot(x - 2.6, y - 8) <= 1.9;
-    return (carre || ergotHaut || ergotDroit) && !encoche;
-  };
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    if (!dans(x + 0.5, y + 0.5)) continue;
-    const bord = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !dans(x + dx + 0.5, y + dy + 0.5));
-    const ombre = !bord && !dans(x + 1.5, y + 1.5); // juste au-dessus du contour, en bas à droite
-    const reflet = !bord && !ombre && !dans(x - 0.5, y - 0.5); // juste sous le contour, en haut à gauche
-    point(12, 5, x, y, bord ? '#5a3a00' : ombre ? '#d88a00' : reflet ? '#ffe9a0' : '#ffc21a');
-  }
-}
-
 // ---------- Terrains et chantiers sur l'herbe (rangée 6) ----------
 const BOIS = { t: '#714114', T: '#a65d25', c: '#c8772c', s: '#593411' };
 function terreBattue(c, r) {
@@ -150,9 +120,8 @@ fleurs(11, 6, ['#e85d5d', '#f2c94c', '#b98ef2'], [[5, 5], [10, 4], [8, 9], [4, 1
 // jeunes plants : trois pousses de pins
 for (const [x, y] of [[3, 7], [10, 5], [7, 10]]) motif(7, 6, x, y, ['.H.', 'bHd', 'bdd', '.f.']);
 
-// ---------- Décor (rangées 7 à 10) et outils ----------
+// ---------- Décor (rangées 7 à 10), outils, pièce de puzzle et buissons ----------
 dessinerDecor(planche);
-[[7, 10], [7, 9], [11, 9], [8, 9], [10, 8], [10, 10]].forEach(([kc, kr], k) => planche.case(8 + k, 7).copier(kc * 16, kr * 16, 16, 16, 0, 0, null, kenney));
 // une étoile (récoltes des maisons de jeux)
 motif(7, 10, 2, 2, ['.....OO.....', '.....YO.....', '....YYYO....', 'OYYYYYYYYYOO', '.OYvvYYYYOO.', '..OYvYYYYO..', '..OYYYYYYO..', '.OYYYYYYYOO.', '.OYYOOOYYOO.', 'OYYO....OYOO', 'OOO......OOO']);
 planche.ecrire('sprites.png');

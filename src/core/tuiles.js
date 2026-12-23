@@ -18,7 +18,7 @@ export const T = {
 
 /**
  * Planche « assets/ile/sprites.png » (16 × 11 cases, fond transparent), dessinée par scripts/generer-sprites.mjs :
- * villageois animés, animaux, chantiers, décor (Tiny Town de Kenney, CC0, et dessins faits pour l'appli).
+ * villageois animés, animaux, chantiers, décor et outils, tous dans la palette de Tiny Islands et sans contour noir.
  */
 export const S = {
   habitant: (variante, image) => [image, variante], // variante 0..4 ; image 0 debout, 1-2 marche, 3-4 travail, 5-6 porte
@@ -34,7 +34,7 @@ export const S = {
     bonhomme: [0, 9], noel: [1, 9], citrouilles: [2, 9], oeufs: [3, 9],
   },
   pontVertical: [12, 8],
-  outils: { hache: [8, 7], pioche: [9, 7], pelle: [10, 7], fourche: [11, 7], buche: [12, 7], seau: [13, 7] },
+  outils: { hache: [8, 7], pioche: [9, 7], pelle: [10, 7], fourche: [11, 7], seau: [13, 7] },
 };
 
 /**

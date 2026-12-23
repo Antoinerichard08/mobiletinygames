@@ -3,13 +3,15 @@
 // « Jouer » en bas à gauche, « Construire » en bas à droite ; on touche un bâtiment pour voir ses actions,
 // on pose les constructions directement sur l'île (un fantôme, puis ✓).
 // Règles : regles.js · plan de l'archipel : plan.js · rendu : monde.js · vie : vie.js · gestes : gestes.js.
-// Graphismes : « Tiny Islands » (Majadroid, CC0), « Tiny Town » (Kenney, CC0), le reste dessiné pour l'appli.
+// Graphismes : « Tiny Islands » (Majadroid, CC0), le reste dessiné pour l'appli dans le même style.
 import { $, $$, chargerStyle, pluriel } from '../core/outils.js';
 import { lire, ecrire } from '../core/stockage.js';
 import { solde, depenserEtoiles, ajouterEtoiles } from '../core/etoiles.js';
 import { soldePieces, ajouterPieces } from '../core/pieces.js';
 import { revenir } from '../core/navigation.js';
 import { mouvementReduit } from '../core/mouvement.js';
+import { lireAmbiance, reglerAmbiance } from '../core/ambiance.js';
+import { visiter, arreterVisite, visiteVue, noterVisite } from '../core/visite.js';
 import { T, S, tuile, sprite, bati, ilot } from '../core/tuiles.js';
 import { modeDev } from '../core/config.js';
 import { JEUX } from '../registre.js';
@@ -71,7 +73,7 @@ const reduit = () => mouvementReduit();
 const ouvertes = () => ilesOuvertes(E);
 const etoilesTexte = () => (modeDev() ? '∞' : String(solde()));
 const payerEtoiles = (n) => depenserEtoiles(n);
-const vibrer = (ms = 12) => { try { navigator.vibrate?.(ms); } catch { /* rien */ } };
+const vibrer = (ms = 12) => { if (lireAmbiance().vibrations) try { navigator.vibrate?.(ms); } catch { /* rien */ } };
 
 function charger() {
   E = migrer(lire(CLE, null), maintenant());
@@ -95,7 +97,7 @@ function sauver() {
 const typo = (html) => html.replace(/« /g, '«\u00a0').replace(/ ([»!?:;])(?=[\s<]|$)/g, '\u00a0$1');
 
 function icone(res, taille = 20) {
-  if (res === 'etoiles') return `<span class="ic-etoile" style="font-size:${taille}px">${ICONE.etoile}</span>`;
+  if (res === 'etoiles') return sprite(S.etoile, taille);
   if (res === 'pieces') return sprite(S.piece, taille);
   return tuile(ICONES_RES[res], taille);
 }
@@ -299,9 +301,9 @@ async function tic() {
   if (!racine || document.hidden) return;
   majHeure();
   // elle hésite depuis un moment ? Rose propose quelque chose (pas plus d'une fois toutes les deux minutes)
-  if (ui.mode === 'libre' && !ui.fenetre && !ui.guide && !ui.selection && performance.now() - Math.max(derniereAction, ui.dernierConseil || 0) > 40000 && performance.now() - (ui.dernierConseil || 0) > 120000) { ui.dernierConseil = performance.now(); donnerConseil(); }
+  if (ui.mode === 'libre' && !ui.visite && !ui.fenetre && !ui.guide && !ui.selection && performance.now() - Math.max(derniereAction, ui.dernierConseil || 0) > 40000 && performance.now() - (ui.dernierConseil || 0) > 120000) { ui.dernierConseil = performance.now(); donnerConseil(); }
   // pendant une fenêtre ou une pose, on attend : tout se calcule à partir de l'heure, rien n'est perdu
-  if (ui.fenetre || ui.mode !== 'libre') { majHud(); return; }
+  if (ui.fenetre || ui.visite || ui.mode !== 'libre') { majHud(); return; }
   const avant = deblocages();
   const evenements = actualiser(E, maintenant());
   if (evenements.length) {
@@ -481,7 +483,7 @@ function majRuban() {
 function capsules() {
   const capsule = (res, ic, classe = '') => `<button class="capsule ${classe}" data-res="${res}"><b>0</b><span class="capsule-ic">${ic}</span></button>`;
   return [
-    `<button class="capsule capsule-etoiles" data-res="etoiles" id="ile-etoiles" aria-label="Étoiles"><b>0</b><span class="capsule-ic">${icone('etoiles', 28)}</span></button>`,
+    `<button class="capsule capsule-etoiles" data-res="etoiles" id="ile-etoiles" aria-label="Étoiles"><b>0</b><span class="capsule-ic">${icone('etoiles', 36)}</span></button>`,
     capsule('bois', tuile(ICONES_RES.bois, 46)),
     capsule('pierre', tuile(ICONES_RES.pierre, 46)),
     capsule('ble', tuile(ICONES_RES.ble, 46)),
@@ -597,7 +599,7 @@ function cibleSous(p) {
 }
 
 async function toucher(p) {
-  if (ui.fenetre) return;
+  if (ui.fenetre || ui.visite) return;
   fermerGuide();
   ui.inertie = null;
   const cible = cibleSous(p);
@@ -1417,7 +1419,7 @@ function fenetreJouer() {
 // ---------- Le guide ----------
 
 function montrerGuide(texte, cible = null, ms = 9000, humeur = 'calme') {
-  if (!scene || ui.mode !== 'libre' || ui.fenetre) return; // pas pendant qu'on pose ou qu'une fenêtre est ouverte
+  if (!scene || ui.mode !== 'libre' || ui.fenetre || ui.visite) return; // pas pendant qu'on pose, qu'une fenêtre est ouverte ou que le tutoriel tourne
   const g = $('#ile-guide', scene);
   $('#ile-guide p', scene).innerHTML = typo(texte);
   $('#ile-guide .guide-tete', scene).innerHTML = portrait(humeur, 76, true);
@@ -1455,6 +1457,75 @@ async function fenetreRose() {
   if (r === 'aide') return rose.aide();
 }
 
+/** Les options de l'île. */
+async function fenetreOptions() {
+  const vib = lireAmbiance().vibrations;
+  const r = await fenetre({
+    titre: 'Options', corps: '',
+    boutons: [
+      { id: 'tutoriel', texte: 'Revoir le tutoriel', classe: 'vert' },
+      { id: 'saison', texte: 'Saison et lumière', classe: 'orange' },
+      ...(navigator.vibrate ? [{ id: 'vibrations', texte: `Vibrations : ${vib ? 'oui' : 'non'}`, classe: vib ? 'bleu' : 'gris' }] : []),
+    ],
+    classe: 'options',
+  });
+  if (r === 'tutoriel') return tutoriel();
+  if (r === 'saison') return fenetreSaison();
+  if (r === 'vibrations') { reglerAmbiance({ vibrations: !vib }); vibrer(30); return fenetreOptions(); }
+}
+
+// ---------- Le tutoriel ----------
+
+/** Rose fait visiter l'île ; `dejaBonjour` : elle vient de se présenter, on commence tout de suite. */
+async function tutoriel(dejaBonjour = false) {
+  if (!scene || ui.visite) return;
+  if (ui.mode === 'agrandir') finirAgrandir();
+  else if (ui.mode !== 'libre') sortirModePose();
+  fermerGuide();
+  deselectionner();
+  dire('');
+  ui.visite = true;
+  ui.inertie = null;
+  scene.classList.add('en-visite');
+  const sel = (q) => () => $(q, scene);
+  let depart = null, visite = null;
+  /** Une case à montrer : un bâtiment s'il y en a, sinon des arbres, un buisson, des rochers. */
+  const caseAMontrer = () => {
+    const ile = E.iles[E.active], cles = Object.keys(ile.terre);
+    return cles.find((k) => BATIMENTS[ile.cases[k]?.type] && !ile.cases[k].chantier)
+      || ['foret', 'buisson', 'montagne', 'herbe'].reduce((t, genre) => t || cles.find((k) => terrainDe(ile, ...coord(k)) === genre && !ile.cases[k] && !ile.travaux[k]), null);
+  };
+  visite = visiter({
+    hote: scene, portrait: (h) => portrait(h, 70, true), ecran: () => ({ l: scene.offsetWidth, h: scene.offsetHeight }),
+    // la scène peut être tournée d'un quart de tour : on revient à son propre repère
+    cadre: (el) => { const r = el.getBoundingClientRect(), a = versScene(r.right, r.top), b = versScene(r.left, r.bottom); return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), l: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) }; },
+    etapes: [
+      ...(dejaBonjour ? [] : [{ texte: 'Bonjour, c’est Rose ! Je vous fais visiter l’île ? Cela prend une minute.', humeur: 'rit', suivant: 'Oui, montrez-moi' }]),
+      { texte: 'Glissez le doigt sur la mer pour vous promener. Essayez ! Deux doigts servent à zoomer.', libre: true, humeur: 'parle', bravo: 'Très bien ! C’est tout ce qu’il faut savoir pour se promener.',
+        avant: () => { depart = { x: cam.x, y: cam.y }; }, fait: () => !ui.vol && Math.hypot(cam.x - depart.x, cam.y - depart.y) > 1, apres: () => { ui.inertie = null; volerVers(cameraPourIle(E.active), 500); } },
+      { texte: 'Voici vos étoiles. On les gagne en jouant, et elles servent à bâtir.', cible: sel('#ile-etoiles') },
+      { texte: 'En dessous : le bois, la pierre, le blé… Les habitants les récoltent tout seuls, même quand l’appli est fermée.', cible: sel('#ile-res') },
+      { texte: '« Jouer » ouvre vos jeux. Chaque partie rapporte des étoiles, même perdue.', cible: sel('#ile-jouer') },
+      { texte: 'Pour bâtir ou décorer, c’est ici. Touchez « Construire » !', cible: sel('#ile-construire') },
+      { texte: 'Choisissez une carte : son prix est écrit en bas. Ensuite, touchez la case qui vous plaît, puis la coche verte.', cible: sel('#ile-fenetre .cartes .carte'),
+        avant: () => { ouvrirBoutique({ onglet: 'batiments' }).then(() => { if (scene && ui.visite === 'boutique') visite.suivant(); }); ui.visite = 'boutique'; return new Promise((ok) => setTimeout(ok, 420)); },
+        apres: () => { ui.visite = true; ui.fermerFenetre?.(''); } },
+      { texte: 'Touchez une case de l’île : son nom s’affiche, et tout ce qu’on peut y faire apparaît ici.', cible: sel('#ile-actions'),
+        avant: () => { const k = caseAMontrer(); if (k) choisir(E.active, k); return new Promise((ok) => setTimeout(ok, 350)); }, apres: deselectionner },
+      { texte: 'Mon carnet : l’histoire du Grand Phare, chapitre après chapitre. Suivez-le à votre rythme.', cible: sel('#ile-chapitre') },
+      { texte: 'Un doute ? Touchez mon portrait : je vous dis quoi faire, et je réponds à vos questions.', cible: sel('#ile-carnet'), humeur: 'rit' },
+      { texte: 'C’est tout ! Pour revoir ce tutoriel, touchez cette roue : ce sont les options.', cible: sel('#ile-options'), humeur: 'rit' },
+    ],
+  });
+  const fini = await visite.fini;
+  if (!scene || fini === null) return; // on a quitté l'île en route : il sera proposé de nouveau
+  ui.visite = false;
+  scene.classList.remove('en-visite');
+  noterVisite('ile');
+  if (!fini) dire('Pour revoir le tutoriel : la roue des options, en haut à gauche.', 5000);
+  volerVers(cameraPourIle(E.active), 500);
+  setTimeout(() => { if (scene) suivreRose(); }, fini ? 700 : 5200);
+}
 function construireScene() {
   racine.innerHTML = `
     <div class="ile-scene">
@@ -1467,7 +1538,8 @@ function construireScene() {
             <span class="niveau-info"><b id="ile-beaute">Beauté 0</b><span class="jauge"><i id="ile-jauge"></i></span><small id="ile-prochain"></small></span>
           </button>
           <div class="pastilles"><button class="pastille-batisseurs" id="ile-batisseurs">${sprite(S.habitant(3, 3), 30)}<b>2/2</b></button>
-          <button class="pastille-batisseurs pastille-chapitre" id="ile-chapitre" aria-label="Le carnet de Rose"></button></div>
+          <button class="pastille-batisseurs pastille-chapitre" id="ile-chapitre" aria-label="Le carnet de Rose"></button>
+            <button class="pastille-batisseurs pastille-options" id="ile-options" aria-label="Options">${ICONE.options}</button></div>
         </div>
         <div class="hud-hc">
           <div class="ruban">
@@ -1552,6 +1624,7 @@ function brancher() {
   const toucherRose = () => { fermerGuide(); if (chapitrePret(E)) rose.carnet(); else fenetreRose(); };
   sur('ile-carnet', toucherRose);
   sur('ile-chapitre', () => { fermerGuide(); rose.carnet(); });
+  sur('ile-options', () => { fermerGuide(); fenetreOptions(); });
   sur('ile-ramasser', toutRecolter);
   sur('ile-construire', () => { fermerGuide(); deselectionner(); ouvrirBoutique(); });
   sur('ile-ok', () => (ui.mode === 'agrandir' ? acheter() : confirmerPose()));
@@ -1617,15 +1690,23 @@ function accueillir() {
     sauver();
     setTimeout(async () => {
       if (!scene) return;
-      await fenetre({
+      const r = await fenetre({
         titre: nouvelle ? 'Bienvenue sur votre île !' : 'Rallumons le Grand Phare !', large: 'moyen', classe: 'carnet',
         corps: `<div class="carnet-pages"><div class="carnet-gauche">${portrait('rit', 112, true)}</div><div><p class="bulle-rose">Bonjour ! Je suis Rose, votre voisine. ${nouvelle ? 'Ensemble, nous allons bâtir un village et rallumer le Grand Phare ! Voici de quoi commencer.' : 'Votre île est ravissante. Et si nous rallumions le Grand Phare, sur le rocher d’à côté ? J’ai tout noté dans mon carnet.'}</p>
-          ${nouvelle ? `<p class="cadeau"><b>+${BIENVENUE.etoiles}</b> ${icone('etoiles', 34)} <b>+${BIENVENUE.bois}</b> ${icone('bois', 40)}</p>` : ''}
-          <p class="petit">Glissez le doigt pour vous promener. Besoin d’un coup de main ? Touchez mon portrait, en bas à gauche.</p></div></div>`,
-        boutons: [{ id: 'ok', texte: 'Allons-y !', classe: 'vert' }],
+          ${nouvelle ? `<p class="cadeau"><b>+${BIENVENUE.etoiles}</b> ${icone('etoiles', 34)} <b>+${BIENVENUE.bois}</b> ${icone('bois', 40)}</p>` : ''}</div></div>`,
+        boutons: [{ id: 'passer', texte: 'Passer le tutoriel' }, { id: 'ok', texte: 'Montrez-moi !', classe: 'vert' }],
       });
-      if (scene) { majHud(); suivreRose(); }
+      if (!scene) return;
+      majHud();
+      if (r === 'ok') return tutoriel(true);
+      noterVisite('ile');
+      suivreRose();
     }, 700);
+    return;
+  }
+  if (!visiteVue('ile')) {
+    sauver();
+    setTimeout(() => { if (scene && !ui.fenetre) tutoriel(); }, 900);
     return;
   }
   if (gagnees > 0) {
@@ -1727,10 +1808,11 @@ export default {
     horloge = setInterval(tic, 1000);
     accueillir();
     // pour tester (mode développeur) : l'état et les actions de l'écran
-    if (modeDev()) window.ileDebug = { cam: () => cam, E: () => E, ui: () => ui, finirVol: () => { if (ui.vol) { cam = ui.vol.vers; ui.vol = null; } }, cameraPourIle, CADRE_AGRANDIR, ouvrirBoutique, commencerPose, confirmerPose, commencerAgrandir, toucherEnAgrandissant, acheter, choisir, action, toucher, donnerConseil, rose: () => rose, fenetreTroc, fenetreSaison, fenetreTeinte, fenetreRose, suivreRose, volerVers, sauver, solde, fenetreProgression, fenetreBatisseurs, fenetreJouer, versEcran: (x, y) => versEcran(cam, x, y), centreCase: (n, x, y) => centreCase(E.iles[n], n, x, y) };
+    if (modeDev()) window.ileDebug = { cam: () => cam, E: () => E, ui: () => ui, finirVol: () => { if (ui.vol) { cam = ui.vol.vers; ui.vol = null; } }, cameraPourIle, CADRE_AGRANDIR, ouvrirBoutique, commencerPose, confirmerPose, commencerAgrandir, toucherEnAgrandissant, acheter, choisir, action, toucher, donnerConseil, rose: () => rose, fenetreTroc, fenetreSaison, fenetreTeinte, fenetreRose, fenetreOptions, tutoriel, suivreRose, volerVers, sauver, solde, fenetreProgression, fenetreBatisseurs, fenetreJouer, versEcran: (x, y) => versEcran(cam, x, y), centreCase: (n, x, y) => centreCase(E.iles[n], n, x, y) };
   },
 
   demonter() {
+    arreterVisite();
     cancelAnimationFrame(animation);
     clearInterval(horloge);
     clearTimeout(dire.minuterie);

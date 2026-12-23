@@ -70,6 +70,8 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
   - **Jouer** (en bas à gauche) ouvre les jeux ; après la partie, on revient directement sur l'île.
   - **Rose**, la voisine, vous guide : touchez son portrait (en bas à gauche) pour savoir quoi faire, ouvrir son
     **carnet** ou poser une question. Au début, elle montre chaque geste, un par un.
+  - **Tutoriel** : à la première visite, Rose montre où tout se trouve (« Passer le tutoriel » à tout moment). Pour le
+    revoir : la **roue des options**, en haut à gauche de l'île, ou **« Options »** à l'accueil.
   - **L'histoire du Grand Phare** : 26 chapitres pour rallumer le phare du rocher voisin. Chaque chapitre demande un peu
     de tout : bâtir, relier des chemins, donner des matériaux, gagner aux autres jeux, avancer dans l'Aventure…
     Un jeu ne plaît pas ? « Un autre jeu » le remplace. En jouant régulièrement, il faut **environ six mois** pour tout
@@ -121,6 +123,7 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
 ```
 index.html, manifest.webmanifest, sw.js   l'appli et sa partie PWA
 src/app.js                                accueil, navigation (#/jeu, #/niveaux, #/niveau/N, #/ile)
+src/core/visite.js                        le tutoriel (projecteur et bulle), à l'accueil et sur l'île
 src/installation.js                       installation sur le téléphone, mises à jour, partage par QR code
 src/registre.js                           LA liste des jeux : l'accueil est généré depuis elle
 src/core/                                 outils, stockage, dialogues, animations (mouvement.js), étoiles,
@@ -139,7 +142,7 @@ src/games/<jeu>/index.js                  affichage et commandes du jeu
 src/games/<jeu>/moteur.js                 règles, IA, génération : sans navigateur, testé avec Node
 src/games/<jeu>/<jeu>.css                 styles propres au jeu
 assets/                                   polices, icônes (PWA et Android), tuiles et sprites de l'île (assets/ile)
-design/                                   logo source, planche Kenney (sources des scripts d'images)
+design/                                   logo source, carte du QR code, planches de cartes
 scripts/                                  serveur local, icônes, version, préparation du site
 tests/                                    tests Node (node:test)
 .github/workflows/                        publication GitHub Pages (et APK)
@@ -269,8 +272,8 @@ une appli légère, rapide sur un vieux téléphone et sous licence MIT, leurs t
   (et l'appli demande le plein écran et l'orientation paysage quand le téléphone le permet).
 - **Graphismes de l'île et de la carte** : pack « Tiny Islands » de Majadroid (CC0), dans `assets/ile`. Les habitants,
   animaux, chantiers et terrains aménagés sont dessinés par `scripts/generer-sprites.mjs` dans la même palette ;
-  le décor (arbres, ruche, puits, outils…) vient de « Tiny Town » de **Kenney** (CC0). Aucun autre pack libre
-  n'existait dans le même style : c'est le meilleur compromis trouvé.
+  le décor et les outils aussi. **Aucun contour noir** : le volume vient des teintes, comme dans le pack
+  (`tests/sprites.test.js` le vérifie). Les textes blancs de l'interface sont bordés de la teinte foncée de leur bouton.
 - **Mon île, forme des îles** : la terre est un ensemble de cases de forme libre. Les îles neuves poussent à partir
   du centre en préférant les cases déjà bien entourées (forme ronde et pleine, avec des caps), sans lac fermé.
   Le pack Tiny Islands ne dessine que des îles rectangulaires : `cote.js` découpe ses bords et ses coins en calques
@@ -378,8 +381,7 @@ Il ouvre l'appli avec `?installer=1` ; la suite est dans `src/installation.js`.
 npm run sprites
 ```
 
-Redessine toutes les planches de `assets/ile` (sauf `tuiles.png`) à partir de `assets/ile/tuiles.png` et
-`design/kenney-tiny-town.png` : `sprites.png` (habitants, animaux, décor), `batiments.png` (18 bâtiments × 5 niveaux) et
+Redessine toutes les planches de `assets/ile` (sauf `tuiles.png`) à partir de `assets/ile/tuiles.png` : `sprites.png` (habitants, animaux, décor), `batiments.png` (18 bâtiments × 5 niveaux) et
 ses variantes de toits, `batiments-neige.png`, les raccords, `phare.png` (9 étapes) et `rose.png` (6 expressions).
 Les dessins sont dans `scripts/pixels/`, leurs emplacements dans `src/core/tuiles.js` (constantes `S` et `BATIS`).
 
