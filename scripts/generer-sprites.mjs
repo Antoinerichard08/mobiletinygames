@@ -2,6 +2,7 @@
 //   sprites.png      villageois animés, animaux, chantiers, décor (cases de 16 px, 16 colonnes × 18 rangées)
 //   batiments*.png   les bâtiments, leurs cinq niveaux, leurs variantes de toits et leur neige (scripts/pixels/batiments.mjs)
 //   chemin.png, eau.png, haie.png…   les raccords (scripts/pixels/raccords.mjs)
+//   poissons.png     les 75 poissons et leurs six coloris, en cases de 24 px (scripts/pixels/poissons.mjs)
 //   route.png        les étapes et les décors de la route des jours (scripts/pixels/route.mjs)
 //   phare.png, rose.png   le grand phare et le portrait de Rose (scripts/pixels/personnages.mjs)
 // Tout est dans la palette de « Tiny Islands » (Majadroid, CC0), et comme lui SANS CONTOUR NOIR : le volume vient
@@ -14,6 +15,7 @@ import { dessinerDecor } from './pixels/decor.mjs';
 import { dessinerFetes } from './pixels/fetes.mjs';
 import { dessinerNiveaux } from './pixels/niveaux.mjs';
 import { dessinerNature } from './pixels/nature.mjs';
+import { dessinerPoissons } from './pixels/poissons.mjs';
 import { dessinerPhare, dessinerRose } from './pixels/personnages.mjs';
 import { dessinerRoute } from './pixels/route.mjs';
 
@@ -139,3 +141,4 @@ dessinerRaccords();
 dessinerPhare();
 dessinerRose();
 dessinerRoute();
+dessinerPoissons();

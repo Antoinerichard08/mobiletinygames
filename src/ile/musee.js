@@ -7,6 +7,7 @@ import { S, sprite } from '../core/tuiles.js';
 import { DECORS, trouver } from './regles.js';
 import { COLLECTIONS, ESPECES, REMERCIEMENTS, especesDe, connu, combien, compteDe, aRecevoir, recevoir, aRegarder, deSaison } from './nature.js';
 import { nomSaison } from './activites.js';
+import { imagePoisson, page, enCm, robesVues, COLORIS, RARETES } from './poissons.js';
 import { chargerCatalogue, imageGardee, quandVisible } from '../games/puzzle/images.js';
 import { ICONE } from './icones.js';
 
@@ -17,6 +18,8 @@ export function tableauxFinis() {
 }
 const ONGLETS = { tableau: 'Tableaux', poisson: 'Poissons', papillon: 'Papillons', jardin: 'Jardin' };
 const TITRES = { tableau: 'La galerie des tableaux', ...Object.fromEntries(Object.entries(COLLECTIONS).map(([k, c]) => [k, c.titre])) };
+/** Le dessin d'une trouvaille : les poissons ont leur propre planche. */
+const image = (id, taille) => (ESPECES[id].genre === 'poisson' ? imagePoisson(id, taille) : sprite(S.nature[id], taille));
 const OU = { poisson: { mer: 'En mer', etang: 'Dans un étang' }, papillon: 'Près des fleurs de l’île', fleur: 'Au potager', legume: 'Au potager' };
 
 /** @param {object} o  etat(), scene(), saison(), fenetre(), fermer(), dire(), sauver(), majHud(), crediter(), feter(), aller(jeu), batir(type), poser(type), icone(res, taille) */
@@ -36,7 +39,7 @@ export function creerMusee(o) {
 
     const cadre = (id) => {
       const sp = ESPECES[id], vu = connu(E(), id), n = E().nature.vus[id];
-      return `<button class="piece-musee ${vu ? '' : 'a-trouver'} ${E().nature.neufs[id] ? 'neuve' : ''}" data-fiche="${id}"><span class="${vu ? '' : 'inconnu'}">${sprite(S.nature[id], 52)}</span><b>${vu ? sp.nom : '?'}</b>${vu && n > 1 ? `<small>× ${n}</small>` : !vu && deSaison(id, o.saison()) ? '<small>en ce moment</small>' : ''}</button>`;
+      return `<button class="piece-musee ${vu ? '' : 'a-trouver'} ${E().nature.neufs[id] ? 'neuve' : ''}" data-fiche="${id}"><span class="${vu ? '' : 'inconnu'}">${image(id, 52)}</span><b>${vu ? sp.nom : '?'}</b>${vu && page(E(), id)?.max ? `<small>${enCm(page(E(), id).max)}</small>` : vu && n > 1 ? `<small>× ${n}</small>` : !vu && deSaison(id, o.saison()) ? '<small>en ce moment</small>' : ''}</button>`;
     };
     const cadreTableau = (f) => { const t = tableau(f.id); return t ? `<button class="piece-musee toile" data-toile="${t.id}"><span class="cadre-dore"><img src="${t.vignette}" alt=""></span><b>${t.titre}</b><small>${t.artiste}</small></button>` : ''; };
     const merci = () => {
@@ -53,8 +56,8 @@ export function creerMusee(o) {
     const ficheHtml = () => {
       if (!fiche) return '';
       if (fiche.toile) { const t = tableau(fiche.toile); return `<div class="musee-fiche toile" data-fermer-fiche><div><span class="cadre-dore"><img src="${fiche.url || t.vignette}" alt=""></span><p><b>${t.titre}</b><br>${t.artiste}, ${t.date}</p><button class="petit-bouton bleu" data-fermer-fiche>Fermer</button></div></div>`; }
-      const sp = ESPECES[fiche.id], vu = connu(E(), fiche.id), lieu = sp.genre === 'poisson' ? OU.poisson[sp.lieu] : OU[sp.genre];
-      return `<div class="musee-fiche" data-fermer-fiche><div><span class="${vu ? '' : 'inconnu'}">${sprite(S.nature[fiche.id], 96)}</span><p><b>${vu ? sp.nom : 'À découvrir'}</b>${sp.rare > 1 ? ` <em>${sp.rare === 3 ? 'rare' : 'peu courant'}</em>` : ''}<br>${vu ? sp.mot : 'Qui cela peut-il bien être ?'}</p><p class="petit">${lieu}, ${sp.saisons.length === 4 ? 'toute l’année' : sp.saisons.map(nomSaison).join(' et ')}.</p><button class="petit-bouton bleu" data-fermer-fiche>Fermer</button></div></div>`;
+      const sp = ESPECES[fiche.id], vu = connu(E(), fiche.id), lieu = sp.genre === 'poisson' ? OU.poisson[sp.lieu] : OU[sp.genre], p = sp.genre === 'poisson' && page(E(), fiche.id);
+      return `<div class="musee-fiche" data-fermer-fiche><div><span class="${vu ? '' : 'inconnu'}">${image(fiche.id, 96)}</span><p><b>${vu ? sp.nom : 'À découvrir'}</b>${sp.rare > 1 ? ` <em>${RARETES[sp.rare].nom.toLowerCase()}</em>` : ''}<br>${vu ? sp.mot : 'Qui cela peut-il bien être ?'}</p><p class="petit">${lieu}, ${sp.saisons.length === 4 ? 'toute l’année' : sp.saisons.map(nomSaison).join(' et ')}.${p?.max ? ` Le plus grand : ${enCm(p.max)}. Coloris : ${robesVues(E(), fiche.id)} sur ${COLORIS.length}.` : ''}</p><p>${sp.genre === 'poisson' ? '<button class="petit-bouton vert" data-livre>Dans mon livre</button> ' : ''}<button class="petit-bouton bleu" data-fermer-fiche>Fermer</button></p></div></div>`;
     };
     const dessiner = (garder = false) => {
       const c = $('.panneau-corps', fond);
@@ -80,6 +83,7 @@ export function creerMusee(o) {
     const surClic = (ev) => {
       const q = (s) => ev.target.closest(s);
       const s = q('[data-salle]'), f = q('[data-fiche]'), t = q('[data-toile]'), r = q('[data-recevoir]');
+      if (q('[data-livre]')) { const id = fiche.id; suite = async () => { await o.livre(id); return ouvrir('poisson'); }; return o.fermer(); }
       if (q('[data-fermer-fiche]')) { fiche = null; $('.musee-fiche', fond)?.remove(); return; }
       if (s) { vues(); salle = s.dataset.salle; fiche = null; return dessiner(); }
       if (f || t) { fiche = t ? { toile: t.dataset.toile, url: t.dataset.url } : { id: f.dataset.fiche }; $('.panneau-corps', fond).insertAdjacentHTML('beforeend', typo(ficheHtml())); return; }

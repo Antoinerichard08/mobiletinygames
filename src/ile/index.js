@@ -32,6 +32,7 @@ import { creerRose, portrait } from './rose.js';
 import { creerCalendrier } from './calendrier.js';
 import { creerJournee } from './journee.js';
 import { creerActivites } from './activites.js';
+import { creerLivre } from './livre.js';
 import { creerMusee } from './musee.js';
 import { matin, attraper, pluieAuJardin, papillonsRestants } from './nature.js';
 import { demanderServices } from './services.js';
@@ -79,6 +80,7 @@ let fetes = null; // les fêtes de l'année (calendrier.js)
 let journee = null; // les services du jour, le temps, les activités (journee.js)
 let activites = null; // la pêche et le potager (activites.js)
 let musee = null; // les collections (musee.js)
+let livre = null; // le livre de pêche (livre.js)
 let surRedimension = null;
 let surTouche = null;
 let surVisibilite = null;
@@ -2165,7 +2167,7 @@ export default {
       choisir: (n, k) => { choisir(n, k); montrerCase(n, k, Math.max(cam.z, 56)); },
       gagnerEtoiles: (n) => ajouterEtoiles(n, 'chapitre'),
       feter: () => { for (const dx of [-3, 0, 3]) rendu.gerbe(ROCHER.x + 2 + dx * 0.6, ROCHER.y - 1, 'confettis', temps + 0.7); vibrer(30); },
-      journee: () => journee.ouvrir(), musee: () => musee.ouvrir(),
+      journee: () => journee.ouvrir(), musee: () => musee.ouvrir(), pecher: () => activites.pecher(),
       recherche: fenetreRecherche, texteVerrou, trouver: (type) => trouver(E, type),
       confettis: () => { for (const dx of [-2, 0, 2]) rendu.gerbe(cam.x + dx, cam.y - 1, 'confettis', temps + 0.2); vibrer(30); },
       decollage: () => { // le dernier chapitre : on regarde la fusée partir
@@ -2194,10 +2196,11 @@ export default {
       feter: () => { for (const dx of [-2, 0, 2]) rendu.gerbe(cam.x + dx, cam.y - 1, 'confettis', temps + 0.1); },
       decorer: decorerPres, poser: (type) => commencerPose('decorer', type),
       batir: (type) => { const b = trouver(E, type); if (b) { choisir(b.n, b.cle); return montrerCase(b.n, b.cle); } return ouvrirBoutique({ onglet: 'batiments', montrer: type }); },
-      pecher: (lieu) => activites.pecher(lieu), jardiner: () => activites.jardiner(), musee: (salle) => musee.ouvrir(salle), montrerPapillon,
+      pecher: (lieu) => activites.pecher(lieu), jardiner: () => activites.jardiner(), musee: (salle) => musee.ouvrir(salle), livre: (id, lieu) => livre.ouvrir(id, lieu), montrerPapillon,
     };
     journee = creerJournee(outils);
     activites = creerActivites(outils);
+    livre = creerLivre(outils);
     musee = creerMusee(outils);
     majHeure();
     nouveauJour();
@@ -2218,7 +2221,7 @@ export default {
     horloge = setInterval(tic, 1000);
     accueillir();
     // pour tester (mode développeur) : l'état et les actions de l'écran
-    if (modeDev()) window.ileDebug = { cibles: () => rendu.cibles, voeu: () => rendu.cibles.some((c) => c.genre === 'voeu'), journee, activites, musee, approcher, tic, annoncerNiveau, saison, cam: () => cam, E: () => E, ui: () => ui, finirVol: () => { if (ui.vol) { cam = ui.vol.vers; ui.vol = null; } }, cameraPourIle, CADRE_AGRANDIR, ouvrirBoutique, commencerPose, confirmerPose, commencerAgrandir, toucherEnAgrandissant, acheter, choisir, action, toucher, donnerConseil, rose: () => rose, fenetreTroc, fenetreSaison, fenetreTeinte, fenetreRose, fenetreOptions, fetes: () => fetes, tutoriel, suivreRose, volerVers, sauver, fenetreRecherche, annoncerScience, temps: () => temps, rendu: () => rendu, solde, fenetreProgression, fenetreBatisseurs, fenetreJouer, versEcran: (x, y) => versEcran(cam, x, y), centreCase: (n, x, y) => centreCase(E.iles[n], n, x, y) };
+    if (modeDev()) window.ileDebug = { livre: () => livre, cibles: () => rendu.cibles, voeu: () => rendu.cibles.some((c) => c.genre === 'voeu'), journee, activites, musee, approcher, tic, annoncerNiveau, saison, cam: () => cam, E: () => E, ui: () => ui, finirVol: () => { if (ui.vol) { cam = ui.vol.vers; ui.vol = null; } }, cameraPourIle, CADRE_AGRANDIR, ouvrirBoutique, commencerPose, confirmerPose, commencerAgrandir, toucherEnAgrandissant, acheter, choisir, action, toucher, donnerConseil, rose: () => rose, fenetreTroc, fenetreSaison, fenetreTeinte, fenetreRose, fenetreOptions, fetes: () => fetes, tutoriel, suivreRose, volerVers, sauver, fenetreRecherche, annoncerScience, temps: () => temps, rendu: () => rendu, solde, fenetreProgression, fenetreBatisseurs, fenetreJouer, versEcran: (x, y) => versEcran(cam, x, y), centreCase: (n, x, y) => centreCase(E.iles[n], n, x, y) };
   },
 
   demonter() {

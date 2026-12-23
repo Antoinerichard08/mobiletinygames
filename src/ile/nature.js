@@ -1,31 +1,16 @@
 // La pêche, le potager, les papillons et les collections du musée. Sans dépendance au navigateur (testé avec Node).
 // Rien ne presse et rien ne se perd : un poisson manqué revient, une plante mûre attend, un papillon repasse un autre jour.
 // État : e.nature = { vus: { id: combien }, neufs: { id: 1 } (pas encore regardés), prises: { poisson, papillon, fleur, legume } (en tout),
-//   appats, jour, visiteurs: [id | null] (les papillons du jour), gains: { jour, n }, jardin: [{ id, debut, fin, arrose } | null], offerts: { id: 1 } }.
+//   livre (les records de pêche, voir poissons.js), rates (poissons décrochés d'affilée), appats, jour, visiteurs: [id | null] (les papillons du jour), gains: { jour, n }, jardin: [{ id, debut, fin, arrose } | null], offerts: { id: 1 } }.
 import { aleaGraine } from '../core/outils.js';
+import { POISSONS, COLORIS, classeTaille, consigner } from './poissons.js';
 
 const MINUTE = 60 * 1000;
 const P = 'printemps', E = 'ete', A = 'automne', H = 'hiver', TOUTES = [P, E, A, H];
 
-/** rare : 1 courant, 2 peu courant, 3 rare. lieu : 'mer' ou 'etang'. minutes : le temps de pousser (deux fois moins si on arrose). */
+/** rare : 1 courant, 2 peu courant, 3 rare. minutes : le temps de pousser (deux fois moins si on arrose). */
 export const ESPECES = {
-  // ---------- Les poissons (et leurs voisins) ----------
-  sardine: { genre: 'poisson', nom: 'Sardine', lieu: 'mer', saisons: [P, E], rare: 1, mot: 'Elle nage toujours avec ses amies, par milliers.' },
-  maquereau: { genre: 'poisson', nom: 'Maquereau', lieu: 'mer', saisons: [E, A], rare: 1, mot: 'Son dos rayé le cache dans les vagues.' },
-  dorade: { genre: 'poisson', nom: 'Dorade rose', lieu: 'mer', saisons: [E, A], rare: 1, mot: 'La star des repas du dimanche.' },
-  bar: { genre: 'poisson', nom: 'Bar', lieu: 'mer', saisons: [A, H], rare: 1, mot: 'En Méditerranée, on l’appelle le loup.' },
-  hareng: { genre: 'poisson', nom: 'Hareng', lieu: 'mer', saisons: [H], rare: 1, mot: 'Un poisson du froid, tout en argent.' },
-  sole: { genre: 'poisson', nom: 'Sole', lieu: 'mer', saisons: TOUTES, rare: 2, mot: 'Elle a les deux yeux du même côté !' },
-  crabe: { genre: 'poisson', nom: 'Crabe', lieu: 'mer', saisons: TOUTES, rare: 1, mot: 'Il marche de travers, et il en est très fier.' },
-  etoilemer: { genre: 'poisson', nom: 'Étoile de mer', lieu: 'mer', saisons: [P, E], rare: 2, mot: 'Si elle perd un bras, il repousse.' },
-  hippocampe: { genre: 'poisson', nom: 'Hippocampe', lieu: 'mer', saisons: [P], rare: 3, mot: 'Chez lui, c’est le papa qui porte les bébés.' },
-  pieuvre: { genre: 'poisson', nom: 'Pieuvre', lieu: 'mer', saisons: [A, H], rare: 2, mot: 'Huit bras, trois cœurs, et beaucoup d’esprit.' },
-  lune: { genre: 'poisson', nom: 'Poisson-lune', lieu: 'mer', saisons: [E], rare: 3, mot: 'Le plus lourd de tous : jusqu’à une tonne !' },
-  carpe: { genre: 'poisson', nom: 'Carpe', lieu: 'etang', saisons: TOUTES, rare: 1, mot: 'Elle peut vivre plus de quarante ans.' },
-  truite: { genre: 'poisson', nom: 'Truite', lieu: 'etang', saisons: [P, A, H], rare: 1, mot: 'Elle n’aime que les eaux bien claires.' },
-  perche: { genre: 'poisson', nom: 'Perche', lieu: 'etang', saisons: [E, A], rare: 1, mot: 'Ses nageoires sont rouges comme des coquelicots.' },
-  brochet: { genre: 'poisson', nom: 'Brochet', lieu: 'etang', saisons: [A, H], rare: 2, mot: 'Le roi de l’étang, avec sept cents dents.' },
-  koi: { genre: 'poisson', nom: 'Carpe koï', lieu: 'etang', saisons: [P, E], rare: 3, mot: 'Au Japon, elle porte bonheur.' },
+  ...POISSONS, // rares de 1 à 5 : voir poissons.js
 
   // ---------- Les papillons ----------
   citron: { genre: 'papillon', nom: 'Citron', saisons: [P, H], rare: 1, mot: 'Le premier à sortir, dès les beaux jours de février.' },
@@ -80,7 +65,7 @@ export const APPATS_MAX = 20; // ceux qu'on n'a pas utilisés se gardent
 export const GAINS_PAR_JOUR = 6; // étoiles de la nature (hors nouveautés) ; ensuite, c'est du blé
 export const CARRES = [4, 6, 8, 10, 12]; // carrés du potager, selon son niveau
 
-export const natureNeuve = () => ({ vus: {}, neufs: {}, prises: { poisson: 0, papillon: 0, fleur: 0, legume: 0 }, appats: 0, jour: null, visiteurs: [], gains: { jour: null, n: 0 }, jardin: [], offerts: {} });
+export const natureNeuve = () => ({ vus: {}, neufs: {}, prises: { poisson: 0, papillon: 0, fleur: 0, legume: 0 }, livre: {}, rates: 0, appats: 0, jour: null, visiteurs: [], gains: { jour: null, n: 0 }, jardin: [], offerts: {} });
 
 export const jourCle = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /** Un nombre stable pour un jour (et un usage) : les mêmes surprises toute la journée. */
@@ -114,7 +99,7 @@ function tirer(liste, poids, alea) {
 
 /**
  * Une trouvaille entre dans la collection : { id, nouveau, etoiles, ble }.
- * Une nouveauté vaut 2, 4 ou 6 étoiles ; ensuite une étoile (six par jour en tout), puis un peu de blé pour le marché.
+ * Une nouveauté vaut de 2 à 14 étoiles, selon sa rareté ; ensuite une étoile (six par jour en tout), puis un peu de blé pour le marché.
  */
 export function noter(e, id, date) {
   const n = e.nature, sp = ESPECES[id], nouveau = !connu(e, id), jour = jourCle(date);
@@ -122,7 +107,7 @@ export function noter(e, id, date) {
   n.prises[sp.genre]++;
   const gain = { id, nouveau, etoiles: 0, ble: sp.ble || 0 };
   if (n.gains.jour !== jour) n.gains = { jour, n: 0 };
-  if (nouveau) { n.neufs[id] = 1; gain.etoiles = [0, 2, 4, 6][sp.rare]; }
+  if (nouveau) { n.neufs[id] = 1; gain.etoiles = [0, 2, 4, 6, 9, 14][sp.rare]; }
   else if (!sp.ble) { if (n.gains.n < GAINS_PAR_JOUR) { n.gains.n++; gain.etoiles = 1; } else gain.ble = 3; }
   e.ressources.ble += gain.ble;
   return gain;
@@ -130,16 +115,19 @@ export function noter(e, id, date) {
 
 // ---------- La pêche ----------
 
-export const poissonsDe = (lieu, saison) => especesDe('poisson').filter((id) => ESPECES[id].lieu === lieu && deSaison(id, saison));
-/** Ce qui mord : les rares mordent mieux sous la pluie, et ceux qu'on n'a jamais vus sont un peu plus curieux. */
-export function quiMord(e, lieu, saison, { pluie = false, alea = Math.random } = {}) {
-  return tirer(poissonsDe(lieu, saison), (id) => [0, 6, 3, pluie ? 2.4 : 1.1][ESPECES[id].rare] * (connu(e, id) ? 1 : 1.8), alea);
-}
-/** On remonte la ligne avec une prise : l'appât est mangé. (Un poisson manqué ne coûte rien.) */
-export function pecher(e, id, date) {
+export const PRIME_GEANT = 3; // étoiles
+/**
+ * La prise est dans l'épuisette : l'appât est mangé, et tout s'écrit dans le livre. (Un poisson manqué ou décroché ne coûte rien.)
+ * Une robe jamais vue et un géant valent quelques étoiles de plus. Renvoie le gain, avec cm, coloris, classe, record, avant (l'ancien record), robe.
+ */
+export function pecher(e, { id, cm, coloris = 0 }, date) {
   if (e.nature.appats <= 0) return null;
   e.nature.appats--;
-  return noter(e, id, date);
+  e.nature.rates = 0;
+  const gain = noter(e, id, date), classe = classeTaille(id, cm), suite = consigner(e, id, cm, coloris, jourCle(date));
+  if (suite.robe) gain.etoiles += COLORIS[coloris].etoiles;
+  if (classe === 4) gain.etoiles += PRIME_GEANT;
+  return { ...gain, ...suite, cm, coloris, classe };
 }
 export const gagnerAppat = (e) => { e.nature.appats = Math.max(e.nature.appats, Math.min(APPATS_MAX, e.nature.appats + 1)); };
 
@@ -193,6 +181,7 @@ export const mursAuJardin = (e, t) => e.nature.jardin.filter((c) => etatCarre(c,
 /** Offerts par le musée quand une salle se remplit : des pièces de puzzle à mi-chemin, une décoration unique à la fin. */
 export const REMERCIEMENTS = [
   { id: 'poisson-1', collection: 'poisson', n: 6, pieces: 6 }, { id: 'poisson-2', collection: 'poisson', n: 16, decor: 'aquarium' },
+  { id: 'poisson-3', collection: 'poisson', n: 32, pieces: 24 }, { id: 'poisson-4', collection: 'poisson', n: 50, decor: 'trophee' },
   { id: 'papillon-1', collection: 'papillon', n: 5, pieces: 6 }, { id: 'papillon-2', collection: 'papillon', n: 12, decor: 'voliere' },
   { id: 'jardin-1', collection: 'jardin', n: 8, pieces: 6 }, { id: 'jardin-2', collection: 'jardin', n: 20, decor: 'corbeille' },
   { id: 'tableau-1', collection: 'tableau', n: 3, pieces: 6 }, { id: 'tableau-2', collection: 'tableau', n: 12, decor: 'chevalet' },

@@ -1,14 +1,14 @@
-// Les deux activités calmes de l'île : la pêche (on attend que le bouchon plonge) et le potager (on sème, on arrose, on cueille).
-// Rien ne presse : un poisson manqué ne coûte rien, une plante mûre attend aussi longtemps qu'il faut. Règles : nature.js.
+// Les activités calmes de l'île : le potager (on sème, on arrose, on cueille) et les papillons. La pêche a son fichier : peche.js.
+// Rien ne presse : une plante mûre attend aussi longtemps qu'il faut. Règles : nature.js.
 import { $, $$, pluriel, typo } from '../core/outils.js';
 import { S, sprite } from '../core/tuiles.js';
-import { terrainDe, coord, ilesOuvertes, trouver } from './regles.js';
+import { trouver } from './regles.js';
 import {
-  ESPECES, poissonsDe, quiMord, pecher as prendre, connu, carres, graines, niveauPour, etatCarre, avancee, semer, arroser, cueillir, pluieAuJardin,
+  ESPECES, connu, carres, graines, niveauPour, etatCarre, avancee, semer, arroser, cueillir, pluieAuJardin,
 } from './nature.js';
 import { SAISONS } from './saisons.js';
+import { creerPeche, gainHtml as gain } from './peche.js';
 
-const TEMPS_FERRER = 3400; // ms : largement le temps de voir le bouchon plonger, et de toucher
 const NOM_SAISON = { printemps: 'au printemps', ete: 'en été', automne: 'en automne', hiver: 'en hiver' };
 /** Le temps qui reste, sans les secondes tant qu'il y a des minutes : rien ne presse. */
 const reste = (o, ms) => o.duree(ms < 60000 ? ms : Math.ceil(ms / 60000) * 60000);
@@ -20,113 +20,12 @@ export const nomSaison = (s) => NOM_SAISON[s] || SAISONS[s].nom;
  */
 export function creerActivites(o) {
   const E = () => o.etat();
-  const gainHtml = (g) => [g.etoiles ? `<span class="prix"><b>+${g.etoiles}</b>${o.icone('etoiles', 24)}</span>` : '', g.ble ? `<span class="prix"><b>+${g.ble}</b>${o.icone('ble', 24)}</span>` : ''].join('');
+  const gainHtml = (g) => gain(o, g);
   /** Une trouvaille : créditée tout de suite, enregistrée. */
   function encaisser(g) {
     if (g.etoiles) o.crediter({ etoiles: g.etoiles });
     o.sauver();
     o.majHud();
-  }
-
-  // ---------- La pêche ----------
-
-  /** Y a-t-il un étang quelque part ? */
-  const aUnEtang = () => { const e = E(); return e.iles.slice(0, ilesOuvertes(e)).some((ile) => Object.keys(ile.terrain).some((k) => terrainDe(ile, ...coord(k)) === 'etang')); };
-
-  async function pecher(lieuDemande = null) {
-    const fond = $('#ile-fenetre', o.scene());
-    let lieu = lieuDemande || (aUnEtang() ? 'etang' : 'mer'), etat = 'pret', minuteries = [], prise = null;
-    const apres = (ms, f) => minuteries.push(setTimeout(() => { if (fond.isConnected && $('.peche', fond)) f(); }, ms));
-    const arreter = () => { minuteries.forEach(clearTimeout); minuteries = []; };
-
-    const consigne = () => {
-      if (prise) return '';
-      if (etat === 'attente') return 'Chut… On attend que le bouchon plonge.';
-      if (etat === 'touche') return 'Ça mord ! Touchez vite !';
-      if (etat === 'manque') return 'Il a filé ! Ce n’est rien, votre appât est toujours là.';
-      if (!E().nature.appats) return 'Plus d’appâts ! Il y en aura d’autres demain matin, et chaque partie jouée en donne un.';
-      return o.temps().id === 'pluie' ? 'Il pleut : les poissons rares sont de sortie !' : 'Lancez votre ligne, et attendez que le bouchon plonge.';
-    };
-    const ombres = () => poissonsDe(lieu, o.saison()).slice(0, 5).map((id, i) => `<i class="ombre" style="--i:${i};--h:${18 + ((i * 37) % 62)}%;--d:${13 + i * 4}s">${sprite(S.nature[id], 34 + (i % 3) * 8)}</i>`).join('');
-    const cote = () => {
-      const s = o.saison(), n = E().nature.appats;
-      return `<div class="onglets-lieu" role="tablist">${[['mer', 'La mer'], ['etang', 'L’étang']].map(([id, nom]) => `<button role="tab" data-lieu="${id}" aria-selected="${id === lieu}">${nom}</button>`).join('')}</div>
-        <p class="appats">${sprite(S.bouchon, 30)}<b>${pluriel(n, 'appât')}</b></p>
-        <p class="petit">Ici, ${nomSaison(s)} :</p>
-        <div class="espece-liste">${poissonsDe(lieu, s).map((id) => `<span class="${connu(E(), id) ? '' : 'inconnu'}" title="${connu(E(), id) ? ESPECES[id].nom : 'À découvrir'}">${sprite(S.nature[id], 38)}</span>`).join('')}</div>`;
-    };
-    const bouton = () => {
-      if (prise) return `<button class="gros vert" data-peche="encore">${E().nature.appats ? 'Relancer' : 'D’accord'}</button>`;
-      if (etat === 'touche') return '<button class="gros orange" data-peche="tirer">Tirez !</button>';
-      if (etat === 'attente') return '<button class="gros gris" data-peche="tirer">Patience…</button>';
-      return `<button class="gros vert" data-peche="lancer" ${E().nature.appats ? '' : 'disabled'}>${etat === 'manque' ? 'Relancer' : 'Lancer la ligne'}</button>`;
-    };
-    const dessiner = () => {
-      const c = $('.panneau-corps', fond);
-      if (!c) return;
-      c.innerHTML = typo(`<div class="peche"><div class="peche-eau lieu-${lieu} ${etat}" data-peche="eau">${ombres()}
-          <svg class="ligne" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M3 -2Q38 0 56 58" /></svg>
-          <span class="bouchon">${sprite(S.bouchon, 52)}</span><span class="rond-eau"></span><span class="alerte" aria-hidden="true">!</span>
-          ${prise ? cartePrise() : ''}</div>
-        <div class="peche-cote">${cote()}</div>
-        <div class="peche-bas"><p aria-live="polite">${consigne()}</p>${bouton()}</div></div>`);
-    };
-    /** L'état change : le décor reste en place (les ombres continuent de nager), seuls les mots et le bouton changent. */
-    const changer = (nouveau) => {
-      etat = nouveau;
-      const eau = $('.peche-eau', fond);
-      if (!eau) return;
-      eau.className = `peche-eau lieu-${lieu} ${etat}`;
-      $('.prise', eau)?.remove();
-      if (prise) eau.insertAdjacentHTML('beforeend', typo(cartePrise()));
-      $('.peche-cote', fond).innerHTML = typo(cote());
-      $('.peche-bas', fond).innerHTML = typo(`<p aria-live="polite">${consigne()}</p>${bouton()}`);
-    };
-    const cartePrise = () => {
-      const sp = ESPECES[prise.id];
-      return `<div class="prise ${prise.nouveau ? 'neuve' : ''}">${prise.nouveau ? '<em>Nouveau !</em>' : ''}${sprite(S.nature[prise.id], 96)}<b>${sp.nom}</b><p>${sp.mot}</p><div class="prise-gain">${gainHtml(prise)}</div></div>`;
-    };
-    function lancer() {
-      if (!E().nature.appats) return;
-      prise = null;
-      arreter();
-      changer('attente');
-      o.vibrer(8);
-      apres(1900 + Math.random() * 3300, () => {
-        changer('touche');
-        o.vibrer([60, 50, 60]);
-        apres(TEMPS_FERRER, () => changer('manque'));
-      });
-    }
-    function tirer() {
-      if (etat !== 'touche') { const p = $('.peche-bas p', fond); if (p) p.textContent = 'Pas encore… Attendez que le bouchon plonge.'; return; }
-      arreter();
-      prise = prendre(E(), quiMord(E(), lieu, o.saison(), { pluie: o.temps().id === 'pluie' }), new Date());
-      if (!prise) return changer('pret');
-      encaisser(prise);
-      o.vibrer(30);
-      changer('prise-faite');
-    }
-    const surClic = (ev) => {
-      const l = ev.target.closest('[data-lieu]');
-      if (l) {
-        if (l.dataset.lieu === 'etang' && !aUnEtang()) { $('.peche-bas p', fond).textContent = 'Creusez d’abord un étang : touchez une case d’herbe, puis « Creuser ».'; return; }
-        arreter(); lieu = l.dataset.lieu; prise = null; etat = 'pret';
-        return dessiner();
-      }
-      const b = ev.target.closest('[data-peche]');
-      if (!b || b.disabled) return;
-      if (b.dataset.peche === 'encore') { if (E().nature.appats) return lancer(); prise = null; return changer('pret'); }
-      if (prise) return;
-      if (etat === 'attente' || etat === 'touche') return tirer(); // toucher l'eau marche aussi
-      if (b.dataset.peche !== 'eau' || etat === 'pret' || etat === 'manque') lancer();
-    };
-    fond.addEventListener('click', surClic);
-    const p = o.fenetre({ titre: 'La pêche', large: true, classe: 'activite-fenetre', corps: '' });
-    dessiner();
-    await p;
-    arreter();
-    fond.removeEventListener('click', surClic);
   }
 
   // ---------- Le potager ----------
@@ -234,5 +133,5 @@ export function creerActivites(o) {
     if (r === 'musee') return o.musee('papillon');
   }
 
-  return { pecher, jardiner, papillonVu };
+  return { pecher: creerPeche(o).pecher, jardiner, papillonVu };
 }

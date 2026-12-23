@@ -108,12 +108,16 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
   - **Ma journée** (derrière le portrait de Rose) : le temps qu'il fait, et chaque matin **deux voisins** qui demandent un
     petit service (donner du bois, poser des fleurs près d'une maison, pêcher, cueillir, faire une partie…). Cinq services :
     un paquet de pièces de puzzle. Un jour sans y penser ? Rien n'est perdu, d'autres voisins passeront demain.
-  - **La pêche** (touchez le bord de mer, un étang ou le port) : on lance la ligne, et l'on tire quand le bouchon plonge. Un
-    poisson manqué ne coûte rien. **Le potager** : on sème, on arrose, on cueille, avec des graines différentes à chaque saison.
+  - **La pêche** (touchez le bord de mer, un étang ou le port, ou passez par « Ma journée ») se joue en quatre temps : on lance et l'on
+    attend ; le bouchon plonge, et **plus on touche vite, plus le poisson a de chances d'être gros** ; on remonte la ligne en touchant
+    quand le trait passe dans le vert (plus il est gros, plus c'est vif) ; puis on le mesure. Un poisson manqué ne coûte rien.
+    Il y a **75 poissons**, du courant au légendaire, certains d'une seule saison, chacun en **six coloris** (le doré : 1 sur 200).
+    Presque tous ont une taille ordinaire ; 2 sur 100 sont des géants. **Mon livre de pêche** garde vos records et vos coloris.
+  - **Le potager** : on sème, on arrose, on cueille, avec des graines différentes à chaque saison.
     Des **papillons** arrivent chaque matin : touchez-les pour les connaître.
-  - **Le musée** (30 de beauté) expose les 16 poissons, les 12 papillons, les 20 plantes et les tableaux finis dans le
-    Puzzle. Une salle qui se remplit, c'est un cadeau, et une décoration unique quand elle est complète. Les tableaux
-    en offrent à 3, 12, 40 et 100 œuvres.
+  - **Le musée** (30 de beauté) expose les 75 poissons, les 12 papillons, les 20 plantes et les tableaux finis dans le
+    Puzzle. Une salle qui se remplit, c'est un cadeau, puis une décoration unique. Les poissons en offrent à 6, 16, 32 et 50
+    espèces, les tableaux à 3, 12, 40 et 100 œuvres.
   - **La météo** : petites pluies (elles arrosent le potager), arc-en-ciel, brume du matin, neige l'hiver, étoiles filantes
     certains soirs (touchez-en une pour faire un vœu). On peut la couper dans « Saison et lumière ».
   - **Une nouvelle décoration à chaque niveau de l'île** : 38 en tout, des pots fleuris jusqu'à la licorne.
@@ -191,7 +195,8 @@ src/ile/                                  Mon île (plein écran) : regles.js (r
                                           fêtes ; testé), calendrier.js (leurs fenêtres), nature.js (poissons, papillons,
                                           potager, collections ; testé), meteo.js (le temps du jour ; testé), ciel.js (son dessin),
                                           services.js (les demandes des voisins ; testé), journee.js (« Ma journée »),
-                                          activites.js (pêche et potager), musee.js (les collections), raccords.js (tuiles qui se
+                                          peche.js (la pêche ; ses poissons, tailles et chances sont dans poissons.js, testé), livre.js (le livre de
+                                          pêche), activites.js (potager, papillons), musee.js (les collections), raccords.js (tuiles qui se
                                           joignent), peintre.js (images des cases, sol des îles),
                                           plan.js (l'archipel), camera.js, gestes.js, monde.js (rendu canvas),
                                           vie.js (habitants, animaux, bateaux), index.js (écran et interface)

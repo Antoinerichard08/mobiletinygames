@@ -318,6 +318,7 @@ export const DECORS = {
 
   // Les remerciements du musée (nature.js) : un par salle remplie. Ils se rangent dans la même réserve que les cadeaux des fêtes.
   aquarium: { nom: 'Grand aquarium', beaute: 14, musee: 'poisson', aime: { musee: 2, port: 1 }, cout: {}, desc: 'Tous les poissons de l’archipel y ont leur place' },
+  trophee: { nom: 'Trophée de pêche', beaute: 22, musee: 'poisson', aime: { aquarium: 2, port: 2, musee: 1 }, cout: {}, desc: 'Cinquante poissons différents : chapeau !' },
   voliere: { nom: 'Serre aux papillons', beaute: 14, musee: 'papillon', aime: { musee: 2, fleurs: 1 }, cout: {}, desc: 'Ils entrent et sortent comme ils veulent' },
   corbeille: { nom: 'Corbeille d’abondance', beaute: 14, musee: 'jardin', aime: { potager: 2, marche: 1 }, cout: {}, desc: 'Tout ce que le jardin a donné de meilleur' },
   chevalet: { nom: 'Chevalet du maître', beaute: 14, musee: 'tableau', aime: { musee: 2, atelier: 1 }, cout: {}, desc: 'Il attend votre prochain chef-d’œuvre' },
@@ -377,7 +378,7 @@ export const ORDRE_DECORS = [
   ...DECORS_NIVEAU,
   'cadran', 'montgolfiere', 'rails', 'telegraphe', 'reverbere', 'auto', 'antenne', 'panneaux', 'eolienne', 'robot', 'bulle',
   'fusees', 'coeur', 'lapin', 'cloche', 'muguet', 'bouquet', 'balancelle', 'gramophone', 'fanions', 'lampions', 'fantome', 'chaudron', 'traineau', 'cadeaux',
-  'aquarium', 'voliere', 'corbeille', 'chevalet', 'palette',
+  'aquarium', 'trophee', 'voliere', 'corbeille', 'chevalet', 'palette',
 ];
 /** Les couleurs de toit : gratuites, on en change quand on veut. chapitre : quand elles arrivent. */
 export const TEINTES = {

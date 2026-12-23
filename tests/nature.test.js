@@ -19,12 +19,11 @@ function ile(...types) {
 
 test('chaque saison a de quoi pêcher, semer et regarder', () => {
   for (const s of ['printemps', 'ete', 'automne', 'hiver']) {
-    for (const lieu of ['mer', 'etang']) assert.ok(N.poissonsDe(lieu, s).length >= 3, `${lieu} ${s}`);
     assert.ok(N.graines(s).length >= 4, `graines ${s}`);
     assert.ok(N.graines(s).some((id) => N.niveauPour(id) === 1), `une graine facile, ${s}`);
     assert.ok(N.especesDe('papillon').filter((id) => N.deSaison(id, s)).length >= 3, `papillons ${s}`);
   }
-  for (const id of N.IDS) { assert.ok(S.nature[id], `dessin de ${id}`); assert.ok(N.ESPECES[id].saisons.length && N.ESPECES[id].mot); }
+  for (const id of N.IDS) { assert.ok(N.ESPECES[id].genre === 'poisson' || S.nature[id], `dessin de ${id}`); assert.ok(N.ESPECES[id].saisons.length && N.ESPECES[id].mot); }
 });
 
 test('le matin apporte des appâts et des papillons, une seule fois par jour', () => {
@@ -41,14 +40,15 @@ test('le matin apporte des appâts et des papillons, une seule fois par jour', (
 test('une nouveauté vaut plus d’étoiles, puis une étoile, puis du blé', () => {
   const e = etatVide();
   e.nature.appats = 20;
-  const premiere = N.pecher(e, 'sardine', d(6, 1));
+  const sardine = { id: 'sardine', cm: 16 };
+  const premiere = N.pecher(e, sardine, d(6, 1));
   assert.deepEqual([premiere.nouveau, premiere.etoiles, e.nature.appats], [true, 2, 19]);
-  const suite = [...Array(12)].map(() => N.pecher(e, 'sardine', d(6, 1)));
+  const suite = [...Array(12)].map(() => N.pecher(e, sardine, d(6, 1)));
   assert.equal(suite.reduce((s, g) => s + g.etoiles, 0), N.GAINS_PAR_JOUR);
   assert.ok(suite[11].ble > 0 && e.ressources.ble > 0);
-  assert.equal(N.pecher(e, 'sardine', d(6, 2)).etoiles, 1);
+  assert.equal(N.pecher(e, sardine, d(6, 2)).etoiles, 1);
   e.nature.appats = 0;
-  assert.equal(N.pecher(e, 'sardine', d(6, 2)), null);
+  assert.equal(N.pecher(e, sardine, d(6, 2)), null);
 });
 
 test('un papillon ne se regarde qu’une fois', () => {

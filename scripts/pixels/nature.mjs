@@ -1,15 +1,6 @@
-// Les collections de la nature (rangées 15 à 17 de sprites.png) : poissons, papillons, fleurs et légumes. Voir src/ile/nature.js.
+// Le matériel de pêche (rangée 15 de sprites.png) et les collections de la nature (16 et 17) : papillons, fleurs et légumes.
+// Règles : src/ile/nature.js. Les poissons ont leur planche : poissons.mjs.
 const LILAS = '#c3b0ec', PALE = '#f6c9d4';
-/** Un poisson qui nage vers la droite. */
-function poisson(g, { cx = 8.5, cy = 8, rx = 5.2, ry = 3, dos, flanc, ventre, nageoire = dos, raies = null, points = null, queue = 3 }) {
-  for (let i = 0; i <= queue; i++) g.rect(cx - rx - queue + i, cy - queue + i, 1.4, Math.max(1, 2 * (queue - i)), nageoire);
-  g.ellipse(cx - 0.5, cy - ry + 0.3, rx * 0.45, 1.8, nageoire).ellipse(cx, cy + ry - 0.2, rx * 0.25, 1.3, nageoire);
-  g.ellipse(cx, cy, rx, ry, dos).ellipse(cx, cy + 0.6, rx * 0.95, ry * 0.78, flanc).ellipse(cx + 0.3, cy + ry * 0.55, rx * 0.72, ry * 0.42, ventre);
-  if (raies) for (let x = Math.round(cx - rx * 0.6); x < cx + rx * 0.45; x += 2) for (let y = 0; y < 16; y++) if (((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 0.8 && y < cy + ry * 0.3) g.point(x, y, raies);
-  if (points) for (const [x, y] of [[-3, -1], [-1, 0], [1, -1], [-2, 1], [0, -2], [2, 1]]) g.point(cx + x, cy + y, points);
-  const ox = Math.round(cx + rx * 0.55), oy = Math.round(cy - ry * 0.3);
-  g.point(ox, oy, 'K').point(ox + 1, oy, 'v');
-}
 /** Un papillon ailes ouvertes. haut et bas : [bord, aile, tache]. */
 function papillon(g, [b1, a1, t1], [b2, a2, t2], { queue = false, oeil = null } = {}) {
   const H = ['.11...', '1221..', '12331.', '122331', '.12221', '..1221', '...111'], B = ['...444', '..4551', '.45665', '.45665', '.4555.', '..44..'];
@@ -22,23 +13,23 @@ function papillon(g, [b1, a1, t1], [b2, a2, t2], { queue = false, oeil = null } 
 const tige = (g, y, feuilles = true) => { g.rect(8, y, 1, 16 - y, 'd'); if (feuilles) g.motif(4, 11, ['H...', 'dHH.', '.ddd']).motif(9, 10, ['...H', '.HHd', 'ddd.']); };
 
 export const NATURE = {
-  // ---------- Les poissons ----------
-  sardine: [0, 15, (g) => poisson(g, { rx: 5.6, ry: 2, dos: 'S', flanc: '#a9c4d8', ventre: 'v', points: 'E' })],
-  maquereau: [1, 15, (g) => poisson(g, { rx: 6, ry: 2.4, cx: 9, dos: '#2f7a8a', flanc: '#7fc0c0', ventre: 'v', raies: 'E' })],
-  dorade: [2, 15, (g) => poisson(g, { rx: 5, ry: 4, dos: '#c9785a', flanc: '#f0a58a', ventre: '#ffe3d0', nageoire: 'M' })],
-  bar: [3, 15, (g) => poisson(g, { rx: 6, ry: 2.9, cx: 9, dos: 'n', flanc: '#b7bcae', ventre: 'v', nageoire: 'p' })],
-  hareng: [4, 15, (g) => poisson(g, { rx: 5.4, ry: 2.3, dos: '#3b6fa8', flanc: 'F', ventre: 'v', nageoire: 'S' })],
-  sole: [5, 15, (g) => { g.ellipse(7.5, 8.5, 6.6, 4.4, 'e').ellipse(8, 8.4, 5.4, 3.2, 'y').rect(0, 7, 2, 4, 'e'); for (const [x, y] of [[4, 7], [6, 10], [8, 7], [9, 10], [5, 9]]) g.point(x, y, 'z'); g.point(11, 6, 'K').point(11, 9, 'K').point(12, 6, 'v').point(12, 9, 'v'); }],
-  crabe: [6, 15, (g) => g.motif(1, 3, ['.xx........xx.', 'x..M......M..x', 'xx.M.v..v.M.xx', '.xx..K..K..xx.', '..x.xxxxxx.x..', '..xxxxxOxxxx..', '.xxOxxxxxxxxM.', '.xxxxxxxOxxxM.', '..xxxxxxxxMM..', '.x.xMMMMMM.M..', 'x..x.x..M.M.M.'])],
-  etoilemer: [7, 15, (g) => g.motif(1, 1, ['......OO......', '......OYO.....', '.....OYYO.....', '.....OYvO.....', 'OOOOOYYYOOOOO.', 'OYYvYYYYYvYYO.', '.OOYYYvYYYOO..', '...OYYYYYO....', '...OYvYvYO....', '..OYYYYYYYO...', '..OYvOOOvYO...', '.OYYO...OYYO..', '.OOO.....OOO..'], { O: '#e0702a', Y: '#f5a04a', v: '#ffd9a0' })],
-  hippocampe: [8, 15, (g) => g.motif(4, 0, ['..O.O....', '..OYYO...', '.OYKYYYY.', '.OYYYYOO.', '..OYY....', '..OYYY...', '.OYYvY...', 'OOYvvY...', '.OYYvY...', '..OYYY...', '...OYY...', '....OY...', '.O..OY...', 'O.O.OY...', 'O..OO....', '.OO......'])],
-  pieuvre: [9, 15, (g) => g.motif(1, 1, ['....RRRRR.....', '...RRRRRRR....', '..RRvRRRRRP...', '..RRRRRRRRP...', '..RvKRRvKRP...', '..RvKRRvKRP...', '..RRRRRRRPP...', '...RRPPRRP....', '..RRRRRRRRP...', '.RR.RR.RP.PP..', 'RR..RR.RP..PP.', 'R..RR...RP..P.', 'RR.R.....P.PP.'])],
-  lune: [10, 15, (g) => { g.ellipse(7.5, 8, 5.6, 5, 'n').ellipse(8, 8, 4.8, 4.2, '#b9c0c8').ellipse(8.8, 9, 3.4, 2.6, '#dfe4e8'); g.motif(5, 0, ['.nn', 'nn.', 'nnn']).motif(5, 13, ['nnn', 'nn.', '.nn']).rect(1, 5, 2, 7, 'n').point(10, 6, 'K').point(11, 6, 'v').point(13, 8, 'n').rect(5, 8, 2, 1, 'n'); }],
-  carpe: [11, 15, (g) => { poisson(g, { rx: 5.6, ry: 3.5, dos: 'z', flanc: 'y', ventre: '#f2d9a0', nageoire: 'e', points: 'e' }); g.point(14, 10, 'e').point(14, 11, 'e'); }],
-  truite: [12, 15, (g) => poisson(g, { rx: 6, ry: 2.6, cx: 9, dos: '#6f8a4a', flanc: '#c9c98a', ventre: PALE, points: 'M', nageoire: '#8a7a4a' })],
-  brochet: [13, 15, (g) => { poisson(g, { rx: 6, ry: 2, cx: 8.5, dos: 'h', flanc: '#8fae5a', ventre: '#e8e5c0', raies: 'r', nageoire: 'd' }); g.rect(13, 7, 3, 2, 'h').rect(13, 8, 3, 1, '#8fae5a'); }],
-  perche: [14, 15, (g) => poisson(g, { rx: 5.2, ry: 3.3, dos: '#7a9a3a', flanc: '#b8c85a', ventre: 'v', raies: 'b', nageoire: 'x' })],
-  koi: [15, 15, (g) => { poisson(g, { rx: 5.4, ry: 3, dos: 'u', flanc: 'v', ventre: 'v', nageoire: '#f0a58a' }); g.ellipse(6.5, 7, 1.9, 1.6, 'x').ellipse(10, 6.6, 1.6, 1.2, 'x').point(8, 9, 'x').point(5, 9, 'O'); }],
+  // ---------- La pêche : son décor et son matériel (les poissons sont dans poissons.mjs) ----------
+  trophee: [0, 15, (g) => { g.rect(4, 13, 8, 3, 'p').rect(5, 13, 7, 2, 'n').rect(5, 10, 6, 3, 'n').rect(6, 10, 5, 3, 'l').rect(6, 11, 4, 1, 'Y'); g.ellipse(8, 5.2, 5.4, 3.4, 's').ellipse(8.3, 4.8, 4.6, 2.6, 'O').ellipse(8.8, 4.2, 3.2, 1.6, 'Y'); g.motif(0, 2, ['O...', 'YO..', 'OYO.', 'OYO.', 'YO..', 'O...'], {}).point(9, 1, 'O').point(8, 1, 'O').point(7, 1, 's').point(8, 0, 'O').rect(7, 8, 2, 2, 's').point(11, 4, 'f').point(9, 3, 'v'); }],
+  ponton: [1, 15, (g) => { for (let x = 0; x < 16; x += 4) g.rect(x, 0, 4, 5, (x / 4) % 2 ? 't' : 'y').rect(x, 0, 3, 1, '#e8b060').rect(x + 3, 0, 1, 5, 'e'); g.rect(0, 5, 16, 2, 'z').rect(0, 5, 16, 1, 'e'); }],
+  pilotis: [2, 15, (g) => { g.rect(6, 0, 4, 16, 'z').rect(7, 0, 2, 16, 'e').rect(7, 0, 1, 16, 't'); for (const y of [4, 10]) g.rect(6, y, 4, 1, 'f'); g.point(6, 13, 'd').point(9, 7, 'd').point(8, 14, 'H'); }],
+  algue1: [3, 15, (g) => g.motif(3, 1, ['....H.....', '...HH..H..', '...Hd..H..', 'H..Hd.HH..', 'HH..HdHd..', '.Hd.HdHd.H', '.Hd.HHd.HH', '.HHdHd..Hd', '..HdHd.HHd', '..HHHd.Hd.', '...HHdHHd.', '...HHdHd..', '....HHHd..', '....HHd...', '....Hdd...'])],
+  algue2: [4, 15, (g) => g.motif(4, 0, ['..T.....', '..TT....', '.TTT....', '.TT..T..', '..TT.TT.', '..TT.TT.', '.TTT.TT.', '.TT..TT.', '.TTT.T..', '..TTTT..', '..TTTT..', '.TTTT...', '.TTT....', '..TTT...', '..TTT...', '..TTT...'], { T: '#4f9f8a' }).motif(5, 1, ['..e', '...', '..e', '...', '..e', '...', '.e.', '...', '..e', '...', '.e.'], { e: '#2f7a6a' })],
+  corail: [5, 15, (g) => g.motif(1, 2, ['...R......R...', '..RR..R..RR...', '..RP..RR.RP.R.', 'R.RR..RP.RR.RR', 'RR.RR.RR.R.RRP', '.RP.RRRPRR.RP.', '.RRR.RRRR.RRP.', '..RRRRRPRRRP..', '....RRRRRPP...', '.....RRRPP....', '.....RRRP.....', '....RRRRPP....', '...PPPPPPPP...'], { R: '#ef7a6a', P: '#c4504a' })],
+  roseau: [6, 15, (g) => g.motif(2, 0, ['..f.........', '.ff.....f...', '.ff....ff.H.', '.fj....ff.H.', '..H....fj.H.', '..H.H...H.H.', 'H.H.H...HH..', 'H.H.HH..HH..', 'HHH..H..HH.H', '.HH..Hd.Hd.H', '.HHd.HdHHdHH', '..Hd.HdHd.Hd', '..HdHHdHdHHd', '..HdHd.HdHd.', '..HHHdHHdHd.', '...dHddHddd.'])],
+  coquillage: [7, 15, (g) => { g.ellipse(5.5, 13.6, 4, 3, 'M').ellipse(5.7, 13.2, 3.3, 2.4, '#f5a98a'); for (const x of [3, 5, 7]) g.rect(x, 11, 1, 4, 'M'); g.ellipse(12, 14, 2.6, 1.8, 'V').ellipse(12.2, 13.6, 2, 1.2, 'v').point(12, 14, 'l'); }],
+  livre: [8, 15, (g) => { g.rect(2, 1, 12, 14, 'E').rect(3, 1, 11, 13, 'S').rect(2, 1, 2, 14, '#26426a').rect(4, 14, 10, 1, 'v').rect(4, 13, 10, 1, 'V'); g.rect(6, 4, 7, 6, '#9cc0e8'); g.ellipse(9.8, 7, 2.4, 1.7, 'O').motif(6, 5, ['O.', 'OO', 'OO', 'O.']).point(11, 6, 'f'); }],
+  pecheur1: [9, 15, (g) => g.motif(0, 0, ['.....yyyyy......', '....yyyyyyy.....', '....MMMMMMM.....', '..tyyyyyyyyyt...', '.....ZSSSS......', '.....ZSSKSS.....', '.....ZSSSS......', '....TTTTT.......', '...TTTTTTTT.....', '...TTTTTTTTSS...', '...TTTTTT.......', '...ETTTTT.......', '...BBBBBBBB.....', '...BBBBBBBBB....', '........bBBB....', '.........ff.....'], { Z: '#b9b2a6', S: '#e8a888', B: '#4a69b0', b: '#35508c', T: '#d9688f', E: '#b04677', K: '#4a3428' })],
+  pecheur2: [10, 15, (g) => g.motif(0, 0, ['...yyyyy........', '..yyyyyyy.......', '..MMMMMMM.......', 'tyyyyyyyyyt.....', '...ZSSSS........', '...ZSSKSS.......', '...ZSSSS..SS....', '...TTTTT.TT.....', '..TTTTTTTT......', '..TTTTTTT.......', '..TTTTTT........', '...ETTTTT.......', '...BBBBBBBB.....', '...BBBBBBBBB....', '........bBBB....', '.........ff.....'], { Z: '#b9b2a6', S: '#e8a888', B: '#4a69b0', b: '#35508c', T: '#d9688f', E: '#b04677', K: '#4a3428' })],
+  nenuphar: [11, 15, (g) => { g.ellipse(6, 13.6, 5.6, 1.8, 'd').ellipse(6.3, 13.2, 5, 1.3, 'H').ellipse(13, 14.4, 2.8, 1.2, 'd').ellipse(13, 14.1, 2.2, 0.8, 'H'); g.motif(3, 8, ['..R...', 'R.RR.R', 'RRvvRR', '.RvYR.', '..RR..'], { R: '#ee8ab0', v: '#ffd6e2' }); }],
+  rocher: [12, 15, (g) => { g.ellipse(6, 12, 5.8, 4.4, '#4f6478').ellipse(6.5, 11.4, 4.9, 3.5, '#6a8094').ellipse(7.2, 10.2, 3.2, 1.8, '#8aa0b2').ellipse(12.4, 14, 3.2, 2.4, '#4f6478').ellipse(12.7, 13.6, 2.5, 1.7, '#6a8094'); g.point(3, 9, 'H').point(4, 8, 'H').point(9, 13, 'H'); }],
+  nuage: [13, 15, (g) => { g.ellipse(5, 10, 4.4, 3, 'v').ellipse(9, 8.4, 4.2, 4, 'v').ellipse(12, 10.4, 3.6, 2.6, 'v').rect(2, 11, 12, 2, '#e4eefc'); }],
+  bouee: [14, 15, (g) => { g.motif(4, 1, ['...MM...', '...M....', '..vvv...', '..MMMM..', '.vvvvv..', '.MMMMMM.', '.MMMMMX.', 'vvvvvvvV', 'MMMMMMXX', '.MMMMXX.', '..zzzz..']); }],
+  bulles: [15, 15, (g) => { for (const [x, y, k] of [[4, 12, 1.9], [10, 9, 2.5], [6, 4, 1.5]]) g.ellipse(x, y, k, k, 'F').ellipse(x + 0.3, y + 0.3, k - 0.8, k - 0.8, 'B', 160).point(x - 1, y - 1, 'v'); }],
 
   // ---------- Les papillons ----------
   citron: [0, 16, (g) => papillon(g, ['O', 'Y', '#ffe98a'], ['O', 'Y', '#f5a04a'])],

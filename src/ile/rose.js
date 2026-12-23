@@ -26,6 +26,7 @@ const AIDE = [
   ['Un jeu ne me plaît pas', 'Dans le carnet, touchez « Un autre jeu » à côté de la demande : vous choisissez celui que vous préférez.', 'carnet', 'Ouvrir le carnet'],
   ['Et si je ne joue pas pendant des semaines ?', 'Rien ne se perd et rien ne s’abîme. L’île vous attend, et les réserves se remplissent toutes seules.', null],
   ['Que faire quand je n’ai pas envie de jouer ?', 'Touchez mon portrait, puis « Ma journée ». Deux voisins vous y demandent un petit service, et vous pouvez pêcher, jardiner ou chercher les papillons du jour.', 'journee', 'Ma journée'],
+  ['Comment pêcher un gros poisson ?', 'Quand le bouchon plonge, touchez le plus vite possible : plus vous êtes rapide, plus il peut être gros. Puis tirez quand le trait passe dans le vert. S’il se décroche, votre appât n’est pas perdu ! Vos records sont dans le livre de pêche.', 'pecher', 'Aller pêcher'],
   ['Où trouver de nouvelles décorations ?', 'À chaque niveau de l’île, une nouvelle décoration se débloque : il y en a trente-huit ! Plus l’île est belle, plus vite elle grandit.', 'decors', 'Les voir'],
   ['À quoi sert le musée ?', 'Il expose vos poissons, vos papillons, les plantes de votre potager et les tableaux finis dans le Puzzle. Quand une salle se remplit, il vous offre un cadeau.', 'musee', 'Mes collections'],
   ['Il n’y a plus de place', 'Touchez « Construire », puis « L’île » et « Agrandir l’île ». On peut aussi abattre une forêt, combler un étang, ou retirer une décoration : son prix vous est rendu.', 'agrandir', 'Agrandir l’île'],
@@ -180,6 +181,7 @@ export function creerRose(o) {
     if (suite === 'agrandir') return o.agrandir();
     if (suite === 'carnet') return carnet();
     if (suite === 'journee') return o.journee();
+    if (suite === 'pecher') return o.pecher();
     if (suite === 'musee') return o.musee();
     if (suite === 'pieces') return o.boutiquePieces();
     if (suite === 'maisons') return o.boutique({ onglet: 'batiments', montrer: Object.keys(BATIMENTS).find((t) => BATIMENTS[t].jeu && !dejaConstruit(E(), t)) || 'salon' });
