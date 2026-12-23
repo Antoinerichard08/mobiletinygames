@@ -154,11 +154,16 @@ button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* ---------- Écran de fin de partie ---------- */
 .result-sheet { align-items: center; }
 .result-box { text-align: center; align-items: stretch; }
-.res-stars { display: flex; justify-content: center; gap: 6px; margin-top: -4px; }
+.res-stars { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: -4px; }
 .res-star { width: 64px; height: 64px; color: var(--line); display: inline-block; }
+.res-stars.petites .res-star { width: 46px; height: 46px; }
 .res-star svg { width: 100%; height: 100%; fill: currentColor; }
 .res-star.on { color: var(--gold); filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .18)); }
 .res-text { color: var(--muted); }
+@media (orientation: portrait) { /* trois boutons : le principal en grand, les deux autres côte à côte, pour laisser voir les récompenses */
+  .result-box .sheet-actions:has(.btn:nth-child(3)) { display: grid; grid-template-columns: 1fr 1fr; }
+  .result-box .sheet-actions:has(.btn:nth-child(3)) .primary { grid-column: 1 / -1; order: -1; }
+}
 .res-gain { font-size: 1.5rem; font-weight: 700; color: var(--ink); min-height: 0; }
 .res-gain:empty, .res-bonus:empty { display: none; }
 .res-bonus { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -179,7 +184,7 @@ button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .res-star { width: 46px; height: 46px; }
   .sheet-box { max-width: 560px; padding-top: 14px; gap: 8px; }
   .sheet-box > .sheet-actions { flex-direction: row-reverse; }
-  .screen.game[data-paysage] > .defi-banner { margin-right: calc(var(--cote) + 12px); }
+  .screen.game[data-paysage] > .defi-banner { display: none; } /* téléphone couché : le plateau a besoin de toute la hauteur */
 }
 
 /* ---------- Mouvement : boutons, accueil, transitions d'écran ---------- */
@@ -349,3 +354,12 @@ button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 }
 .fete-accueil b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 1.35rem; line-height: 1.15; }
 .fete-accueil > span:last-child { line-height: 1.25; }
+
+/* ---------- Qui attend une partie de ce jeu ? (accueil et « Jouer » sur l'île, voir src/ile/attentes.js) ---------- */
+.attentes { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 5px; }
+.attentes i { font-style: normal; font-weight: 700; font-size: .9rem; line-height: 1; padding: 5px 9px; border-radius: 99px; white-space: nowrap; }
+.attentes .rose { background: #f9d3e0; color: #7a1f45; }
+.attentes .voisin { background: #ffe1b0; color: #6b3d00; }
+.attentes .mission { background: #d3ecd9; color: #14502f; }
+.jeu .attentes { justify-content: center; margin-top: 2px; }
+.jeu .attentes i { font-size: .82rem; padding: 4px 7px; }

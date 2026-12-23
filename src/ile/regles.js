@@ -930,9 +930,9 @@ export function paliers() {
     ...DECORS_NIVEAU.map((t) => ({ seuil: SEUILS_NIVEAU[DECORS[t].niveau - 2], genre: 'decor', type: t, nom: DECORS[t].nom, niveau: DECORS[t].niveau })),
   ].sort((a, b) => a.seuil - b.seuil);
 }
-/** Les niveaux de l'île : de plus en plus espacés, bien au-delà des derniers bâtiments à débloquer. */
+/** Les niveaux de l'île : de plus en plus espacés, puis réguliers. Une joueuse qui décore un peu tous les jours arrive près du dernier en un an. */
 export const SEUILS_NIVEAU = [
-  5, 10, 15, 20, 30, 50, 75, 100, 130, 165, 200, 240, 285, 335, 390, 450, 520, 600, 690, 790, 900, 1020, 1150, 1290, 1440, 1600, 1800, 2000, 2250, 2500, 2800, 3100, 3500, 3900, 4400, 5000, 5700, 6500,
+  5, 10, 15, 20, 30, 50, 75, 100, 130, 165, 200, 240, 285, 335, 390, 450, 520, 600, 690, 790, 900, 1020, 1150, 1290, 1440, 1600, 1750, 1900, 2050, 2200, 2350, 2500, 2650, 2800, 2950, 3100, 3300, 3500,
 ];
 /** Un niveau de plus, c'est un cadeau : { niveau, etoiles }, une fois par niveau. Null s'il n'y a rien de neuf. */
 export function cadeauNiveau(e) {

@@ -42,7 +42,7 @@ test('une nouveauté vaut plus d’étoiles, puis une étoile, puis du blé', ()
   const e = etatVide();
   e.nature.appats = 20;
   const premiere = N.pecher(e, 'sardine', d(6, 1));
-  assert.deepEqual([premiere.nouveau, premiere.etoiles, e.nature.appats], [true, 3, 19]);
+  assert.deepEqual([premiere.nouveau, premiere.etoiles, e.nature.appats], [true, 2, 19]);
   const suite = [...Array(12)].map(() => N.pecher(e, 'sardine', d(6, 1)));
   assert.equal(suite.reduce((s, g) => s + g.etoiles, 0), N.GAINS_PAR_JOUR);
   assert.ok(suite[11].ble > 0 && e.ressources.ble > 0);

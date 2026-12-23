@@ -23,6 +23,7 @@ import { liste as listeMissions } from './progression/missions.js';
 import ile, { apercuIle } from './ile/index.js';
 import { phraseFete } from './ile/calendrier.js';
 import { avancement } from './ile/fetes.js';
+import { attentes, etiquettes } from './ile/attentes.js';
 import { S, sprite } from './core/tuiles.js';
 import { portrait } from './ile/rose.js';
 import { visiter, arreterVisite, visiteVue, noterVisite } from './core/visite.js';
@@ -202,11 +203,11 @@ function afficherAccueil() {
       <p class="foot">Aucune publicité, aucun compte. Vos parties restent sur ce téléphone.<br>Seules les images du jeu Puzzle sont téléchargées, au besoin, depuis le site de l’appli : sans identifiant ni envoi de données.<br>Graphismes de l’île : « Tiny Islands » par Majadroid. Tableaux : The Metropolitan Museum of Art (domaine public, CC0).<br>Version ${VERSION}</p>
     </section>`;
   monIle.peindre($('.miniature', app));
-  const tuiles = $('.tiles:not(.grandes)', app);
+  const tuiles = $('.tiles:not(.grandes)', app), attendus = attentes();
   for (const jeu of JEUX) {
     const el = document.createElement('button');
     el.className = 'tile';
-    el.innerHTML = `${jeu.icone}<span><span class="t-name"></span><span class="t-desc"></span></span>`;
+    el.innerHTML = `${jeu.icone}<span><span class="t-name"></span><span class="t-desc"></span>${etiquettes(attendus[jeu.id])}</span>`;
     $('.t-name', el).textContent = jeu.nom;
     $('.t-desc', el).textContent = texteTuile(jeu);
     el.addEventListener('click', () => { location.hash = '#/' + jeu.id; });
@@ -299,7 +300,7 @@ function afficherJeu(jeu, options = {}) {
   document.title = `${jeu.nom} · Mom's games`;
   if (jeu.pleinEcran) return ecranEntier(jeu, options);
   const corps = enveloppe(jeu.id, jeu.nom, options.defi ? '← Route' : parent(jeu.id) === 'ile' ? '← Mon île' : '← Accueil', jeu.paysage,
-    options.defi ? `Jour ${options.defi.numero} : ${options.defi.objectif}` : '', jeu.menu ? () => jeu.menu() : null);
+    options.defi && !jeu.sansBandeau ? `Jour ${options.defi.numero} : ${options.defi.objectif}` : '', jeu.menu ? () => jeu.menu() : null);
   actif = jeu;
   jeu.monter(corps, options);
 }

@@ -61,7 +61,8 @@ export function creerMusee(o) {
       c.innerHTML = typo(`<div class="onglets" role="tablist">${salles.map((id) => { const n = id === 'tableau' ? 0 : aRegarder(E(), id); return `<button role="tab" data-salle="${id}" aria-selected="${id === salle}">${ONGLETS[id]}${n && id !== salle ? `<i class="compte">${n}</i>` : ''}</button>`; }).join('')}</div>
         <div class="musee-salle">${merci()}<div class="salle s-${salle}">${salle === 'tableau' ? (finis.length ? finis.map(cadreTableau).join('') : vide) : especesDe(salle).map(cadre).join('')}</div>
         ${construit ? '' : '<p class="petit musee-note">Construisez le Musée pour y exposer vos trouvailles et vos tableaux du Puzzle, et recevoir ses cadeaux. <button class="petit-bouton vert" data-batir>Voir le Musée</button></p>'}</div>${ficheHtml()}`);
-      $('.salle', c).scrollTop = y;
+      const mur = $('.salle', c), neuf = garder ? null : $('.piece-musee.neuve', mur);
+      mur.scrollTop = neuf ? neuf.offsetTop - mur.offsetTop - 8 : y; // la nouveauté d'abord, sans avoir à la chercher
       if (salle === 'tableau') nettes();
     };
     /** Les images nettes sont gardées sur le téléphone : on les met à la place des vignettes. */

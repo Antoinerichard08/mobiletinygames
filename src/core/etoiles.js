@@ -36,10 +36,16 @@ export function depenserEtoiles(n) {
   return true;
 }
 
-export const ETOILES_PAR_DIFFICULTE = { facile: 1, moyen: 2, difficile: 3 };
+export const ETOILES_PAR_DIFFICULTE = { facile: 2, moyen: 3, difficile: 4 };
+/** Un tableau terminé : il a fallu réunir ses pièces, il rapporte davantage. */
+export const ETOILES_PUZZLE = { petit: 3, moyen: 5, grand: 8 };
 
-/** Étoiles d'une partie libre : 1 à 3 selon la difficulté si gagnée, 1 d'encouragement si perdue jusqu'au bout. */
-export function etoilesPartie({ gagne, difficulte }) {
-  if (gagne) return ETOILES_PAR_DIFFICULTE[difficulte] || 1;
-  return 1;
+/**
+ * Étoiles d'une partie : gagner rapporte toujours plus que perdre. 2 à 4 selon la difficulté, deux de plus par point
+ * supplémentaire d'un long match ; un puzzle, selon sa taille ; 1 d'encouragement pour une partie perdue jusqu'au bout.
+ */
+export function etoilesPartie({ jeu, gagne, difficulte, details }) {
+  if (!gagne) return 1;
+  if (jeu === 'puzzle') return ETOILES_PUZZLE[details?.taille] || ETOILES_PUZZLE.petit;
+  return (ETOILES_PAR_DIFFICULTE[difficulte] || ETOILES_PAR_DIFFICULTE.facile) + 2 * Math.max(0, (details?.longueur || 1) - 1);
 }

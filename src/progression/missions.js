@@ -12,7 +12,7 @@ export const MODELES = [
   { id: 'gagner-sudoku', texte: 'Terminer une grille de Sudoku', but: 1, etoiles: 2, compte: (r) => r.jeu === 'sudoku' && r.gagne },
   { id: 'gagner-solitaire', texte: 'Gagner une partie de Solitaire', but: 1, etoiles: 2, compte: (r) => r.jeu === 'solitaire' && r.gagne },
   { id: 'gagner-dames', texte: 'Battre l’ordinateur aux Dames', but: 1, etoiles: 2, compte: (r) => r.jeu === 'dames' && r.gagne },
-  { id: 'gagner-backgammon', texte: 'Gagner une manche de Backgammon', but: 1, etoiles: 2, compte: (r) => r.jeu === 'backgammon' && r.gagne },
+  { id: 'gagner-backgammon', texte: 'Gagner une partie de Backgammon', but: 1, etoiles: 2, compte: (r) => r.jeu === 'backgammon' && r.gagne },
   { id: 'gagner-bulles', texte: 'Réussir deux niveaux de Bulles', but: 2, etoiles: 2, compte: (r) => r.jeu === 'bulles' && r.gagne },
   { id: 'gagner-mahjong', texte: 'Vider une table de Mahjong', but: 1, etoiles: 2, compte: (r) => r.jeu === 'mahjong' && r.gagne },
   { id: 'gagner-memory', texte: 'Retrouver toutes les paires au Memory', but: 1, etoiles: 2, compte: (r) => r.jeu === 'memory' && r.gagne },
@@ -21,17 +21,21 @@ export const MODELES = [
   { id: 'niveau', texte: 'Gagner une partie sur la route', but: 1, etoiles: 2, compte: (r) => Boolean(r.defi) && r.gagne },
   { id: 'sans-indice', texte: 'Gagner une partie sans indice', but: 1, etoiles: 2, compte: (r) => r.gagne && (r.details?.indices ?? 0) === 0 },
   { id: 'moyen', texte: 'Gagner une partie en niveau Moyen ou Difficile', but: 1, etoiles: 3, compte: (r) => r.gagne && r.difficulte !== 'facile' },
-  { id: 'etoiles-5', texte: 'Gagner 5 étoiles', but: 5, etoiles: 2, compte: (r) => r.etoiles || 0 },
+  { id: 'etoiles-5', texte: 'Gagner 6 étoiles en jouant', but: 6, etoiles: 2, compte: (r) => r.etoiles || 0 },
 ];
 
-/** Les 3 missions d'un jour donné (toujours les mêmes pour une date : tirage avec une graine). */
+/** « Gagner au Sudoku », « Gagner une partie de Dames »… : une mission qui demande un jeu en particulier. */
+export const jeuPrecis = (m) => (m.id.startsWith('gagner-') && m.id !== 'gagner-3' ? m.id.slice(7) : null);
+
+/** Les 3 missions d'un jour donné (toujours les mêmes pour une date) : on distribue tout le paquet en quatre jours avant de le
+ *  rebattre, pour varier d'un jour à l'autre ; une ou deux demandent un jeu précis, le reste se fait avec n'importe lequel. */
 export function missionsDuJour(jour) {
-  const graine = [...jour].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
-  const alea = aleaGraine(graine);
-  const tas = MODELES.slice();
-  const choix = [];
-  while (choix.length < 3) choix.push(tas.splice(Math.floor(alea() * tas.length), 1)[0]);
-  return choix;
+  const n = Math.round(Date.UTC(...jour.split('-').map((x, i) => Number(x) - (i === 1 ? 1 : 0))) / 86400000), k = n % 4;
+  const alea = aleaGraine(Math.floor(n / 4) * 7919 + 7);
+  const battre = (tas) => { const m = []; while (tas.length) m.push(tas.splice(Math.floor(alea() * tas.length), 1)[0]); return m; };
+  const precis = battre(MODELES.filter(jeuPrecis)), libres = battre(MODELES.filter((m) => !jeuPrecis(m)));
+  const p = [0, 2, 3, 5, 6], l = [0, 1, 3, 4, 6]; // jeux précis : 2, 1, 2, 1 ; au choix : 1, 2, 1, 2
+  return [...precis.slice(p[k], p[k + 1]), ...libres.slice(l[k], l[k + 1])];
 }
 
 export function etat(aujourdhui = jourDe()) {
@@ -67,7 +71,7 @@ export function signaler(r, aujourdhui = jourDe()) {
     e.progres[m.id] = (e.progres[m.id] || 0) + (plus === true ? 1 : plus);
     if (e.progres[m.id] >= m.but) {
       e.faites[m.id] = true;
-      recompenses.push({ texte: `Mission accomplie : ${m.texte.toLowerCase()}`, etoiles: m.etoiles, genre: 'mission' });
+      recompenses.push({ texte: `Mission accomplie : ${m.texte[0].toLowerCase()}${m.texte.slice(1)}`, etoiles: m.etoiles, genre: 'mission' });
     }
   }
   const toutes = missionsDuJour(aujourdhui).every((m) => e.faites[m.id]);

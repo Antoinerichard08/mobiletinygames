@@ -1,13 +1,15 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { viderMemoire, ecrire } from '../src/core/stockage.js';
+import { viderMemoire, ecrire, lire } from '../src/core/stockage.js';
 import { solde } from '../src/core/etoiles.js';
 import { recompenser } from '../src/core/partie.js';
 import {
   niveau, etoilesObtenues, etat, niveauCourant, statut, enregistrer, ouvrirDemain, themeDuJour, PAR_THEME, THEMES, JOURS_PREVUS,
 } from '../src/progression/niveaux.js';
-import { missionsDuJour, signaler, liste, BONUS_COFFRE } from '../src/progression/missions.js';
+import { missionsDuJour, jeuPrecis, signaler, liste, BONUS_COFFRE } from '../src/progression/missions.js';
 import '../src/progression/branchement.js';
+import { attentes } from '../src/ile/attentes.js';
+import { etatVide } from '../src/ile/regles.js';
 
 beforeEach(() => viderMemoire());
 
@@ -88,15 +90,16 @@ test('une ancienne sauvegarde (trois niveaux par jour) reprend où elle en étai
   assert.equal(e.jetons, undefined);
 });
 
-test('rejouer un niveau pour améliorer son score ne donne que la différence', () => {
+test('la route : gagner rapporte comme une partie libre, plus les objectifs réussis pour la première fois ; rejouer rapporte encore', () => {
   const def = niveau(1);
   const r1 = enregistrer(def, victoire({ indices: 3, erreurs: 2 }), '2026-10-10');
   assert.equal(r1.etoilesNiveau, 1);
-  assert.equal(r1.etoilesGagnees, 1);
+  assert.equal(r1.etoilesGagnees, 2);
   const r2 = enregistrer(def, victoire(), '2026-10-10');
-  assert.equal(r2.etoilesGagnees, 2);
+  assert.equal(r2.etoilesGagnees, 4);
   const r3 = enregistrer(def, victoire(), '2026-10-10');
-  assert.equal(r3.etoilesGagnees, 0);
+  assert.equal(r3.etoilesGagnees, 2, 'jamais moins qu’une partie libre');
+  assert.equal(enregistrer(def, { gagne: false }, '2026-10-10').etoilesGagnees, 1);
 });
 
 test('cadeaux sur la route : un cadeau au milieu du thème, un coffre à la fin', () => {
@@ -131,12 +134,58 @@ test('fin de partie en défi : la tirelire reçoit les étoiles du niveau et des
   const def = niveau(1);
   const { etoiles, niveau: res } = recompenser({ jeu: def.jeu, gagne: true, difficulte: def.niveau, defi: { numero: 1, id: 'n1' }, details: victoire().details });
   assert.equal(res.etoilesNiveau, 3);
-  assert.equal(etoiles, 3);
-  assert.ok(solde() >= avant + 3);
+  assert.equal(etoiles, 4, 'deux pour la partie facile, deux pour les objectifs');
+  assert.ok(solde() >= avant + 4);
 });
 
-test('fin de partie libre : 1 à 3 étoiles selon la difficulté, 1 d’encouragement en cas de défaite', () => {
-  assert.equal(recompenser({ jeu: 'dames', gagne: true, difficulte: 'facile' }).etoiles, 1);
-  assert.equal(recompenser({ jeu: 'dames', gagne: true, difficulte: 'difficile' }).etoiles, 3);
+test('fin de partie libre : 2 à 4 étoiles selon la difficulté, 1 d’encouragement en cas de défaite', () => {
+  assert.equal(recompenser({ jeu: 'dames', gagne: true, difficulte: 'facile' }).etoiles, 2);
+  assert.equal(recompenser({ jeu: 'dames', gagne: true, difficulte: 'difficile' }).etoiles, 4);
   assert.equal(recompenser({ jeu: 'dames', gagne: false, difficulte: 'difficile' }).etoiles, 1);
+  assert.equal(recompenser({ jeu: 'backgammon', gagne: true, difficulte: 'facile', details: { longueur: 5 } }).etoiles, 10, 'un long match rapporte autant que plusieurs parties');
+});
+
+test('un puzzle terminé compte comme une partie : étoiles selon sa taille, savoir, demandes de Rose', () => {
+  assert.deepEqual(['petit', 'moyen', 'grand'].map((taille) => recompenser({ jeu: 'puzzle', gagne: true, details: { taille } }).etoiles), [3, 5, 8]);
+  const { compteurs } = lire('ile', null).campagne;
+  assert.equal(compteurs.puzzles, 3);
+  assert.equal(compteurs.parties, 3);
+});
+
+test('tous les jeux sont sur la route à partir du troisième thème, et chaque jour y est faisable', () => {
+  const jeux = new Set([...Array(PAR_THEME)].map((_, k) => niveau(21 + k).jeu));
+  assert.deepEqual([...jeux].sort(), ['backgammon', 'bulles', 'dames', 'mahjong', 'memory', 'solitaire', 'sudoku']);
+  for (let n = 21; n <= 400; n++) {
+    const def = niveau(n);
+    assert.ok(def.nomJeu && def.objectif && def.bonus.length === 2, `jour ${n}`);
+    if (def.jeu === 'memory') assert.equal(etoilesObtenues(def, { gagne: true, details: { indices: 0, essais: 18 } }), 3);
+    if (def.jeu === 'mahjong') assert.equal(etoilesObtenues(def, { gagne: true, details: { indices: 1, annulations: 0 } }), 2);
+  }
+});
+
+test('missions : elles changent vraiment d’un jour à l’autre', () => {
+  let pareilles = 0;
+  for (let j = 1; j < 28; j++) {
+    const p = (x) => `2027-02-${String(x).padStart(2, '0')}`, hier = missionsDuJour(p(j)).map((m) => m.id);
+    pareilles += missionsDuJour(p(j + 1)).filter((m) => hier.includes(m.id)).length;
+    assert.equal(new Set(hier).size, 3);
+    const precis = missionsDuJour(p(j)).filter(jeuPrecis).length;
+    assert.ok(precis === 1 || precis === 2, `${precis} jeux imposés`);
+  }
+  assert.ok(pareilles <= 9, `${pareilles} missions répétées en un mois`);
+});
+
+test('qui attend quel jeu : Rose, le voisin et les missions', () => {
+  const e = etatVide();
+  e.campagne.chapitre = 6; // Bulles et Sudoku
+  e.services = { ...e.services, liste: [{ t: 'jouer', jeu: 'dames', qui: 0, n: 1, base: 0, fait: 0 }] };
+  const a = attentes(e);
+  assert.ok(a.bulles.some((x) => x.genre === 'rose' && x.texte === 'Rose 0/3'));
+  assert.ok(a.sudoku.some((x) => x.genre === 'rose'));
+  assert.ok(a.dames.some((x) => x.genre === 'voisin'));
+  const missions = Object.values(a).flat().filter((x) => x.genre === 'mission').length;
+  assert.equal(missions, liste().filter((m) => m.id === 'niveau' || jeuPrecis(m)).length);
+  e.services.parties.dames = 1;
+  assert.ok(!(attentes(e).dames || []).some((x) => x.genre === 'voisin'), 'c’est joué');
+  assert.deepEqual(Object.values(attentes()).flat().filter((x) => x.genre !== 'mission'), [], 'sans île, rien que les missions');
 });

@@ -49,9 +49,10 @@ export function surprise(e, genre, date) {
   return genre === 'voeu' ? 3 : 4;
 }
 export const VOEUX = ['Que la journée de demain soit douce.', 'Que ceux que vous aimez aillent bien.', 'Un vœu, ça ne se dit pas… mais il est bien arrivé.', 'Que le jardin soit plein de fleurs.', 'Une belle surprise est en route.', 'Que l’on se retrouve bientôt, tous ensemble.'];
-/** Pour le mot du matin : ce que le ciel prépare aujourd'hui. */
+/** Ce que le ciel prépare encore aujourd'hui (jamais une averse déjà passée). */
 export function previsions(date, saison) {
   const jour = jourCle(date), heures = [...Array(24).keys()].filter((h) => h >= 8 && h < 22 && pleut(jour, h, saison)), soir = soirEtoile(new Date(date.getFullYear(), date.getMonth(), date.getDate(), 22));
-  const eau = heures.length ? `${saison === 'hiver' ? 'De la neige' : 'Une petite pluie'} vers ${heures.slice(0, 2).map((h) => `${h} h`).join(' et ')}` : saison === 'hiver' ? 'Un ciel d’hiver bien calme' : 'Du beau temps toute la journée';
+  const reste = heures.filter((h) => h > date.getHours());
+  const eau = reste.length ? `${saison === 'hiver' ? 'De la neige' : 'Une petite pluie'} vers ${reste.slice(0, 2).map((h) => `${h} h`).join(' et ')}` : heures.length ? `Plus de ${saison === 'hiver' ? 'neige' : 'pluie'} aujourd’hui` : saison === 'hiver' ? 'Un ciel d’hiver bien calme' : 'Du beau temps toute la journée';
   return `${eau}${soir ? ', et des étoiles filantes ce soir' : ''}.`;
 }

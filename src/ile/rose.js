@@ -26,7 +26,7 @@ const AIDE = [
   ['Que faire quand je n’ai pas envie de jouer ?', 'Touchez le petit ciel, en haut : « Ma journée ». Deux voisins vous y demandent un petit service, et vous pouvez pêcher, jardiner ou chercher les papillons du jour.', 'journee', 'Ma journée'],
   ['Où trouver de nouvelles décorations ?', 'À chaque niveau de l’île, une nouvelle décoration se débloque : il y en a trente-huit ! Plus l’île est belle, plus vite elle grandit.', 'decors', 'Les voir'],
   ['À quoi sert le musée ?', 'Il expose vos poissons, vos papillons, les plantes de votre potager et les tableaux finis dans le Puzzle. Quand une salle se remplit, il vous offre un cadeau.', 'musee', 'Mes collections'],
-  ['Il n’y a plus de place', 'Touchez « Construire », puis « L’île » et « Agrandir l’île ». On peut aussi abattre une forêt ou combler un étang.', 'agrandir', 'Agrandir l’île'],
+  ['Il n’y a plus de place', 'Touchez « Construire », puis « L’île » et « Agrandir l’île ». On peut aussi abattre une forêt, combler un étang, ou retirer une décoration : son prix vous est rendu.', 'agrandir', 'Agrandir l’île'],
 ];
 
 /**
@@ -213,6 +213,7 @@ export function creerRose(o) {
     });
     o.majHud();
     if (r.nouveautes.ile > 0 && !r.derniere) await o.devoiler(r.nouveautes.ile);
+    else if (r.phare) o.revenirIle(); // retour au village, qu'on ne reste pas devant le rocher
     if (!r.derniere) await carnet();
   }
 

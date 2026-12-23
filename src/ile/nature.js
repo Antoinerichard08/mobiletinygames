@@ -77,7 +77,7 @@ export const deSaison = (id, saison) => ESPECES[id].saisons.includes(saison);
 
 export const APPATS_PAR_JOUR = 5; // chaque matin
 export const APPATS_MAX = 20; // ceux qu'on n'a pas utilisés se gardent
-export const GAINS_PAR_JOUR = 10; // étoiles de la nature (hors nouveautés) ; ensuite, c'est du blé
+export const GAINS_PAR_JOUR = 6; // étoiles de la nature (hors nouveautés) ; ensuite, c'est du blé
 export const CARRES = [4, 6, 8, 10, 12]; // carrés du potager, selon son niveau
 
 export const natureNeuve = () => ({ vus: {}, neufs: {}, prises: { poisson: 0, papillon: 0, fleur: 0, legume: 0 }, appats: 0, jour: null, visiteurs: [], gains: { jour: null, n: 0 }, jardin: [], offerts: {} });
@@ -114,7 +114,7 @@ function tirer(liste, poids, alea) {
 
 /**
  * Une trouvaille entre dans la collection : { id, nouveau, etoiles, ble }.
- * Une nouveauté vaut 3, 5 ou 8 étoiles ; ensuite une étoile (dix par jour en tout), puis un peu de blé pour le marché.
+ * Une nouveauté vaut 2, 4 ou 6 étoiles ; ensuite une étoile (six par jour en tout), puis un peu de blé pour le marché.
  */
 export function noter(e, id, date) {
   const n = e.nature, sp = ESPECES[id], nouveau = !connu(e, id), jour = jourCle(date);
@@ -122,7 +122,7 @@ export function noter(e, id, date) {
   n.prises[sp.genre]++;
   const gain = { id, nouveau, etoiles: 0, ble: sp.ble || 0 };
   if (n.gains.jour !== jour) n.gains = { jour, n: 0 };
-  if (nouveau) { n.neufs[id] = 1; gain.etoiles = [0, 3, 5, 8][sp.rare]; }
+  if (nouveau) { n.neufs[id] = 1; gain.etoiles = [0, 2, 4, 6][sp.rare]; }
   else if (!sp.ble) { if (n.gains.n < GAINS_PAR_JOUR) { n.gains.n++; gain.etoiles = 1; } else gain.ble = 3; }
   e.ressources.ble += gain.ble;
   return gain;

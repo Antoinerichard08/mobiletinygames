@@ -2,7 +2,7 @@
 // On ne perd jamais, et rien ne presse : deux cartes différentes restent visibles un bon moment, ou jusqu'au toucher suivant.
 import { $, $$, chargerStyle, typo } from '../../core/outils.js';
 import { lire, ecrire } from '../../core/stockage.js';
-import { confirmer } from '../../core/dialogue.js';
+import { confirmer, demander } from '../../core/dialogue.js';
 import { conclure } from '../../core/partie.js';
 import { revenir } from '../../core/navigation.js';
 import { animer, attendre, mouvementReduit, pop, secouer } from '../../core/mouvement.js';
@@ -24,16 +24,18 @@ const DOS = '<svg viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="
 
 let D = null; // { niveau, ...état du moteur, duree, coups (coups d'œil utilisés), fini }
 let racine = null;
+let options = {}; // { defi } quand la partie vient de la route
 let jeton = 0; // invalide les minuteries d'une partie quittée ou recommencée
 let regarde = false; // pendant un coup d'œil
 let finGlisse = null;
 const chrono = creerChrono();
 
-const niveauPrefere = () => { const n = lire(CLE, null)?.niveau; return Object.hasOwn(NIVEAUX, n ?? '') ? n : 'facile'; };
+const cleSauvegarde = () => (options.defi ? `memory.defi.${options.defi.id}` : CLE);
+const niveauPrefere = () => { if (options.defi) return options.defi.niveau; const n = lire(CLE, null)?.niveau; return Object.hasOwn(NIVEAUX, n ?? '') ? n : 'facile'; };
 const enCours = () => Boolean(D) && !D.fini && D.essais > 0;
 
 function charger() {
-  const s = lire(CLE, null);
+  const s = lire(cleSauvegarde(), null);
   D = estValide(s, MOTIFS.length) ? s : null;
   if (!D) return;
   D.ouvertes = []; // on revient : les cartes ouvertes se sont refermées
@@ -43,7 +45,7 @@ function charger() {
 function sauver() {
   if (!D) return;
   if (!D.fini && racine) D.duree = chrono.valeur();
-  ecrire(CLE, D);
+  ecrire(cleSauvegarde(), D);
 }
 
 function nouvelle(niveau = D?.niveau || niveauPrefere()) {
@@ -92,7 +94,7 @@ function dessiner(message = '', bouton = null) {
   oeil.disabled = D.fini || reste <= 0 || regarde;
   $('span', oeil).textContent = reste > 0 ? `Coup d’œil (${reste})` : 'Coup d’œil';
   const sous = document.getElementById('sous-titre');
-  if (sous) sous.textContent = `${NIVEAUX[D.niveau].nom} · ${D.motifs.length} cartes`;
+  if (sous) sous.textContent = options.defi ? `Jour ${options.defi.numero} · ${NIVEAUX[D.niveau].nom}` : `${NIVEAUX[D.niveau].nom} · ${D.motifs.length} cartes`;
   if (D.fini) dire('<strong>Toutes les paires sont trouvées !</strong>', ['Rejouer', () => nouvelle()]);
   else if (message) dire(message, bouton);
   else dire(D.ouvertes.length === 1 ? 'Et maintenant, <strong>où est la même ?</strong>' : D.essais ? 'Touchez une carte.' : '<strong>Touchez deux cartes :</strong> si elles sont pareilles, vous les gagnez.');
@@ -164,7 +166,7 @@ async function coupOeil() {
 function conclurePartie() {
   const record = D.coups ? null : noterRecord(`memory.${D.niveau}`, D.essais);
   return conclure({
-    jeu: 'memory', gagne: true, difficulte: D.niveau, titre: 'Quelle mémoire !', texte: 'Vous avez retrouvé toutes les paires.',
+    jeu: 'memory', gagne: true, difficulte: D.niveau, defi: options.defi, titre: 'Quelle mémoire !', texte: 'Vous avez retrouvé toutes les paires.',
     bilan: [
       { nom: record?.nouveau ? 'Record battu !' : 'Essais', valeur: D.essais, record: record?.nouveau },
       ...(record && !record.nouveau && record.meilleur < D.essais ? [{ nom: 'Votre record', valeur: record.meilleur }] : []),
@@ -186,14 +188,19 @@ async function finDePartie(montrer) {
   else if (choix === 'carte') revenir('niveaux');
 }
 
-async function changerNiveau(niveau) {
-  if (enCours() && !(await confirmer('La partie en cours sera perdue.', 'Oui, recommencer'))) return;
+async function recommencer(niveau) {
+  if (enCours()) {
+    const ok = options.defi
+      ? await demander({ titre: 'Recommencer ?', texte: 'La partie en cours sera abandonnée.', oui: 'Oui, recommencer', non: 'Non, continuer' })
+      : await confirmer('La partie en cours sera perdue.', 'Oui, recommencer');
+    if (!ok) return;
+  }
   if (racine) nouvelle(niveau);
 }
 
 function menu() {
   ouvrirMenu('Memory', [
-    { type: 'choix', titre: 'Nouvelle partie', valeur: D.niveau, ferme: true, surChoix: changerNiveau, options: Object.entries(NIVEAUX).map(([id, n]) => ({ id, nom: n.nom, detail: `${n.cartes} cartes` })) },
+    options.defi ? { type: 'action', nom: 'Recommencer', icone: 'recommencer', principal: true, surClic: () => recommencer(D.niveau) } : { type: 'choix', titre: 'Nouvelle partie', valeur: D.niveau, ferme: true, surChoix: recommencer, options: Object.entries(NIVEAUX).map(([id, n]) => ({ id, nom: n.nom, detail: `${n.cartes} cartes` })) },
     ...rubriqueAmbiance(),
     { type: 'regles', titre: 'Comment jouer', texte: `<ul><li>Chaque dessin est caché deux fois. Touchez deux cartes pour les retourner.</li><li>Si elles sont pareilles, la paire est gagnée. Sinon, elles se referment : retenez où elles sont !</li><li>Un doute ? Le « coup d’œil » montre toutes les cartes un instant, ${COUPS_OEIL} fois par partie.</li><li>On ne perd jamais. Le record compte les parties sans coup d’œil.</li></ul>` },
   ]);
@@ -214,6 +221,7 @@ export default {
   nom: 'Memory',
   description: 'Retrouvez les dessins cachés',
   paysage: true,
+  sansBandeau: true, // sur la route : le but est toujours le même, le jour s'écrit sous le titre
   icone: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="12" fill="#3E6FB5"/><g transform="rotate(-9 23 34)"><rect x="11" y="17" width="23" height="32" rx="5" fill="#FFF7E6" stroke="#fff" stroke-width="2"/><path d="M22.5 40l-6-6.5a4 4 0 0 1 6-5.3 4 4 0 0 1 6 5.3z" fill="#E2574C"/></g><g transform="rotate(8 42 31)"><rect x="30" y="14" width="23" height="32" rx="5" fill="#F2B705" stroke="#fff" stroke-width="2"/><circle cx="41.5" cy="30" r="5.5" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M41.5 19v4M41.5 37v4M33 30h3M47 30h3" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></g></svg>',
   menu,
   resume() {
@@ -221,8 +229,9 @@ export default {
     return estValide(s, MOTIFS.length) && !s.fini && s.essais > 0 ? `Partie en cours, ${pairesTrouvees(s)} paires sur ${s.motifs.length / 2}` : '';
   },
 
-  monter(conteneur) {
+  monter(conteneur, opts = {}) {
     racine = conteneur;
+    options = opts;
     racine.innerHTML = `<div class="mm-corps">
       <div class="mm-tapis" id="mm-tapis" aria-label="Les cartes"></div>
       <div class="mm-cote">
@@ -230,7 +239,7 @@ export default {
         <p class="coach" id="mm-coach" aria-live="polite"></p>
         <div class="outils">
           <button class="outil" id="mm-oeil">${ICONES.oeil}<span>Coup d’œil</span></button>
-          <button class="outil" id="mm-nouvelle">${ICONES.nouveau}<span>Nouvelle</span></button>
+          <button class="outil" id="mm-nouvelle">${options.defi ? ICONES.recommencer : ICONES.nouveau}<span>${options.defi ? 'Rejouer' : 'Nouvelle'}</span></button>
         </div>
       </div></div>`;
     preparerMotifs();
@@ -249,9 +258,9 @@ export default {
     });
     tapis.addEventListener('keydown', clavier);
     $('#mm-oeil', racine).addEventListener('click', coupOeil);
-    $('#mm-nouvelle', racine).addEventListener('click', () => changerNiveau(D.niveau));
+    $('#mm-nouvelle', racine).addEventListener('click', () => recommencer(D.niveau));
     charger();
-    if (!D || D.fini) { nouvelle(); return; }
+    if (!D || D.fini || (options.defi && D.niveau !== options.defi.niveau)) { nouvelle(niveauPrefere()); return; }
     chrono.demarrer(D.duree);
     construire();
     if (enCours()) dessiner('Votre partie vous attendait. <strong>Touchez une carte.</strong>');

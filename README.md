@@ -59,7 +59,9 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
 - **Changer de téléphone** : Accueil → **Options** → **Sauvegarder ou transférer**. « Envoyer la copie » (ou « Enregistrer »)
   fait un petit fichier avec toute la progression ; sur le nouveau téléphone, « Choisir le fichier » la reprend.
 - **Textes trop petits ?** Accueil → **Options** → **Taille des textes** : Normal, Grand ou Très grand, partout dans l'appli.
-- Chaque partie gagnée rapporte des **étoiles** ★ (1 en facile, 2 en moyen, 3 en difficile ; 1 d'encouragement si l'on perd).
+- Chaque partie gagnée rapporte des **étoiles** ★ (2 en facile, 3 en moyen, 4 en difficile ; 1 d'encouragement
+  si l'on perd). Un long match de backgammon rapporte plus, un tableau de puzzle terminé 3, 5 ou 8 selon sa taille. L'accueil et
+  « Jouer », sur l'île, indiquent les jeux attendus : par Rose, par un voisin ou par une mission.
 - **Aventure** : une longue route à remonter du doigt, de la plage aux étoiles, puis de la Lune à la fête foraine. **Un nouveau
   jour s'ouvre chaque jour** (le lendemain d'une étape réussie ; une absence ne fait rien perdre), et le paysage change
   tous les 10 jours : **365 jours, 37 paysages**. On peut aller voir la suite, mais les jours suivants sont fermés ; les jours
@@ -177,7 +179,7 @@ src/progression/                          Aventure : niveaux.js (thèmes, jours,
 src/ile/                                  Mon île (plein écran) : regles.js (règles, temps réel ; testé), conseil.js (le conseil du moment),
                                           science.js (ères, savoir, découvertes ; testé),
                                           campagne.js (les 48 chapitres ; testé), rose.js (Rose, son carnet, l'aide), journal.js
-                                          (ce que les autres jeux font avancer), saisons.js, fetes.js (dates et cadeaux des
+                                          (ce que les autres jeux font avancer), attentes.js (qui attend quel jeu ; testé), saisons.js, fetes.js (dates et cadeaux des
                                           fêtes ; testé), calendrier.js (leurs fenêtres), nature.js (poissons, papillons,
                                           potager, collections ; testé), meteo.js (le temps du jour ; testé), ciel.js (son dessin),
                                           services.js (les demandes des voisins ; testé), journee.js (« Ma journée »),

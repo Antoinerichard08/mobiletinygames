@@ -12,6 +12,7 @@ import { $, chargerStyle, pluriel } from '../../core/outils.js';
 import { lire, ecrire } from '../../core/stockage.js';
 import { demander } from '../../core/dialogue.js';
 import { recompenser } from '../../core/partie.js';
+import { texteBonus } from '../../core/resultat.js';
 import { revenir } from '../../core/navigation.js';
 import { creerTravailleur } from '../../core/travail.js';
 import { retourFerme } from '../../core/retour.js';
@@ -799,7 +800,7 @@ async function victoire() {
   const ici = partie, restantes = Math.max(0, S.tirs - S.utilises), score = S.score + restantes * BONUS_RESTE;
   // tout est gagné et enregistré tout de suite : on peut quitter pendant la fête
   const etoiles = etoilesNiveau(S, score, S.offerts);
-  const ancienMeilleur = profil.scores[S.n] || 0;
+  const ancienMeilleur = profil.scores[S.n] || 0, mieux = etoiles > (profil.etoiles[S.n] || 0);
   if (!options.defi) {
     profil.etoiles[S.n] = Math.max(profil.etoiles[S.n] || 0, etoiles);
     profil.scores[S.n] = Math.max(ancienMeilleur, score);
@@ -811,8 +812,8 @@ async function victoire() {
   const recompense = recompenser({
     jeu: 'bulles',
     gagne: true,
-    // en partie libre, les étoiles gagnées suivent la réussite du niveau (1 à 3)
-    difficulte: ['facile', 'moyen', 'difficile'][etoiles - 1],
+    // en partie libre, les étoiles gagnées suivent la réussite du niveau ; un niveau rejoué sans faire mieux compte comme facile
+    difficulte: mieux ? ['facile', 'moyen', 'difficile'][etoiles - 1] : 'facile',
     defi: options.defi,
     details: { indices: S.indices, annulations: S.annulations, tirsRestants: restantes, score, etoiles },
   });
@@ -935,15 +936,17 @@ function panneauFin({ gagne, etoiles, score, meilleur, nouveauRecord, raison, re
   const gainEtoiles = recompense?.etoiles || 0;
   const bonus = recompense?.bonus || [];
   const titre = !gagne ? 'Presque !' : etoiles === 3 ? 'Parfait !' : etoiles === 2 ? 'Bravo !' : 'Gagné !';
+  const versIle = '<button class="bl-rond" data-r="ile"><span class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M12 3 2.5 11.5h3V20h5v-5.5h3V20h5v-8.5h3z"/></svg></span><span>Mon île</span></button>';
   const boutons = options.defi
     ? `<button class="bl-rond" data-r="rejouer"><span class="ic">↻</span><span>Rejouer</span></button>
        <button class="bl-rond grand" data-r="carte"><span class="ic">▶</span><span>Continuer la route</span></button>`
     : gagne
-      ? `<button class="bl-rond" data-r="rejouer"><span class="ic">↻</span><span>Rejouer pour faire mieux</span></button>
+      ? `<button class="bl-rond" data-r="rejouer"><span class="ic">↻</span><span>${etoiles === 3 ? 'Rejouer' : 'Rejouer pour faire mieux'}</span></button>
          <button class="bl-rond grand" data-r="suivant"><span class="ic">▶</span><span>Niveau suivant</span></button>
-         <button class="bl-rond" data-r="niveaux"><span class="ic">☰</span><span>Niveaux</span></button>`
+         ${versIle}`
       : `<button class="bl-rond grand" data-r="rejouer"><span class="ic">↻</span><span>Réessayer</span></button>
-         <button class="bl-rond" data-r="niveaux"><span class="ic">☰</span><span>Niveaux</span></button>`;
+         <button class="bl-rond" data-r="niveaux"><span class="ic">☰</span><span>Niveaux</span></button>
+         ${versIle}`;
   const el = panneau(`
     <div class="bl-etoiles-panneau">${etoilesHtml}</div>
     <h3 class="bl-titre-panneau">${titre}</h3>
@@ -951,7 +954,7 @@ function panneauFin({ gagne, etoiles, score, meilleur, nouveauRecord, raison, re
     <p class="bl-label">Votre score</p>
     <p class="bl-score-panneau" id="bl-compteur">0</p>
     <p class="bl-detail">${nouveauRecord ? '<b>Nouveau record !</b> · ' : meilleur ? `Meilleur score : ${meilleur} · ` : ''}${gainEtoiles ? `+${gainEtoiles} ★ gagnée${gainEtoiles > 1 ? 's' : ''}` : ''}</p>
-    ${bonus.length ? `<ul class="bl-bonus">${bonus.map((b) => `<li>${b.texte}${b.etoiles ? ` : +${b.etoiles} ★` : ''}</li>`).join('')}</ul>` : ''}
+    ${bonus.length ? `<ul class="bl-bonus">${bonus.map((b) => `<li>${texteBonus(b)}</li>`).join('')}</ul>` : ''}
     <div class="bl-boutons">${boutons}</div>`, gagne ? 'gagne' : 'perdu');
   // le score défile, les étoiles apparaissent une à une
   const compteur = el.querySelector('#bl-compteur');
@@ -975,6 +978,7 @@ function panneauFin({ gagne, etoiles, score, meilleur, nouveauRecord, raison, re
     if (r === 'rejouer') commencer(options.defi ? numeroDuDefi() : n);
     else if (r === 'suivant') commencer(n + 1);
     else if (r === 'carte') revenir('niveaux');
+    else if (r === 'ile') revenir('ile');
     else if (r === 'niveaux') choisirNiveau(true);
   });
 }

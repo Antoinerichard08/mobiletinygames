@@ -18,6 +18,7 @@ export function analyseCampagne(r, bonus = [], t = Date.now(), jour = jourDe()) 
   const e = migrer(lire(CLE, null), t);
   actualiser(e, t);
   const avant = buts(e);
+  if (r.jeu === 'puzzle') noterPuzzle(e, jour);
   const savoir = noterPartie(e, r, bonus.filter((b) => b.genre === 'mission').length, jour);
   const lignes = avancees(e, avant).slice(0, 2).map((texte) => ({ texte, etoiles: 0, genre: 'campagne' }));
   const n = r.gagne ? avancerChantiers(e, AVANCE_CHANTIER, t) : 0;
@@ -31,11 +32,4 @@ export function analyseCampagne(r, bonus = [], t = Date.now(), jour = jourDe()) 
   if (n) lignes.push({ texte: `Sur l’île, ${n > 1 ? 'vos chantiers ont' : 'votre chantier a'} avancé de ${AVANCE_CHANTIER} minutes`, etoiles: 0, genre: 'chantier' });
   ecrire(CLE, e);
   return lignes;
-}
-
-/** Un puzzle vient d'être terminé. */
-export function noterPuzzleTermine(t = Date.now(), jour = jourDe()) {
-  const e = migrer(lire(CLE, null), t);
-  noterPuzzle(e, jour);
-  ecrire(CLE, e);
 }

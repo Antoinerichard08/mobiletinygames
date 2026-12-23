@@ -22,7 +22,7 @@ import {
   ilesOuvertes, estDebloque, apercu, habitants, peutPayer, manque, niveauMax, pointsCase, ouvrirTout, batisseurs,
   batisseursLibres, chantiers, prixBatisseur, engagerBatisseur, prixFinir, finir, peutDeplacer, apercuDeplacement,
   deplacer, ramasserTresor, paliers, progressionIle, dureeChantier, voisinsDe, dejaConstruit, quantite,
-  estCadeau, peutPoser, DECORS_NIVEAU, verrouNiveau, teindre, teinteOuverte, TEINTES, TEINTABLES, troquer, trocMax, tauxTroc, cadeauNiveau, cadeauxEnReserve, chapitre, toutEstOuvert, trouver, prixAcceleration, MODERNISABLES,
+  estCadeau, peutPoser, DECORS_NIVEAU, niveauIle, verrouNiveau, teindre, teinteOuverte, TEINTES, TEINTABLES, troquer, trocMax, tauxTroc, cadeauNiveau, cadeauxEnReserve, chapitre, toutEstOuvert, trouver, prixAcceleration, MODERNISABLES,
 } from './regles.js';
 import { ERES, NB_ERES, DECOUVERTES, DECOUVERTE_DE, decouvertesDe, restantes, connait, ere, nbConnues, empechement, chercher, actualiserScience } from './science.js';
 import { conseil } from './conseil.js';
@@ -35,6 +35,7 @@ import { creerMusee } from './musee.js';
 import { matin, attraper, pluieAuJardin, papillonsRestants } from './nature.js';
 import { demanderServices } from './services.js';
 import { tempsDe } from './meteo.js';
+import { attentes, etiquettes } from './attentes.js';
 import { feteDe, essayerFete } from './fetes.js';
 import { SAISONS, saisonDe, saisonDuJour, nuit } from './saisons.js';
 import { camera, versEcran, versMonde, borner, zoomAutour, zoomPourVoir, centrePourVoir, entre } from './camera.js';
@@ -343,7 +344,7 @@ async function tic() {
   majActions(true);
   const savants = E.science.annonces.length > 0;
   if (savants) await annoncerScience();
-  if (evenements.length) await annoncerDeblocages(avant);
+  if (evenements.length || ui.aAnnoncer) await annoncerDeblocages(avant);
   if (evenements.length || savants) suivreRose();
 }
 function majHeure() {
@@ -422,39 +423,51 @@ async function annoncerIle(n) {
 
 async function annoncerDeblocages(avant) {
   if (!scene) return;
+  // elle pose encore, ou elle agrandit : on ne coupe pas son geste, tout sera annoncé d'un coup à la fin
+  if (ui.mode !== 'libre') { ui.aAnnoncer ??= avant; return; }
+  avant = ui.aAnnoncer || avant;
+  ui.aAnnoncer = null;
   const nouveaux = [...ORDRE_BATIMENTS, ...ORDRE_DECORS].filter((t) => estDebloque(E, t) && !avant.debloques.includes(t) && !DECOUVERTE_DE[t] && !estCadeau(t) && !DECORS[t]?.niveau); // les découvertes et les niveaux ont leur propre annonce
-  for (const t of nouveaux) {
-    const def = BATIMENTS[t] || DECORS[t];
-    rendu.gerbe(cam.x, cam.y, 'confettis', temps);
-    await fenetre({
-      classe: 'nouveau', titre: 'Nouveau !',
-      corps: `<div class="rayons" aria-hidden="true"></div><div class="nouveau-image">${imageHtml(imageType(t), 112)}</div>
-        <p class="nouveau-nom">${def.nom}</p><p>${def.desc}.</p><p class="petit">Votre île est de plus en plus belle : vous le trouverez dans « Construire ».</p>`,
-      boutons: [{ id: 'ok', texte: 'Super !', classe: 'vert' }],
-    });
-  }
   if (ouvertes() > avant.ouvertes) await annoncerIle(ouvertes() - 1);
   if (nouveaux.length || ouvertes() > avant.ouvertes) majHud();
-  await annoncerNiveau();
+  if (!scene || (await annoncerNiveau(nouveaux)) || !nouveaux.length) return;
+  const def = BATIMENTS[nouveaux[0]] || DECORS[nouveaux[0]];
+  rendu.gerbe(cam.x, cam.y, 'confettis', temps);
+  const r = await fenetre({
+    classe: 'nouveau', titre: 'Nouveau !',
+    corps: `<div class="rayons" aria-hidden="true"></div>${nouveaux.length > 1 ? nouveautes(nouveaux) : `<div class="nouveau-image">${imageHtml(imageType(nouveaux[0]), 112)}</div><p class="nouveau-nom">${def.nom}</p><p>${def.desc}.</p>`}
+      <p class="petit">Votre île est de plus en plus belle : tout est dans « Construire ».</p>`,
+    boutons: [{ id: 'voir', texte: nouveaux.length > 1 ? 'Les voir' : 'Voir', classe: 'orange' }, { id: 'ok', texte: 'Super !', classe: 'vert' }],
+  });
+  if (r === 'voir') return voirNouveaute(nouveaux);
 }
-/** L'île passe un niveau : un petit cadeau d'étoiles. */
-async function annoncerNiveau() {
-  if (toutEstOuvert() || !scene) return;
+/** Plusieurs nouveautés d'un coup : leurs images et leurs noms, dans une seule fenêtre. */
+const nouveautes = (types) => `<div class="niveau-neufs">${types.map((t) => `<span>${DECORS[t] && S.decor[t] ? sprite(S.decor[t], types.length > 3 ? 56 : 84) : imageHtml(imageType(t), types.length > 3 ? 56 : 84)}<b>${nomDe(t)}</b></span>`).join('')}</div>`;
+/** La boutique, ouverte sur la nouveauté (un bâtiment d'abord). */
+function voirNouveaute(types) {
+  if (!scene) return;
+  const t = types.find((x) => BATIMENTS[x]) || types[types.length - 1];
+  return ouvrirBoutique({ onglet: BATIMENTS[t] ? 'batiments' : 'decors', montrer: t });
+}
+/** L'île passe un niveau : un petit cadeau d'étoiles, et tout ce qui vient d'arriver (`nouveaux`) dans la même fenêtre. Vrai si elle s'est montrée. */
+async function annoncerNiveau(nouveaux = []) {
+  if (toutEstOuvert() || !scene) return false;
   const vu = E.niveauVu, c = cadeauNiveau(E);
   sauver();
-  if (!c) return;
-  const neufs = DECORS_NIVEAU.filter((t) => DECORS[t].niveau > vu && DECORS[t].niveau <= c.niveau);
+  if (!c) return false;
+  const neufs = [...nouveaux, ...DECORS_NIVEAU.filter((t) => DECORS[t].niveau > vu && DECORS[t].niveau <= c.niveau)], batiment = neufs.find((t) => BATIMENTS[t]);
   ajouterEtoiles(c.etoiles, 'niveau');
   sauver();
   rendu.gerbe(cam.x, cam.y, 'confettis', temps);
   const r = await fenetre({
     classe: 'nouveau', titre: `Île de niveau ${c.niveau} !`,
     corps: `<div class="rayons" aria-hidden="true"></div><div class="cadeau"><b>+${c.etoiles}</b> ${icone('etoiles', 44)}</div>
-      ${neufs.length ? `<p>${neufs.length > 1 ? 'Et de nouvelles décorations' : 'Et une nouvelle décoration'} à poser quand vous voulez :</p><div class="niveau-neufs">${neufs.map((t) => `<span>${sprite(S.decor[t], neufs.length > 3 ? 56 : 84)}<b>${DECORS[t].nom}</b></span>`).join('')}</div>` : '<p>Votre archipel est de plus en plus beau. Voici un petit cadeau !</p>'}`,
+      ${neufs.length ? `<p>${batiment ? 'Et du nouveau dans « Construire »' : neufs.length > 1 ? 'Et de nouvelles décorations, à poser quand vous voulez' : 'Et une nouvelle décoration, à poser quand vous voulez'} :</p>${nouveautes(neufs)}` : '<p>Votre archipel est de plus en plus beau. Voici un petit cadeau !</p>'}`,
     boutons: [...(neufs.length ? [{ id: 'voir', texte: 'La voir', classe: 'orange' }] : []), { id: 'ok', texte: 'Merci !', classe: 'vert' }].map((b) => (b.id === 'voir' && neufs.length > 1 ? { ...b, texte: 'Les voir' } : b)),
   });
   majHud();
-  if (r === 'voir' && scene) return ouvrirBoutique({ onglet: 'decors', montrer: neufs[neufs.length - 1] });
+  if (r === 'voir') await voirNouveaute(neufs);
+  return true;
 }
 
 // ---------- L'interface (HUD) ----------
@@ -730,6 +743,7 @@ function montrerPapillon() {
   const a = vie.entites.find((x) => x.espece);
   if (!a || !papillonsRestants(E)) return dire('Vous avez vu tous les papillons du jour. D’autres viendront demain matin !');
   const c = centreCase(E.iles[a.n], a.n, 0, 0);
+  deselectionner();
   E.active = a.n;
   volerVers({ x: c.x + a.x - 0.5, y: c.y + a.y - 0.5, z: Math.max(cam.z, 64) }, 800);
   dire('Le voilà ! Touchez-le pour le regarder de près.');
@@ -889,14 +903,23 @@ function gainsDeplacement(n, de) {
   }
   return gains;
 }
-/** La meilleure case : la plus belle, puis la plus proche du centre de l'écran. */
-function meilleureDe(n, gains, preferee = null) {
+/** Chemins, haies, rails… : la case qui prolonge ce qui est déjà posé, bout à bout, plutôt que des morceaux épars. */
+function prolonge(ile, k, type) {
+  const genre = DECORS[type]?.raccord, [x, y] = coord(k), lie = ([a, b]) => DECORS[ile.cases[cle(a, b)]?.type]?.raccord === genre;
+  if (!genre) return 0;
+  const liens = voisinsDe(x, y).filter(lie);
+  if (liens.length !== 1) return liens.length ? 4 : 0;
+  const [[a, b]] = liens;
+  return 24 + (lie([2 * a - x, 2 * b - y]) ? 3 : 0) - (voisinsDe(a, b).filter(lie).length > 1 ? 8 : 0);
+}
+/** La meilleure case : la plus belle (ou celle qui prolonge le chemin), puis la plus proche du centre de l'écran. */
+function meilleureDe(n, gains, preferee = null, type = null) {
   if (preferee && gains.has(preferee)) return preferee;
   const centre = versMonde(cam, cam.l / 2, cam.h / 2), ile = E.iles[n];
   let mieux = null, score = -Infinity;
   for (const [k, g] of gains) {
     const c = centreCase(ile, n, ...coord(k));
-    const s = g * 10 - Math.hypot(c.x - centre.x, c.y - centre.y);
+    const s = (g + prolonge(ile, k, type)) * 10 - Math.hypot(c.x - centre.x, c.y - centre.y);
     if (s > score) { score = s; mieux = k; }
   }
   return mieux;
@@ -925,7 +948,14 @@ function sortirModePose(dejaRetire = false) {
   scene.classList.remove('en-pose');
   $('#ile-bandeau', scene).hidden = true;
   $('#ile-valider', scene).hidden = true;
-  if (!dejaRetire) setTimeout(() => { if (scene) suivreRose(); }, 1200);
+  if (ui.aAnnoncer) setTimeout(annoncerAttente, 500);
+  else if (!dejaRetire) setTimeout(() => { if (scene) suivreRose(); }, 1200);
+}
+/** Ce qui s'est débloqué pendant la pose s'annonce une fois le geste fini. */
+async function annoncerAttente() {
+  if (!scene || !ui.aAnnoncer || ui.mode !== 'libre' || ui.fenetre || ui.visite) return; // sinon, au prochain battement (tic)
+  await annoncerDeblocages(ui.aAnnoncer);
+  if (scene) suivreRose();
 }
 function majValider() {
   const ok = ui.mode === 'agrandir' ? Boolean(ui.agrandirChoix) : ui.pose && ui.pose.gains.has(ui.pose.cle);
@@ -948,9 +978,20 @@ async function commencerPose(genre, type, cible = null) {
   if (!gains.size) {
     for (let m = 0; m < ouvertes() && !gains.size; m++) { gains = gainsPour(m, type); if (gains.size) n = m; }
   }
-  if (!gains.size) return dire(BATIMENTS[type]?.cote ? 'Le port se construit au bord de l’île : il n’y a plus de place libre.' : DECORS[type]?.sur ? 'Il faut d’abord un étang : touchez une case d’herbe, puis « Creuser ».' : 'Plus de place libre : abattez une forêt, comblez un étang ou agrandissez l’île.');
+  if (!gains.size) return DECORS[type]?.sur ? dire('Il faut d’abord un étang : touchez une case d’herbe, puis « Creuser ».') : plusDePlace(BATIMENTS[type]?.cote);
   const meilleur = Math.max(...gains.values());
-  entrerModePose({ genre, type, n, gains, meilleur, cle: meilleureDe(n, gains, cible?.cle), image: imageType(type) });
+  entrerModePose({ genre, type, n, gains, meilleur, cle: meilleureDe(n, gains, cible?.cle, type), image: imageType(type) });
+}
+
+/** Tout est occupé : on dit comment faire de la place, avec le bouton qui y mène. */
+async function plusDePlace(cote) {
+  const r = await fenetre({
+    titre: 'Il n’y a plus de place', large: 'moyen',
+    corps: `<p>${cote ? 'Le port se construit au bord de l’île, et le rivage est complet.' : 'Toutes les cases sont prises.'} Vous pouvez :</p>
+      <ul class="astuces"><li><b>agrandir l’île</b>, case par case ;</li><li>toucher une forêt, un rocher ou un étang, pour <b>libérer sa case</b> ;</li><li>toucher une décoration, puis <b>« Retirer »</b> : son prix vous est rendu.</li></ul>`,
+    boutons: [{ id: 'fermer', texte: 'D’accord' }, { id: 'agrandir', texte: 'Agrandir l’île', classe: 'vert' }],
+  });
+  if (r === 'agrandir' && scene) commencerAgrandir();
 }
 
 function commencerDeplacement(n, k) {
@@ -967,7 +1008,7 @@ function toucherEnPose(sous) {
     if (p.genre === 'deplacer') return dire('On déplace sur la même île.');
     const gains = gainsPour(sous.n, p.type);
     if (!gains.size) return dire('Plus de place sur cette île.');
-    Object.assign(p, { n: sous.n, gains, meilleur: Math.max(...gains.values()), cle: meilleureDe(sous.n, gains, sous.cle) });
+    Object.assign(p, { n: sous.n, gains, meilleur: Math.max(...gains.values()), cle: meilleureDe(sous.n, gains, sous.cle, p.type) });
     E.active = sous.n;
     majRuban();
     return majValider();
@@ -1018,7 +1059,7 @@ async function confirmerPose() {
     // on garde la décoration en main si l'on peut en poser une autre
     const gains = gainsPour(p.n, p.type);
     if (estDebloque(E, p.type) && peutPayer(E, solde(), coutDe('decorer', p.type)) && gains.size) {
-      Object.assign(p, { gains, meilleur: Math.max(...gains.values()), cle: meilleureDe(p.n, gains) });
+      Object.assign(p, { gains, meilleur: Math.max(...gains.values()), cle: meilleureDe(p.n, gains, null, p.type) });
       majValider();
       dire(`+${r.gain} de beauté ! Vous pouvez en poser une autre, ou toucher ✗.`);
     } else {
@@ -1067,6 +1108,7 @@ function finirAgrandir(dejaRetire = false) {
   $('#ile-bandeau', scene).hidden = true;
   $('#ile-terminer', scene).hidden = true;
   $('#ile-valider', scene).hidden = true;
+  if (ui.aAnnoncer) setTimeout(annoncerAttente, 500);
 }
 /** Une case à vendre : on la choisit (elle s'éclaire, avec son prix), puis on confirme avec ✓ ou en la touchant encore. */
 function toucherEnAgrandissant(sous) {
@@ -1656,9 +1698,10 @@ function allerJouer(adresse) {
 }
 
 function fenetreJouer() {
+  const a = attentes(E), bas = (id, texte, fort) => `${etiquettes(a[id])}${a[id] && !fort ? '' : `<small>${texte}</small>`}`;
   const cartes = [
-    `<button class="jeu" data-aller="niveaux"><span class="jeu-ic aventure">${ICONE.etoile}</span><span><b>Aventure</b><small>La route des jours</small></span></button>`,
-    ...JEUX.filter((j) => !j.bientot).map((j) => `<button class="jeu" data-aller="${j.id}"><span class="jeu-ic">${j.icone}</span><span><b>${j.nom}</b><small>${j.resume?.() || j.description || ''}</small></span></button>`),
+    `<button class="jeu" data-aller="niveaux"><span class="jeu-ic aventure">${ICONE.etoile}</span><span><b>Aventure</b>${bas('niveaux', 'La route des jours')}</span></button>`,
+    ...JEUX.filter((j) => !j.bientot).map((j) => `<button class="jeu" data-aller="${j.id}"><span class="jeu-ic">${j.icone}</span><span><b>${j.nom}</b>${bas(j.id, j.resume?.() || j.description || '', j.resume?.())}</span></button>`),
   ].join('');
   const fond = $('#ile-fenetre', scene);
   const surClic = (e) => {
@@ -1949,6 +1992,7 @@ function changerIle(sens) {
 /** Au retour d'une partie : les étoiles gagnées arrivent sur l'île. */
 function accueillir() {
   const gagnees = modeDev() || E.soldeVu === undefined ? 0 : solde() - E.soldeVu;
+  if (E.niveauVu !== undefined && niveauIle(E) > E.niveauVu) ui.aAnnoncer ??= deblocages(); // un niveau passé juste avant de partir : son cadeau attend
   if (!E.rose) {
     const nouvelle = !E.tuto && !beauteTotale(E);
     E.rose = E.tuto = true;
@@ -2075,6 +2119,7 @@ export default {
         vibrer(60);
         return true;
       },
+      revenirIle: () => volerVers(cameraPourIle(E.active), 900),
       regarderPhare: () => volerVers({ x: ROCHER.x + 2, y: ROCHER.y - 0.2, z: Math.max(cam.z, Math.min(76, cam.h / 5.2)) }, 900),
     });
     fetes = creerCalendrier({

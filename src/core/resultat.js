@@ -7,6 +7,9 @@ import { confettis, etincelles } from './fete.js';
 
 let fond = null;
 
+/** « Mission accomplie : … : +2 ★ » */
+export const texteBonus = ({ texte, etoiles }) => typo(`${texte}${etoiles ? `${texte.endsWith('!') ? '' : ' :'} +${etoiles}\u00a0★` : ''}`);
+
 const ETOILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.9 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z"/></svg>';
 
 function fermer() {
@@ -34,7 +37,7 @@ export function afficherResultat({ titre, texte, etoiles, etoilesNiveau = null, 
   const allumees = etoilesNiveau !== null ? etoilesNiveau : etoiles;
   fond.innerHTML = `
     <div class="sheet-box result-box ${gagne ? 'win' : ''}" role="dialog" aria-modal="true" aria-labelledby="res-title">
-      <div class="res-stars" aria-label="${allumees} étoile${allumees > 1 ? 's' : ''}">
+      <div class="res-stars ${nb > 4 ? 'petites' : ''}" aria-label="${allumees} étoile${allumees > 1 ? 's' : ''}">
         ${Array.from({ length: nb }, (_, i) => `<span class="res-star ${i < allumees ? 'on' : ''}">${ETOILE}</span>`).join('')}
       </div>
       <h3 id="res-title"></h3>
@@ -50,7 +53,7 @@ export function afficherResultat({ titre, texte, etoiles, etoilesNiveau = null, 
   fond.querySelector('h3').textContent = typo(titre);
   fond.querySelector('.res-text').textContent = typo(texte);
   fond.querySelectorAll('.res-bonus li').forEach((li, i) => {
-    li.textContent = `${bonus[i].texte}${bonus[i].etoiles ? ` : +${bonus[i].etoiles} ★` : ''}`;
+    li.textContent = texteBonus(bonus[i]);
   });
   fond.querySelectorAll('.sheet-actions .btn').forEach((b) => {
     b.textContent = boutons[Number(b.dataset.i)].texte;

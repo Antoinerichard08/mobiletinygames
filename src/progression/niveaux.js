@@ -6,6 +6,7 @@
 // rejouent à volonté, et rien ne se perd si l'on s'absente. Les autres jours sont fermés, même en mode développeur.
 import { lire, ecrire } from '../core/stockage.js';
 import { ajouterPieces } from '../core/pieces.js';
+import { etoilesPartie } from '../core/etoiles.js';
 
 /** Un thème (un décor) tous les 10 jours. */
 export const PAR_THEME = 10;
@@ -59,11 +60,14 @@ export const THEMES = [
 export const JOURS_PREVUS = 365;
 export const themeDuJour = (n) => THEMES[Math.floor((n - 1) / PAR_THEME) % THEMES.length];
 
-// Le premier thème garde les 4 jeux d'origine (les jours déjà joués ne changent pas) ;
-// les bulles rejoignent le cycle à partir du deuxième.
+// Le premier thème garde les 4 jeux d'origine (les jours déjà joués ne changent pas) ; les bulles rejoignent le cycle
+// au deuxième, Memory et Mahjong au troisième : tous les jeux se croisent sur la route.
 const ORDRE_JEUX = ['sudoku', 'solitaire', 'dames', 'backgammon'];
 const ORDRE_JEUX_2 = ['sudoku', 'bulles', 'solitaire', 'dames', 'backgammon'];
-const NOMS_JEUX = { sudoku: 'Sudoku', solitaire: 'Solitaire', dames: 'Dames', backgammon: 'Backgammon', bulles: 'Bulles' };
+const ORDRE_JEUX_3 = ['sudoku', 'bulles', 'memory', 'solitaire', 'dames', 'mahjong', 'backgammon'];
+const NOMS_JEUX = { sudoku: 'Sudoku', solitaire: 'Solitaire', dames: 'Dames', backgammon: 'Backgammon', bulles: 'Bulles', mahjong: 'Mahjong', memory: 'Memory' };
+/** Memory : autant d'essais au plus pour l'étoile bonus (à peu près 2 fois et demie le nombre de paires). */
+const ESSAIS_MEMORY = { facile: 18, moyen: 28, difficile: 44 };
 const NOMS_DIFF = { facile: 'facile', moyen: 'moyen', difficile: 'difficile' };
 
 function difficulte(c, k) {
@@ -80,7 +84,7 @@ export function niveau(n) {
   n = Math.max(1, Math.floor(n) || 1);
   const c = Math.floor((n - 1) / PAR_THEME), k = (n - 1) % PAR_THEME;
   const theme = themeDuJour(n);
-  const ordre = c === 0 ? ORDRE_JEUX : ORDRE_JEUX_2;
+  const ordre = [ORDRE_JEUX, ORDRE_JEUX_2][c] || ORDRE_JEUX_3;
   const jeu = ordre[(k + c) % ordre.length];
   const diff = difficulte(c, k);
   const def = { numero: n, id: `n${n}`, theme: theme.id, nomTheme: theme.nom, rang: k, jeu, niveau: diff };
@@ -108,6 +112,18 @@ export function niveau(n) {
     bonus = [
       { texte: 'Sans indice', reussi: (d) => d.indices === 0 },
       { texte: 'Avec 3 étoiles de réussite', reussi: (d) => d.etoiles === 3 },
+    ];
+  } else if (jeu === 'memory') {
+    objectif = `Memory ${NOMS_DIFF[diff]} : retrouver toutes les paires`;
+    bonus = [
+      { texte: `En ${ESSAIS_MEMORY[diff]} essais ou moins`, reussi: (d) => d.essais <= ESSAIS_MEMORY[diff] },
+      { texte: 'Sans coup d’œil', reussi: (d) => d.indices === 0 },
+    ];
+  } else if (jeu === 'mahjong') {
+    objectif = `Mahjong ${NOMS_DIFF[diff]} : vider la table`;
+    bonus = [
+      { texte: 'Sans indice ni rebattre', reussi: (d) => d.indices === 0 },
+      { texte: 'Sans annuler de coup', reussi: (d) => d.annulations === 0 },
     ];
   } else if (jeu === 'dames') {
     def.taille = c >= 3 && k % 2 === 1 ? 10 : 8;
@@ -185,14 +201,15 @@ export function ouvrirDemain() {
 /**
  * Enregistre le résultat d'une partie jouée sur le jour `def`.
  * @returns {{ etoilesNiveau, etoilesGagnees, nouveau, cadeau, titre, texte }}
- *   etoilesGagnees : étoiles ajoutées à la tirelire (amélioration du record + cadeaux + encouragement)
+ *   etoilesGagnees : étoiles ajoutées à la tirelire (une partie comme une autre, + les objectifs bonus réussis pour la
+ *   première fois, + les cadeaux) ; rejouer un jour rapporte donc toujours autant qu'une partie libre
  */
 export function enregistrer(def, resultat, aujourdhui = jourDe()) {
   const e = etat(aujourdhui);
   const avant = e.etoiles[def.numero] || 0;
   const obtenues = etoilesObtenues(def, resultat);
   const nouveau = avant === 0 && obtenues > 0;
-  let gain = Math.max(0, obtenues - avant);
+  let gain = etoilesPartie({ ...resultat, jeu: def.jeu, difficulte: def.niveau, details: { longueur: def.longueur } }) + Math.max(0, obtenues - Math.max(avant, 1));
   let cadeau = 0;
   if (nouveau) {
     e.gagneLe = aujourdhui;
@@ -200,7 +217,6 @@ export function enregistrer(def, resultat, aujourdhui = jourDe()) {
     gain += cadeau;
     if (def.pieces) ajouterPieces(def.pieces, 'aventure');
   }
-  if (!resultat.gagne) gain = 1; // une étoile d'encouragement quand on va au bout
   if (obtenues > avant) e.etoiles[def.numero] = obtenues;
   e.derniere = nouveau || obtenues > avant ? { numero: def.numero, avant, apres: obtenues, nouveau } : null;
   sauver(e);

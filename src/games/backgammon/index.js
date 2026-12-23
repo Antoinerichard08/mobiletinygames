@@ -593,7 +593,7 @@ async function finManche(g) {
     defi: options.defi,
     titre: gagne ? 'Bravo, match gagné !' : 'L’ordinateur gagne le match',
     texte: `${qui} la dernière manche : ${detail} Score final : vous ${B.score[BLANC]}, ordinateur ${B.score[NOIR]}.`,
-    details: { points, scoreJoueur: B.score[BLANC], scoreOrdi: B.score[NOIR], indices: B.indices, annulations: B.annulations, gammon: points >= 2 && gagne },
+    details: { points, longueur: B.longueur, scoreJoueur: B.score[BLANC], scoreOrdi: B.score[NOIR], indices: B.indices, annulations: B.annulations, gammon: points >= 2 && gagne },
   }) : null;
   dessiner();
   const monJeton = jeton;

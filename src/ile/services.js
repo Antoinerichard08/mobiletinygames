@@ -2,7 +2,7 @@
 // demain, d'autres voisins auront d'autres idées. Sans dépendance au navigateur (testé avec Node) ; l'écran est dans journee.js.
 // État : e.services = { jour, liste: [{ t, qui, …, base, fait }], faits (en tout), parties: { jeu: finies } }.
 import { aleaGraine } from '../core/outils.js';
-import { BATIMENTS, DECORS, RESSOURCES, cle, coord, estDebloque, ilesOuvertes, niveauIle, peutPoser, trouver, voisinsDe } from './regles.js';
+import { BATIMENTS, DECORS, RESSOURCES, cle, coord, estDebloque, ilesOuvertes, niveauIle, peutPoser, quantite, trouver, voisinsDe } from './regles.js';
 import { ESPECES, graines, graineDuJour, jourCle, papillonsRestants } from './nature.js';
 import { JEUX_CAMPAGNE } from './campagne.js';
 
@@ -14,7 +14,7 @@ export const VOISINS = [
 export const SERVICES_PAR_JOUR = 2;
 /** Tous les cinq services : un petit paquet de pièces de puzzle. */
 export const TOUS_LES = 5, PAQUET = 3;
-const ETOILES = { donner: 4, decor: 6, pecher: 5, cueillir: 5, papillon: 4, jouer: 4 };
+const ETOILES = { donner: 3, decor: 5, pecher: 3, cueillir: 3, papillon: 2, jouer: 4 };
 
 const DONS = {
   bois: [[1, 'Ma cabane prend l’eau. Auriez-vous $n de bois pour le toit ?'], [0, 'Il me faudrait $n de bois pour réparer mon banc.']],
@@ -96,7 +96,7 @@ export function texteService(x) {
 }
 /** Le but, en trois mots. */
 export function butService(x) {
-  if (x.t === 'donner') return `Donner ${x.n} de ${x.res === 'ble' ? 'blé' : x.res}`;
+  if (x.t === 'donner') return `Donner ${quantite(x.n, x.res)}`;
   if (x.t === 'decor') return `Poser : ${DECORS[x.decor].nom}, à côté de : ${BATIMENTS[x.bat].nom}`;
   if (x.t === 'pecher') return `Pêcher ${x.n} poisson${s(x.n)}`;
   if (x.t === 'cueillir') return x.genre === 'fleur' ? `Cueillir ${x.n} fleur${s(x.n)}` : `Récolter ${x.n} légume${s(x.n)}`;

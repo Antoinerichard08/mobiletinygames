@@ -4,12 +4,12 @@
 //    pas d'indice. On fait glisser une pièce, ou on la touche puis on touche sa place.
 // 3. Le tableau terminé rejoint la bibliothèque (elle marche sans réseau) ; un nouveau puzzle le remplace.
 // Règles : moteur.js · images : images.js · tableaux : data/catalogue-puzzles.json.
-import { $, $$, chargerStyle, pluriel } from '../../core/outils.js';
+import { $, $$, chargerStyle, pluriel, typo } from '../../core/outils.js';
 import { lire, ecrire } from '../../core/stockage.js';
-import { demander } from '../../core/dialogue.js';
-import { soldePieces, depenserPieces } from '../../core/pieces.js';
+import { soldePieces, totalPieces, ajouterPieces, depenserPieces } from '../../core/pieces.js';
 import { modeDev } from '../../core/config.js';
-import { noterPuzzleTermine } from '../../ile/journal.js';
+import { conclure } from '../../core/partie.js';
+import { revenir } from '../../core/navigation.js';
 import { retourFerme } from '../../core/retour.js';
 import { animer, pop, secouer, mouvementReduit, apparaitre, COURBE_REBOND } from '../../core/mouvement.js';
 import { son, vibrer } from '../../core/ambiance.js';
@@ -28,6 +28,7 @@ let etat = null;
 let vue = 'accueil';
 let urls = new Map(); // id → adresse locale de l'image nette (objet Blob)
 let surRedim = null;
+let bienvenue = false; // la toute première visite : douze pièces offertes
 let assemblage = null; // l'assemblage en cours (voir ouvrirAssemblage)
 
 const sauver = () => ecrire(cleEtat(), etat);
@@ -42,6 +43,8 @@ async function charger() {
   if (!etat || !etat.emplacements) etat = etatNeuf(catalogue);
   etat.assemblages ||= {};
   for (const e of etat.emplacements) if (!tableau(e.id)) e.id = catalogue.images.find((t) => t.taille === e.taille)?.id || catalogue.images[0].id;
+  bienvenue = !modeDev() && !totalPieces() && !etat.termines.length;
+  if (bienvenue) ajouterPieces(TAILLES.petit, 'bienvenue'); // de quoi finir un premier petit tableau
   sauver();
 }
 
@@ -55,13 +58,19 @@ async function urlNette(entree, telecharger = true) {
   return url;
 }
 
-const dire = (html) => { const el = $('#pz-message', racine); if (el) { el.innerHTML = html || ''; el.hidden = !html; } };
+const dire = (html) => { const el = $('#pz-message', racine); if (el) { el.innerHTML = typo(html || ''); el.hidden = !html; } };
 
 // ---------- 1. Les cinq puzzles ----------
 
+/** « Placer 12 » : tout ce qu'on peut mettre d'un coup. */
+const texteTout = (e) => {
+  const n = Math.min(manquantes(e), modeDev() ? Infinity : soldePieces());
+  return n ? `Placer\u00a0${n}` : 'Placer';
+};
+
 function carte(e, i) {
   const t = tableau(e.id), total = TAILLES[e.taille], part = e.investies / total, ok = pret(e);
-  const solde = soldePieces(), manque = manquantes(e);
+  const solde = soldePieces();
   const flou = Math.round(14 * (1 - part) + 3);
   return `<article class="pz-carte ${ok ? 'pret' : ''}" data-i="${i}">
     <div class="pz-image" style="aspect-ratio:${t.largeur} / ${t.hauteur}; --flou:${flou}px">
@@ -77,11 +86,18 @@ function carte(e, i) {
     <div class="pz-actions">
       ${ok
         ? '<button class="btn primary pz-assembler" data-action="assembler">Assembler</button>'
-        : `<button class="btn" data-action="une" ${solde < 1 ? 'disabled' : ''}>${icone(22)} +1</button>
-           <button class="btn primary" data-action="tout" ${solde < 1 ? 'disabled' : ''}>Placer ${Math.max(1, Math.min(manque, modeDev() ? manque : solde))}</button>`}
+        : `<button class="btn" data-action="une" ${solde < 1 ? 'disabled' : ''} aria-label="Placer une seule pièce">+1</button>
+           <button class="btn primary" data-action="tout" ${solde < 1 ? 'disabled' : ''}>${texteTout(e)}</button>`}
     </div>
     <p class="pz-reseau" hidden>Connectez-vous à internet pour recevoir ce tableau. Rien n’est perdu.</p>
   </article>`;
+}
+
+/** En haut de l'écran : quoi faire, ou d'où viendront les prochaines pièces. */
+function aide() {
+  if (bienvenue) return `<p class="pz-aide offre"><b>Un cadeau pour commencer\u00a0: ${TAILLES.petit}\u00a0pièces\u00a0!</b> C’est assez pour un petit tableau. Choisissez-en un, puis «\u00a0Placer\u00a0${TAILLES.petit}\u00a0».</p>`;
+  if (!modeDev() && soldePieces() < 1 && !etat.emplacements.some(pret)) return `<div class="pz-aide vide"><p><b>Plus de pièces pour l’instant.</b> L’Atelier du puzzle, sur votre île, en fabrique même quand l’appli est fermée.</p><button class="btn primary" id="pz-ile">Mon île</button></div>`;
+  return '<p class="pz-aide">Placez vos pièces sur le tableau de votre choix. Quand il les a toutes, assemblez-le\u00a0: le tableau se révèle\u00a0!</p>';
 }
 
 function dessinerAccueil() {
@@ -93,14 +109,15 @@ function dessinerAccueil() {
         <span class="pz-solde" aria-label="${soldeTexte()} pièces de puzzle">${icone(30)}<b>${soldeTexte()}</b> pièces</span>
         <button class="btn" id="pz-biblio">Bibliothèque${tous ? ` (${tous})` : ''}</button>
       </div>
-      <p class="pz-aide">Placez vos pièces sur le tableau de votre choix. Quand il les a toutes, assemblez-le\u00a0: le tableau se révèle\u00a0!</p>
+      ${aide()}
       <p class="status pz-message" id="pz-message" aria-live="polite" hidden></p>
       <div class="pz-cartes">${etat.emplacements.map(carte).join('')}</div>
-      <p class="pz-note">Les pièces se fabriquent à l’<b>Atelier du puzzle</b>, sur votre île. Chaque partie gagnée et chaque mission le font avancer, et l’Aventure en offre tous les 10 jours.</p>
+      <p class="pz-note">Les pièces se fabriquent à l’<b>Atelier du puzzle</b>, sur votre île (dès 15 de beauté). Chaque partie gagnée et chaque mission le font avancer. L’Aventure, les voisins et le musée en offrent aussi.</p>
       <p class="pz-note petit">Seules les images des tableaux sont téléchargées, depuis le site de l’appli, sans identifiant ni envoi de données. Une fois reçues, elles restent sur ce téléphone.</p>
     </div>`;
   $$('.pz-carte', racine).forEach((el, n) => apparaitre(el, { delai: 40 + n * 50 }));
   $('#pz-biblio', racine).addEventListener('click', dessinerBibliotheque);
+  racine.onclick = (ev) => { if (ev.target.closest('#pz-ile')) revenir('ile'); }; // l'encart se redessine à chaque pièce placée
   $('.pz-cartes', racine).addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-action]');
     if (!b || b.disabled) return;
@@ -131,19 +148,21 @@ function placer(i, combien) {
   if (voulu < 1) return dire('Plus de pièces pour l’instant : votre Atelier en fabrique, même appli fermée.');
   if (!depenserPieces(voulu)) return;
   investir(etat, i, voulu);
+  bienvenue = false;
   sauver();
   const el = $(`.pz-carte[data-i="${i}"]`, racine);
   el.outerHTML = carte(e, i);
   const neuf = $(`.pz-carte[data-i="${i}"]`, racine);
   pop($('.pz-barre', neuf), 1.06);
   $('.pz-solde b', racine).textContent = soldeTexte();
+  $('.pz-aide', racine).outerHTML = aide();
   $$('.pz-carte', racine).forEach((c) => {
     // le nombre de pièces disponibles a changé : on met à jour les boutons des autres cartes (sans les redessiner)
     const j = Number(c.dataset.i), ej = etat.emplacements[j];
     if (j === i || pret(ej)) return;
     c.querySelectorAll('[data-action]').forEach((b) => { b.disabled = soldePieces() < 1; });
     const tout = $('[data-action="tout"]', c);
-    if (tout) tout.textContent = `Placer ${Math.max(1, Math.min(manquantes(ej), modeDev() ? manquantes(ej) : soldePieces()))}`;
+    if (tout) tout.textContent = texteTout(ej);
   });
   etat.emplacements.forEach((x, j) => montrerNette(j, x.investies > 0));
   dire(pret(e)
@@ -328,7 +347,7 @@ function placerPiece(el, k, depuis = null) {
     $('#pz-annuler', racine).disabled = true;
     terminer(etat, a.i, catalogue);
     sauver();
-    noterPuzzleTermine();
+    a.montrer = conclureTableau(a);
     son.victoire();
     vibrer('fete');
     setTimeout(() => finir(a), mouvementReduit() ? 0 : 350);
@@ -443,6 +462,16 @@ function choisir(el, k) {
   dire('Touchez maintenant sa place sur le tableau.');
 }
 
+/** Un tableau terminé compte comme une partie gagnée : des étoiles, du savoir, les missions, les demandes de Rose. */
+function conclureTableau(a) {
+  return conclure({
+    jeu: 'puzzle', gagne: true, difficulte: { petit: 'facile', moyen: 'moyen', grand: 'difficile' }[a.e.taille],
+    titre: 'Le tableau est terminé !', texte: `« ${a.t.titre} », ${a.t.artiste}, ${a.t.date}. Il rejoint votre bibliothèque, et un nouveau puzzle prend sa place.`,
+    details: { taille: a.e.taille, indices: 0 },
+    boutons: [{ action: 'bibliotheque', texte: 'Voir la bibliothèque', principal: true }, { action: 'fermer', texte: 'Retour aux puzzles' }],
+  });
+}
+
 async function finir(a) {
   if (assemblage !== a || !racine) return; // on a déjà quitté l'assemblage
   // le tableau se révèle : les découpes s'effacent
@@ -455,14 +484,10 @@ async function finir(a) {
   await animer(revele, [{ opacity: 0, filter: 'brightness(1.4)' }, { opacity: 1, filter: 'brightness(1)' }], { duration: 1200, fill: 'forwards' });
   if (assemblage !== a || !racine) return;
   $$('.pz-piece', plateau).forEach((p) => p.remove());
-  const choix = await demander({
-    titre: 'Bravo, le tableau est terminé !',
-    texte: `« ${a.t.titre} », ${a.t.artiste}, ${a.t.date}.\nIl rejoint votre bibliothèque. Un nouveau puzzle vous attend à sa place.`,
-    oui: 'Voir la bibliothèque', non: 'Retour aux puzzles',
-  });
+  const choix = await a.montrer();
   if (assemblage !== a || !racine) return;
   assemblage = null;
-  if (choix) dessinerBibliotheque(); else dessinerAccueil();
+  if (choix === 'bibliotheque') dessinerBibliotheque(); else dessinerAccueil();
 }
 
 // ---------- 3. La bibliothèque ----------

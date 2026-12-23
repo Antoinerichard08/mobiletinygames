@@ -8,7 +8,7 @@ import {
 } from '../src/ile/regles.js';
 import { CHAPITRES, buts, pret, changerJeu, donner, terminerChapitre, noterPartie, etapePhare } from '../src/ile/campagne.js';
 import { masqueCoins, tuileCoins, masqueVoisins, tuileVoisins, pavage, plusGrandGroupe, CADRE_MASQUE } from '../src/ile/raccords.js';
-import { analyseCampagne, noterPuzzleTermine } from '../src/ile/journal.js';
+import { analyseCampagne } from '../src/ile/journal.js';
 import { imageCase, imageType, morceaux } from '../src/ile/peintre.js';
 import { conseil } from '../src/ile/conseil.js';
 import { saisonDuJour, saisonDe, nuit } from '../src/ile/saisons.js';
@@ -154,8 +154,8 @@ test('journal : une partie finie ailleurs compte pour Rose et fait avancer les c
   const lignes = analyseCampagne({ jeu: 'dames', gagne: true, defi: { numero: 3 } }, [{ genre: 'mission' }], T0, '2027-01-01');
   assert.ok(lignes.some((l) => l.genre === 'chantier'));
   assert.ok(lignes.some((l) => l.genre === 'campagne' && /accomplie/.test(l.texte)));
-  noterPuzzleTermine(T0, '2027-01-01');
-  assert.deepEqual(lire('ile', null).campagne.compteurs, { parties: 1, 'gagner:dames': 1, victoires: 1, aventure: 1, missions: 1, jours: 1, puzzles: 1 });
+  analyseCampagne({ jeu: 'puzzle', gagne: true, details: { taille: 'petit' } }, [], T0, '2027-01-01');
+  assert.deepEqual(lire('ile', null).campagne.compteurs, { parties: 2, 'gagner:dames': 1, 'gagner:puzzle': 1, victoires: 2, aventure: 1, missions: 1, jours: 1, puzzles: 1 });
 });
 
 test('niveau de l’île : un cadeau par niveau, une seule fois', () => {

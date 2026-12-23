@@ -2,7 +2,7 @@
 // Chaque donne peut se terminer, et l'on ne perd jamais : quand plus rien ne va ensemble, on rebat les tuiles.
 import { $, $$, chargerStyle, typo } from '../../core/outils.js';
 import { lire, ecrire } from '../../core/stockage.js';
-import { confirmer } from '../../core/dialogue.js';
+import { confirmer, demander } from '../../core/dialogue.js';
 import { conclure } from '../../core/partie.js';
 import { revenir } from '../../core/navigation.js';
 import { animer, attendre, mouvementReduit, pop, secouer } from '../../core/mouvement.js';
@@ -20,16 +20,18 @@ const CLE = 'mahjong';
 
 let D = null; // { niveau, ...état du moteur, duree, indices, melanges, annulations, fini }
 let racine = null;
+let options = {}; // { defi } quand la partie vient de la route
 let choisie = -1;
 let conseillees = [];
 let finGlisse = null;
 const chrono = creerChrono();
 
-const niveauPrefere = () => { const n = lire(CLE, null)?.niveau; return Object.hasOwn(NIVEAUX, n ?? '') ? n : 'facile'; };
+const cleSauvegarde = () => (options.defi ? `mahjong.defi.${options.defi.id}` : CLE);
+const niveauPrefere = () => { if (options.defi) return options.defi.niveau; const n = lire(CLE, null)?.niveau; return Object.hasOwn(NIVEAUX, n ?? '') ? n : 'facile'; };
 const enCours = () => Boolean(D) && !D.fini && restantes(D) < D.total;
 
 function charger() {
-  const s = lire(CLE, null);
+  const s = lire(cleSauvegarde(), null);
   D = estValide(s, MOTIFS.length) ? s : null;
   if (!D) return;
   for (const k of ['indices', 'melanges', 'annulations', 'duree']) D[k] ||= 0;
@@ -38,7 +40,7 @@ function charger() {
 function sauver() {
   if (!D) return;
   if (!D.fini && racine) D.duree = chrono.valeur();
-  ecrire(CLE, D);
+  ecrire(cleSauvegarde(), D);
 }
 
 function nouvelle(niveau = D?.niveau || niveauPrefere()) {
@@ -95,7 +97,7 @@ function dessiner(message = '', bouton = null) {
   }
   const reste = restantes(D), possibles = D.fini ? 0 : paires(D.places, D.motifs).length;
   const sous = document.getElementById('sous-titre');
-  if (sous) sous.textContent = `${FORMES[D.forme].nom} · ${D.total} tuiles`;
+  if (sous) sous.textContent = options.defi ? `Jour ${options.defi.numero} · ${NIVEAUX[D.niveau].nom}` : `${FORMES[D.forme].nom} · ${D.total} tuiles`;
   $('#mj-reste', racine).textContent = reste;
   $('#mj-possibles', racine).textContent = possibles;
   $('#mj-jauge', racine).style.width = `${100 - (reste / D.total) * 100}%`;
@@ -202,7 +204,7 @@ async function melangerTuiles() {
 function conclurePartie() {
   const seule = !D.indices && !D.melanges, record = seule ? noterRecord(`mahjong.${D.forme}`, D.duree) : null;
   return conclure({
-    jeu: 'mahjong', gagne: true, difficulte: D.niveau, titre: 'Table nette !', texte: `« ${FORMES[D.forme].nom} » : ${D.total} tuiles, toutes retrouvées.`,
+    jeu: 'mahjong', gagne: true, difficulte: D.niveau, defi: options.defi, titre: 'Table nette !', texte: `« ${FORMES[D.forme].nom} » : ${D.total} tuiles, toutes retrouvées.`,
     bilan: [
       { nom: 'Tuiles', valeur: D.total },
       ...(seule ? [] : [{ nom: 'Coups de pouce', valeur: D.indices + D.melanges }]),
@@ -226,15 +228,20 @@ async function finDePartie(montrer, partie) {
   else if (choix === 'carte') revenir('niveaux');
 }
 
-async function changerNiveau(niveau) {
-  if (enCours() && !(await confirmer('La partie en cours sera perdue.', 'Oui, recommencer'))) return;
+async function recommencer(niveau) {
+  if (enCours()) {
+    const ok = options.defi
+      ? await demander({ titre: 'Recommencer ?', texte: 'La partie en cours sera abandonnée.', oui: 'Oui, recommencer', non: 'Non, continuer' })
+      : await confirmer('La partie en cours sera perdue.', 'Oui, recommencer');
+    if (!ok) return;
+  }
   if (racine) nouvelle(niveau);
 }
 
 function menu() {
   const tailles = (n) => { const t = formesDe(n).map((f) => FORMES[f].tuiles); const [a, b] = [Math.min(...t), Math.max(...t)]; return a === b ? `${a} tuiles` : `${a} à ${b} tuiles`; };
   ouvrirMenu('Mahjong', [
-    { type: 'choix', titre: 'Nouvelle partie', valeur: D.niveau, ferme: true, surChoix: changerNiveau, options: Object.entries(NIVEAUX).map(([id, n]) => ({ id, nom: n.nom, detail: tailles(id) })) },
+    options.defi ? { type: 'action', nom: 'Recommencer', icone: 'recommencer', principal: true, surClic: () => recommencer(D.niveau) } : { type: 'choix', titre: 'Nouvelle partie', valeur: D.niveau, ferme: true, surChoix: recommencer, options: Object.entries(NIVEAUX).map(([id, n]) => ({ id, nom: n.nom, detail: tailles(id) })) },
     ...rubriqueAmbiance(),
     { type: 'regles', titre: 'Comment jouer', texte: '<ul><li>Enlevez les tuiles deux par deux : touchez-en deux qui portent le même dessin.</li><li>Une tuile est libre quand rien n’est posé dessus et que son côté gauche ou son côté droit est dégagé. Les tuiles libres sont claires, les autres sont grisées.</li><li>Chaque dessin est là quatre fois. Commencez par les tuiles du haut et par les longues rangées.</li><li>Plus de paire ? « Rebattre » mélange les tuiles qui restent. On ne perd jamais !</li></ul>' },
   ]);
@@ -260,6 +267,7 @@ export default {
   nom: 'Mahjong',
   description: 'Enlevez les tuiles par paires',
   paysage: true,
+  sansBandeau: true, // sur la route : le but est toujours le même, le jour s'écrit sous le titre
   icone: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="12" fill="#A8432F"/><g><rect x="13" y="21" width="22" height="29" rx="4" fill="#3E8A5B"/><rect x="13" y="18" width="22" height="28" rx="4" fill="#FFF7E6"/><circle cx="24" cy="32" r="6" fill="#E2574C"/><circle cx="24" cy="32" r="2.2" fill="#FFF7E6"/><rect x="31" y="17" width="22" height="29" rx="4" fill="#3E8A5B"/><rect x="31" y="14" width="22" height="28" rx="4" fill="#FFFDF6"/><path d="M42 36V22M42 29c-4 0-6-2-6-5 4 0 6 2 6 5zm0 3c4 0 6-2 6-5-4 0-6 2-6 5z" fill="#3E8A5B" stroke="#3E8A5B" stroke-width="1.8" stroke-linejoin="round"/></g></svg>',
   menu,
   resume() {
@@ -267,8 +275,9 @@ export default {
     return estValide(s, MOTIFS.length) && !s.fini && restantes(s) < (s.total || s.places.length) ? `Partie en cours, encore ${restantes(s)} tuiles` : '';
   },
 
-  monter(conteneur) {
+  monter(conteneur, opts = {}) {
     racine = conteneur;
+    options = opts;
     racine.innerHTML = `<div class="mj-corps">
       <div class="mj-tapis"><div class="mj-table" id="mj-table" aria-label="Les tuiles"></div></div>
       <div class="mj-cote">
@@ -301,7 +310,7 @@ export default {
     choisie = -1;
     conseillees = [];
     charger();
-    if (!D || D.fini) { nouvelle(); return; }
+    if (!D || D.fini || (options.defi && D.niveau !== options.defi.niveau)) { nouvelle(niveauPrefere()); return; }
     chrono.demarrer(D.duree);
     construire();
     if (enCours()) dessiner('Votre partie vous attendait.');
