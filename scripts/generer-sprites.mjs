@@ -1,5 +1,5 @@
 // Dessine toutes les planches de l'île (npm run sprites) :
-//   sprites.png      villageois animés, animaux, chantiers, décor (cases de 16 px, 16 colonnes × 11 rangées)
+//   sprites.png      villageois animés, animaux, chantiers, décor (cases de 16 px, 16 colonnes × 12 rangées)
 //   batiments*.png   les bâtiments, leurs cinq niveaux, leurs variantes de toits et leur neige (scripts/pixels/batiments.mjs)
 //   chemin.png, eau.png, haie.png…   les raccords (scripts/pixels/raccords.mjs)
 //   phare.png, rose.png   le grand phare et le portrait de Rose (scripts/pixels/personnages.mjs)
@@ -12,7 +12,7 @@ import { dessinerRaccords } from './pixels/raccords.mjs';
 import { dessinerDecor } from './pixels/decor.mjs';
 import { dessinerPhare, dessinerRose } from './pixels/personnages.mjs';
 
-const planche = new Planche(16, 11);
+const planche = new Planche(16, 12);
 const point = (c, r, x, y, couleur, alpha) => planche.case(c, r).point(x, y, couleur, alpha);
 const motif = (c, r, x, y, lignes, palette) => planche.case(c, r).motif(x, y, lignes, palette);
 const ellipse = (c, r, ...e) => planche.case(c, r).ellipse(...e);
@@ -120,7 +120,7 @@ fleurs(11, 6, ['#e85d5d', '#f2c94c', '#b98ef2'], [[5, 5], [10, 4], [8, 9], [4, 1
 // jeunes plants : trois pousses de pins
 for (const [x, y] of [[3, 7], [10, 5], [7, 10]]) motif(7, 6, x, y, ['.H.', 'bHd', 'bdd', '.f.']);
 
-// ---------- Décor (rangées 7 à 10), outils, pièce de puzzle et buissons ----------
+// ---------- Décor (rangées 7 à 11), outils, pièce de puzzle et buissons ----------
 dessinerDecor(planche);
 // une étoile (récoltes des maisons de jeux)
 motif(7, 10, 2, 2, ['.....OO.....', '.....YO.....', '....YYYO....', 'OYYYYYYYYYOO', '.OYvvYYYYOO.', '..OYvYYYYO..', '..OYYYYYYO..', '.OYYYYYYYOO.', '.OYYOOOYYOO.', 'OYYO....OYOO', 'OOO......OOO']);

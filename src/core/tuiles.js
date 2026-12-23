@@ -17,13 +17,14 @@ export const T = {
 };
 
 /**
- * Planche « assets/ile/sprites.png » (16 × 11 cases, fond transparent), dessinée par scripts/generer-sprites.mjs :
+ * Planche « assets/ile/sprites.png » (16 × 12 cases, fond transparent), dessinée par scripts/generer-sprites.mjs :
  * villageois animés, animaux, chantiers, décor et outils, tous dans la palette de Tiny Islands et sans contour noir.
  */
 export const S = {
   habitant: (variante, image) => [image, variante], // variante 0..4 ; image 0 debout, 1-2 marche, 3-4 travail, 5-6 porte
   mouton: [[0, 5], [1, 5]], poule: [[2, 5], [3, 5]], mouette: [[4, 5], [5, 5]], bouteille: [6, 5], broussailles: [7, 5], piece: [12, 5],
   chat: [[6, 9], [7, 9]], papillon: [[4, 9], [5, 9]], ailes: [[8, 9], [9, 9]],
+  helice: [[10, 11], [11, 11]], fiole: [12, 11], vapeur: [13, 11], train: [14, 11], trainFace: [15, 11],
   chantier: [[0, 6], [1, 6], [2, 6]], souche: [3, 6], gravats: [4, 6], etang: [5, 6], pousse: [7, 6],
   fleurs: [6, 6], fleurs2: [11, 6],
   pins: [[0, 10], [1, 10], [2, 10], [3, 10]], rochers: [[4, 10], [5, 10]], etoile: [7, 10],
@@ -31,6 +32,7 @@ export const S = {
     automne: [0, 7], sapin: [1, 7], arbre: [2, 7], buisson: [3, 7], champignons: [4, 7], ruche: [5, 7], puits: [6, 7], panneau: [7, 7], fleurs: [6, 6],
     banc: [0, 8], lampadaire: [1, 8], rosiers: [2, 8], tulipes: [3, 8], statue: [4, 8], cerisier: [5, 8], topiaire: [6, 8], arche: [7, 8], charrette: [8, 8],
     epouvantail: [9, 8], nenuphars: [10, 8], pont: [11, 8], kiosque: [13, 8], doree: [14, 8], pique: [15, 8],
+    cadran: [0, 11], montgolfiere: [1, 11], telegraphe: [2, 11], reverbere: [3, 11], auto: [4, 11], antenne: [5, 11], panneaux: [6, 11], eolienne: [7, 11], robot: [8, 11], bulle: [9, 11],
     bonhomme: [0, 9], noel: [1, 9], citrouilles: [2, 9], oeufs: [3, 9],
   },
   pontVertical: [12, 8],
@@ -38,21 +40,43 @@ export const S = {
 };
 
 /**
- * Planche « assets/ile/batiments.png » : une rangée de 5 niveaux par bâtiment, en cases de 16 × 32 (le bas de
- * 16 px est la case de l'île, le haut dépasse au nord). hauts : le premier pixel dessiné, niveau par niveau.
+ * Planche « assets/ile/batiments.png » : une rangée par bâtiment, une colonne par niveau (5, 6 ou 8), en cases de 16 × 32 (le bas de
+ * 16 px est la case de l'île, le haut dépasse au nord). hauts : le premier pixel dessiné, niveau par niveau
+ * (« HAUTS=1 npm run sprites » les affiche ; pour le moulin, la place des ailes est comptée).
  */
 export const BATIS = {
-  hameau: { rang: 0, hauts: [16, 16, 16, 11, 10] }, champ: { rang: 1, hauts: [16, 16, 16, 15, 13] }, carriere: { rang: 2, hauts: [16, 16, 16, 9, 9] },
-  maison: { rang: 3, hauts: [16, 16, 16, 13, 9] }, ferme: { rang: 4, hauts: [16, 16, 16, 14, 10] }, atelier: { rang: 5, hauts: [16, 14, 12, 5, 4] },
-  village: { rang: 6, hauts: [16, 16, 16, 16, 6] }, port: { rang: 7, hauts: [16, 16, 16, 7, 4] }, chateau: { rang: 8, hauts: [16, 16, 16, 9, 2] },
-  moulin: { rang: 9, hauts: [13, 11, 9, 7, 5] }, marche: { rang: 10, hauts: [16, 16, 16, 14, 6] }, chapelle: { rang: 11, hauts: [16, 12, 11, 9, 8] },
-  bibliotheque: { rang: 12, hauts: [16, 16, 16, 11, 7] }, salon: { rang: 13, hauts: [16, 16, 11, 11, 3] }, pavillon: { rang: 14, hauts: [16, 16, 12, 9, 6] },
-  fontaine: { rang: 15, hauts: [16, 16, 14, 10, 7] }, club: { rang: 16, hauts: [16, 16, 11, 11, 0] }, theatre: { rang: 17, hauts: [16, 13, 14, 12, 3] },
+  hameau: { rang: 0, hauts: [16, 16, 16, 11, 10, 8, 6, 9] },
+  champ: { rang: 1, hauts: [16, 16, 16, 15, 13, 10, 10, 7] },
+  carriere: { rang: 2, hauts: [16, 16, 16, 9, 9, 11, 10, 8] },
+  maison: { rang: 3, hauts: [16, 16, 16, 13, 9, 7, 4, 2] },
+  ferme: { rang: 4, hauts: [16, 16, 16, 14, 10, 10, 7, 16] },
+  atelier: { rang: 5, hauts: [16, 14, 12, 5, 4] },
+  village: { rang: 6, hauts: [16, 16, 16, 16, 6, 5, 1, 2] },
+  port: { rang: 7, hauts: [16, 16, 16, 7, 4, 6, 1, 3] },
+  chateau: { rang: 8, hauts: [16, 16, 16, 9, 2] },
+  moulin: { rang: 9, hauts: [13, 11, 9, 7, 5, 5, 5, 5] },
+  marche: { rang: 10, hauts: [16, 16, 16, 14, 6] },
+  chapelle: { rang: 11, hauts: [16, 12, 11, 9, 8] },
+  bibliotheque: { rang: 12, hauts: [16, 16, 16, 11, 7] },
+  salon: { rang: 13, hauts: [16, 16, 11, 11, 3] },
+  pavillon: { rang: 14, hauts: [16, 16, 12, 9, 6] },
+  fontaine: { rang: 15, hauts: [16, 16, 14, 10, 7] },
+  club: { rang: 16, hauts: [16, 16, 11, 11, 0] },
+  theatre: { rang: 17, hauts: [16, 13, 14, 12, 3] },
+  academie: { rang: 18, hauts: [16, 13, 6, 7, 2, 6] },
+  forge: { rang: 19, hauts: [16, 16, 13, 10, 7] },
+  serre: { rang: 20, hauts: [16, 16, 16, 16, 9] },
+  gare: { rang: 21, hauts: [16, 16, 12, 13, 3] },
+  manufacture: { rang: 22, hauts: [16, 15, 13, 8, 6] },
+  centrale: { rang: 23, hauts: [16, 13, 11, 10, 1] },
+  cinema: { rang: 24, hauts: [15, 14, 12, 9, 0] },
+  planetarium: { rang: 25, hauts: [16, 16, 12, 10, 8] },
+  fusee: { rang: 26, hauts: [16, 15, 7, 5, 3] },
 };
 
 /** Un bâtiment en HTML, entier, dans un carré de `taille` pixels. */
 export function bati(type, niveau, taille, teinte = '') {
-  const { rang, hauts } = BATIS[type], n = Math.min(5, Math.max(1, niveau)), h = 32 - hauts[n - 1];
+  const { rang, hauts } = BATIS[type], n = Math.min(hauts.length, Math.max(1, niveau)), h = 32 - hauts[n - 1];
   return `<span class="bati-cadre" style="--taille:${taille}px;--h:${h}" aria-hidden="true"><span class="bati ${teinte ? `teinte-${teinte}` : ''}" style="--tc:${n - 1};--tr:${rang}"></span></span>`;
 }
 

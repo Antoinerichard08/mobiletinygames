@@ -6,17 +6,18 @@
 //         | { genre: 'bouton', id }          un bouton de l'écran ('jouer', 'construire')
 //   et, quand le conseil est de bâtir : suggestion { type, n, cle } (la meilleure case).
 import { pret, buts } from './campagne.js';
+import { DECOUVERTES, ere, restantes, empechement, ERES } from './science.js';
 import {
   BATIMENTS, DECORS, ORDRE_BATIMENTS, ORDRE_DECORS, quantite, cle, coord, estDebloque, peutPayer, apercu,
   stock, plafond, produit, batisseursLibres, chantiers, niveauMax, ilesOuvertes, terrainDe,
-  dejaConstruit, verrouNiveau,
+  dejaConstruit, verrouNiveau, trouver,
 } from './regles.js';
 
 const duree = (ms) => {
   const s = Math.max(1, Math.ceil(ms / 1000));
   return s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`;
 };
-const feminin = (nom) => /^(Cabane|Maison|Ferme|Carrière)/.test(nom);
+const feminin = (nom) => /^(Cabane|Maison|Ferme|Carrière|Forge|Serre|Manufacture|Gare|Centrale|Fusée|Bibliothèque|Chapelle|Fontaine)/.test(nom);
 const voyelle = (nom) => /^[aeiouéèâ]/i.test(nom);
 const article = (nom) => `${voyelle(nom) ? 'l’' : feminin(nom) ? 'la ' : 'le '}${nom.toLowerCase()}`;
 const pronom = (nom) => (feminin(nom) ? 'la' : 'le');
@@ -62,7 +63,7 @@ export function conseil(e, etoiles, t, n = 0) {
   let recolte = null;
   parcourir(e, (ile, m, x, y, k, c) => {
     const q = BATIMENTS[c.type]?.prod ? stock(ile, x, y, t) : 0;
-    if (q && (!recolte || q / plafond(c) > recolte.part)) recolte = { n: m, cle: k, c, q, part: q / plafond(c) };
+    if (q && (!recolte || q / plafond(c, ile) > recolte.part)) recolte = { n: m, cle: k, c, q, part: q / plafond(c, ile) };
   });
   if (recolte && recolte.part >= 0.3) {
     const def = BATIMENTS[recolte.c.type];
@@ -76,12 +77,21 @@ export function conseil(e, etoiles, t, n = 0) {
   });
   if (inutile) {
     const def = BATIMENTS[inutile.c.type];
-    return { texte: `${def.nom} ne produit rien : il lui faut ${def.prod.besoin === 'foret' ? 'une forêt tout près' : 'des rochers juste à côté'}. Touchez-la puis « Déplacer ».`, cible: { genre: 'case', n: inutile.n, cle: inutile.cle } };
+    return { texte: `${article(def.nom)[0].toUpperCase()}${article(def.nom).slice(1)} ne produit rien : il lui faut ${def.prod.besoin === 'foret' ? 'une forêt tout près' : 'des rochers juste à côté'}. Touchez-la puis « Déplacer ».`, cible: { genre: 'case', n: inutile.n, cle: inutile.cle } };
   }
 
   // 3 bis. de quoi donner pour le phare
   const don = e.campagne && buts(e).find((b) => b.t === 'livrer' && !b.ok && (e.ressources[b.res] || 0) >= b.n - b.fait);
-  if (don) return { texte: `Vous avez assez de ${don.res === 'ble' ? 'blé' : don.res} pour le phare : touchez mon portrait, puis « Donner ».`, cible: { genre: 'bouton', id: 'carnet' } };
+  if (don) return { texte: `Vous avez assez de ${don.res === 'ble' ? 'blé' : don.res} pour ${don.pour || 'le phare'} : touchez mon portrait, puis « Donner ».`, cible: { genre: 'bouton', id: 'carnet' } };
+
+  // 3 ter. les savants attendent une idée, ou la ville est prête à changer d'ère
+  const savants = trouver(e, 'academie');
+  if (savants) {
+    const idee = restantes(e, ere(e)).find((id) => !empechement(e, id, true));
+    if (idee) return { texte: `Vous avez assez de savoir pour découvrir « ${DECOUVERTES[idee].nom} ». Touchez la fiole bleue !`, cible: { genre: 'bouton', id: 'science' } };
+    const vers = savants.c.niveau + 1;
+    if (ERES[vers] && !savants.c.chantier && batisseursLibres(e) && !verrouNiveau(e, 'academie', vers) && peutPayer(e, etoiles, BATIMENTS.academie.cout[vers - 1])) return { texte: 'La ville est prête pour une nouvelle ère ! Touchez la Maison des savants, puis « Nouvelle ère ».', cible: { genre: 'case', n: savants.n, cle: savants.cle } };
+  }
 
   const libres = batisseursLibres(e);
   const ile = e.iles[n];

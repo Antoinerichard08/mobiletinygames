@@ -2,10 +2,10 @@
 // les chantiers et leurs minuteurs, les récoltes à ramasser, le bâtiment qu'on est en train de poser…
 // Tout est dessiné à chaque image, à partir de l'état du jeu (regles.js), de la caméra et de la vie (vie.js).
 // Graphismes : « Tiny Islands » (Majadroid, CC0), le reste dessiné pour l'appli dans le même style.
-import { T, S } from '../core/tuiles.js';
+import { T, S, BATIS } from '../core/tuiles.js';
 import { BATIMENTS, ILES, cle, coord, stock, plafond, casesAchetables } from './regles.js';
 import { origine, rectIle, ROCHER } from './plan.js';
-import { hash, imageCase, imageType, morceaux, moyeu, chargerPlanches, peindreSol, signatureSol, MARGE } from './peintre.js';
+import { hash, imageCase, imageType, morceaux, moyeu, MOYEU_EOLIENNE, chargerPlanches, peindreSol, signatureSol, MARGE } from './peintre.js';
 
 export { imageCase, imageType };
 
@@ -20,6 +20,8 @@ const duree = (ms) => {
   if (s >= 3600) return `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}`;
   return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s} s`;
 };
+
+const DUREE_DECOLLAGE = 7; // secondes
 
 /** Le rocher du Grand Phare : une petite île à part, où l'on ne construit pas. */
 const ILOT = (() => {
@@ -36,7 +38,7 @@ export function creerRendu(toile) {
   let tenue = null; // les planches aux couleurs de la saison
 
   let dpr = 1, L = 0, H = 0;
-  const effets = { pops: new Map(), textes: [], particules: [], devoiles: new Map() };
+  const effets = { pops: new Map(), textes: [], particules: [], devoiles: new Map(), decollage: null };
   /** Zones touchables dessinées par-dessus les cases (bulles de récolte, bouteille, panneaux). En pixels CSS. */
   let cibles = [];
 
@@ -149,22 +151,24 @@ export function creerRendu(toile) {
     for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
       const k = cle(x, y), wx = ox + x, wy = oy + y;
       if (k === pris || !visible(wx, wy)) continue;
-      const img = imageCase(ile, x, y, s.t);
+      let img = imageCase(ile, x, y, s.t);
+      if (effets.decollage?.n === n && effets.decollage.cle === k) img = imageType('fusee', 1); // elle est là-haut !
       const ef = echelleEffet(`${n}:${k}`, s.temps);
       if (img.sol && ef.s === 1 && !ef.dy) continue;
       if (img.eau) continue;
       liste.push({ y: wy + 0.55, f() {
         caseMonde(img, wx, wy, ef.s, ef.a, ef.dy);
-        if (img.f === 'b' && img.type === 'moulin' && !img.echafaudage && ef.s === 1) ailes(wx, wy, img.niveau, s);
+        if (img.f === 'b' && img.type === 'moulin' && !img.echafaudage && ef.s === 1) ailes(wx, wy, moyeu(img.niveau), s, img.niveau > 7);
+        if (img.helice && ef.s === 1) ailes(wx, wy, MOYEU_EOLIENNE, s, true);
         if (img.echafaudage) echafaudage(wx, wy);
       } });
     }
   }
-  /** Les ailes du moulin : quatre poses par quart de tour, au rythme d'un vent tranquille. */
-  function ailes(wx, wy, niveau, s) {
-    const m = moyeu(niveau), z = Z(), p = z / 16, pose = s.reduit ? 0 : Math.floor(s.temps * 2.5) % 2;
+  /** Les ailes du moulin (ou l'hélice d'une éolienne) : deux poses, au rythme d'un vent tranquille. `m` : le moyeu, en pixels. */
+  function ailes(wx, wy, m, s, helice = false) {
+    const z = Z(), p = z / 16, pose = s.reduit ? 0 : Math.floor(s.temps * (helice ? 4 : 2.5) + (helice ? wx * 0.7 : 0)) % 2;
     const cx = X(wx) + m.x * p, cy = Y(wy) + m.y * p;
-    image({ f: 's', c: S.ailes[pose] }, Math.round(cx - z / 2), Math.round(cy - z / 2), Math.round(cx + z / 2), Math.round(cy + z / 2));
+    image({ f: 's', c: (helice ? S.helice : S.ailes)[pose] }, Math.round(cx - z / 2), Math.round(cy - z / 2), Math.round(cx + z / 2), Math.round(cy + z / 2));
   }
 
   /** Le Grand Phare sur son rocher ; il grandit avec les chapitres de la campagne. */
@@ -176,6 +180,29 @@ export function creerRendu(toile) {
     if (s.appelPhare) { // Rose a quelque chose à fêter ici
       const saut = s.reduit ? 0 : Math.abs(Math.sin(s.temps * 3)) * z * 0.15;
       fleche(X(ROCHER.x + 2), Y(ROCHER.y - 0.6) - saut - (s.phare > 3 ? z * 1.4 : 0), Math.max(24 * dpr, z * 0.5));
+    }
+  }
+
+  /** La fusée s'élève dans un nuage de fumée, de plus en plus vite, puis on la retrouve posée sur son pas de tir. */
+  function dessinerDecollage(s) {
+    const d = effets.decollage;
+    if (!d) return;
+    const p = (s.temps - d.debut) / DUREE_DECOLLAGE;
+    if (p >= 1) { effets.decollage = null; effets.pops.set(`${d.n}:${d.cle}`, { genre: 'fini', debut: s.temps }); return; }
+    const ile = s.E.iles[d.n], { ox, oy } = origine(ile, d.n), [x, y] = coord(d.cle), wx = ox + x, wy = oy + y, z = Z(), px = z / 16;
+    const t = Math.max(0, p - 0.18) / 0.82, tremble = p < 0.3 && !s.reduit ? Math.sin(s.temps * 70) * px * 0.6 : 0, monte = t * t * 16;
+    const gx = X(wx) + 4 * px + tremble, bas = Y(wy - monte) + 11.5 * px;
+    // les flammes, puis la fusée (sans son portique)
+    const flamme = (l, h, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(gx + 5 * px, bas + h * 0.4, l, h, 0, 0, Math.PI * 2); ctx.fill(); };
+    if (p > 0.08) { const v = 1 + Math.sin(s.temps * 40) * 0.12; flamme(px * 3.4 * v, px * 9 * v, '#f57d28'); flamme(px * 2.4, px * 6.5 * v, '#ffd84a'); flamme(px * 1.3, px * 4 * v, '#ffffff'); }
+    ctx.drawImage(tenue.image('batiments'), 4 * 16 + 4, BATIS.fusee.rang * 32 + 3, 10, 24, Math.round(gx), Math.round(bas - 24 * px), Math.round(10 * px), Math.round(24 * px));
+    // la fumée roule sur le sol, puis suit la fusée
+    for (let i = 0; i < 26; i++) {
+      const naissance = i / 26 * 0.7, age = (p - naissance) / 0.45;
+      if (age < 0 || age > 1) continue;
+      const u = Math.max(0, naissance - 0.18) / 0.82, cote = i % 2 ? 1 : -1, a = X(wx) + 9 * px + cote * age * z * (i < 12 ? 1.9 : 0.5) * (0.5 + hash(i, 3)), b = Y(wy - u * u * 16) + 13 * px + hash(i, 5) * z * 0.2;
+      ctx.fillStyle = `rgba(250, 250, 250, ${0.85 * (1 - age)})`;
+      ctx.beginPath(); ctx.arc(a, b, z * (0.16 + age * 0.45), 0, Math.PI * 2); ctx.fill();
     }
   }
 
@@ -296,7 +323,8 @@ export function creerRendu(toile) {
       if (a.genre === 'bateau' || a.genre === 'mouette') { (a.genre === 'mouette' ? dessus : liste).push({ y: a.y, f: () => etre(s, a, a.x, a.y) }); continue; }
       if (a.n >= s.ouvertes) continue;
       const { ox, oy } = origine(s.E.iles[a.n], a.n), wx = ox + a.x, wy = oy + a.y;
-      (a.genre === 'papillon' ? dessus : liste).push({ y: wy, f: () => etre(s, a, wx, wy) });
+      (a.genre === 'papillon' ? dessus : liste).push({ y: wy + (a.genre === 'train' ? 0.12 : 0), // le train passe au-dessus de ses rails
+        f: () => etre(s, a, wx, wy) });
     }
   }
   function etre(s, a, wx, wy) {
@@ -314,12 +342,14 @@ export function creerRendu(toile) {
     else if (a.genre === 'mouette') img = { f: 's', c: S.mouette[Math.floor(t * 4 + a.phase * 2) % 2] };
     else if (a.genre === 'chat') img = { f: 's', c: S.chat[a.etat === 'marche' ? Math.floor(t * 6 + a.phase * 2) % 2 : 0] };
     else if (a.genre === 'papillon') img = { f: 's', c: S.papillon[Math.floor(t * 7 + a.phase * 2) % 2] };
+    else if (a.genre === 'train') img = { f: 's', c: a.face ? S.trainFace : S.train };
+    else if (a.vapeur) img = { f: 's', c: S.vapeur };
     else img = { f: 't', c: T.bateaux[a.modele] };
     const x = ((wx - cam.x) * cam.z + cam.l / 2) * dpr, y = ((wy - cam.y) * cam.z + cam.h / 2) * dpr;
     if (x < -z || y < -z || x > toile.width + z || y > toile.height + z) return;
     const taille = a.genre === 'bateau' ? z * 1.1 : a.genre === 'mouette' ? z * 0.8 : z;
     const balance = a.genre === 'bateau' && !s.reduit ? Math.sin(s.temps * 1.8 + a.p * 9) * z * 0.04 : 0;
-    if (!['mouette', 'bateau', 'papillon'].includes(a.genre)) {
+    if (!['mouette', 'bateau', 'papillon', 'train'].includes(a.genre)) {
       ctx.fillStyle = 'rgba(0, 0, 0, .22)';
       ctx.beginPath();
       ctx.ellipse(x, y, z * 0.17, z * 0.06, 0, 0, Math.PI * 2);
@@ -328,7 +358,7 @@ export function creerRendu(toile) {
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y + balance));
     if (a.gauche) ctx.scale(-1, 1);
-    const haut = a.genre === 'bateau' ? -taille * 0.7 : ['mouette', 'papillon'].includes(a.genre) ? -taille / 2 : -taille * 0.95;
+    const haut = a.genre === 'bateau' ? -taille * 0.7 : a.genre === 'train' ? -taille * 0.68 : ['mouette', 'papillon'].includes(a.genre) ? -taille / 2 : -taille * 0.95;
     image(img, Math.round(-taille / 2), Math.round(haut), Math.round(taille / 2), Math.round(haut + taille));
     ctx.restore();
   }
@@ -376,7 +406,7 @@ export function creerRendu(toile) {
     rondRect(cx - l / 2, y, l, h, h / 2);
     ctx.stroke();
     const ic = h * 0.82;
-    image(res === 'pieces' || res === 'etoiles' ? { f: 's', c: res === 'pieces' ? S.piece : S.etoile } : { f: 't', c: ICONES[res] }, Math.round(cx - l / 2 + h * 0.12), Math.round(y + (h - ic) / 2), Math.round(cx - l / 2 + h * 0.12 + ic), Math.round(y + (h - ic) / 2 + ic));
+    image({ pieces: S.piece, etoiles: S.etoile, savoir: S.fiole }[res] ? { f: 's', c: { pieces: S.piece, etoiles: S.etoile, savoir: S.fiole }[res] } : { f: 't', c: ICONES[res] }, Math.round(cx - l / 2 + h * 0.12), Math.round(y + (h - ic) / 2), Math.round(cx - l / 2 + h * 0.12 + ic), Math.round(y + (h - ic) / 2 + ic));
     texte(String(q), cx + l * 0.2, y + h / 2 + dpr, h * 0.62, { couleur: '#1c2433', contour: plein ? '#ffd23f' : '#ffffff' });
     return rectCss(cx - l / 2, y, cx + l / 2, y + h);
   }
@@ -401,7 +431,7 @@ export function creerRendu(toile) {
         if (!q) continue;
         const cx = (X(ox + x) + X(ox + x + 1)) / 2;
         const bas = Y(oy + y) + z * 0.12 - (c.chantier ? z * 0.5 : 0);
-        const r = bulle(cx, bas, BATIMENTS[c.type].prod.res, q, q >= plafond(c), s.temps, s.reduit);
+        const r = bulle(cx, bas, BATIMENTS[c.type].prod.res, q, q >= plafond(c, ile), s.temps, s.reduit);
         cibles.push({ genre: 'bulle', n, cle: k, ...r });
       }
     }
@@ -588,7 +618,8 @@ export function creerRendu(toile) {
     gl.fillStyle = g;
     gl.fillRect(0, 0, 64, 64);
   }
-  const LUEURS = { lampadaire: [0.85, 0.35], maison: [0.6, 0.7], hameau: [0.5, 0.7], village: [0.9, 0.6], chateau: [0.8, 0.5], salon: [0.8, 0.6], bibliotheque: [0.7, 0.6], club: [0.7, 0.6], theatre: [0.9, 0.5], marche: [0.7, 0.6], chapelle: [0.6, 0.5], port: [0.6, 0.6], ferme: [0.6, 0.7], noel: [0.7, 0.5], kiosque: [0.7, 0.5] };
+  const LUEURS = { lampadaire: [0.85, 0.35], maison: [0.6, 0.7], hameau: [0.5, 0.7], village: [0.9, 0.6], chateau: [0.8, 0.5], salon: [0.8, 0.6], bibliotheque: [0.7, 0.6], club: [0.7, 0.6], theatre: [0.9, 0.5], marche: [0.7, 0.6], chapelle: [0.6, 0.5], port: [0.6, 0.6], ferme: [0.6, 0.7], noel: [0.7, 0.5], kiosque: [0.7, 0.5],
+    academie: [0.8, 0.6], forge: [0.8, 0.7], serre: [0.8, 0.6], manufacture: [1, 0.5], gare: [0.9, 0.5], centrale: [0.8, 0.5], cinema: [1.2, 0.5], planetarium: [0.9, 0.4], fusee: [1, 0.4], reverbere: [1.3, 0.3], auto: [0.5, 0.6], antenne: [0.5, 0.1], bulle: [0.9, 0.5] };
   function dessinerNuit(s) {
     const q = s.nuit;
     if (q > 0) {
@@ -615,13 +646,13 @@ export function creerRendu(toile) {
   }
   /** Le Grand Phare est rallumé : son faisceau balaie la mer. */
   function faisceau(s, force) {
-    const z = Z(), cx = X(ROCHER.x + 2), cy = Y(ROCHER.y + 1.75) - z * 3.35, a = s.reduit ? 0.3 : s.temps * 0.35, long = z * 15;
+    const z = Z(), cx = X(ROCHER.x + 2), cy = Y(ROCHER.y + 1.75) - z * 3.35, a = s.reduit ? 0.3 : s.temps * 0.35, long = z * (s.phare >= 9 ? 24 : 15), blanc = s.phare >= 9 ? '226, 244, 255' : '255, 236, 160';
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const sens of [0, Math.PI]) {
       const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, long);
-      g.addColorStop(0, `rgba(255, 236, 160, ${0.42 * force})`);
-      g.addColorStop(1, 'rgba(255, 236, 160, 0)');
+      g.addColorStop(0, `rgba(${blanc}, ${0.42 * force})`);
+      g.addColorStop(1, `rgba(${blanc}, 0)`);
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
@@ -640,7 +671,7 @@ export function creerRendu(toile) {
    * @param s { E, cam, t (heure), temps (secondes, pour les animations), ouvertes, vie, reduit,
    *            selection {n, cle}, propositions {n, gains: Map, meilleur}, fantome {n, cle, image, valide, gain},
    *            deplacement {n, de}, agrandir (n | null), agrandirChoix (cle | null), guide {n, cle},
-   *            saison, nuit (0 à 1), phare (étape 0 à 8), appelPhare }
+   *            saison, nuit (0 à 1), phare (étape 0 à 10), appelPhare }
    */
   function dessiner(s) {
     s0 = s;
@@ -666,6 +697,7 @@ export function creerRendu(toile) {
     dessinerFumee(s);
     for (const x of dessus) x.f();
     dessinerNuit(s);
+    dessinerDecollage(s);
     if (s.E.tresor && s.E.tresor.n < s.ouvertes) bouteille(s, s.E.iles[s.E.tresor.n], s.E.tresor.n);
     dessinerDessus(s);
     dessinerChoix(s);
@@ -700,6 +732,8 @@ export function creerRendu(toile) {
         effets.particules.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v - p.v * 0.6, g: p.g, couleur: p.couleurs[i % p.couleurs.length], taille: p.taille * (0.6 + Math.random() * 0.8), vie: p.vie * (0.7 + Math.random() * 0.5), debut: temps, forme: p.forme, grandit: p.grandit });
       }
     },
+    /** Trois, deux, un… la fusée de la case k décolle. */
+    decollage(n, k, temps) { effets.decollage = { n, cle: k, debut: temps }; },
     /** Les nuages d'une île nouvellement découverte s'écartent. */
     devoiler(n, temps) { effets.devoiles.set(n, temps); },
   };

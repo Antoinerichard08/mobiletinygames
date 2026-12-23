@@ -1,14 +1,14 @@
-// Le grand phare (assets/ile/phare.png : neuf étapes de 32 × 64) et Rose, la guide (rose.png : six visages de 32 × 32).
+// Le grand phare (assets/ile/phare.png : onze étapes de 32 × 64) et Rose, la guide (rose.png : six visages de 32 × 32).
 import { Planche } from './outils.mjs';
 
-/** Étape 0 : une ruine. Étape 8 : le phare rallumé, dans son jardin. */
+/** Étape 0 : une ruine. Étape 8 : le phare rallumé, dans son jardin. 9 : à l'électricité. 10 : le phare des étoiles. */
 export function dessinerPhare() {
-  const p = new Planche(9, 1, 32, 64);
-  for (let n = 0; n <= 8; n++) {
+  const p = new Planche(11, 1, 32, 64);
+  for (let n = 0; n <= 10; n++) {
     const g = p.case(n, 0);
     // le socle de rochers
     g.ellipse(16, 58, 13, 4.6, 'q').ellipse(16, 57, 12, 4, 'o').ellipse(17, 56, 10.5, 3.2, 'p');
-    const h = [6, 9, 16, 23, 30, 37, 37, 37, 37][n], solide = n >= 1;
+    const h = [6, 9, 16, 23, 30, 37, 37, 37, 37, 37, 37][n], solide = n >= 1;
     // la tour : elle se resserre vers le haut, avec une bande rouge sur deux
     for (let j = 0; j < h; j++) {
       const demi = 6.5 - (j / 37) * 2.4, y = 56 - j;
@@ -41,17 +41,26 @@ export function dessinerPhare() {
       if (feu) g.rect(15, haut - 7, 2, 4, 'v');
       for (const x of [12, 15, 19]) g.rect(x, haut - 9, 1, 7, feu ? 'O' : 'q');
       g.rect(10, haut - 3, 12, 1, 'q'); for (let x = 10; x < 22; x += 2) g.rect(x, haut - 3, 1, 3, 'q');
-      const t = n === 8 ? ['O', 'Y', '#fff3b0'] : ['X', 'M', '#dd6a4c'];
+      const t = n >= 8 ? ['O', 'Y', '#fff3b0'] : ['X', 'M', '#dd6a4c'];
       [[14, 4], [13, 6], [12, 8], [11, 10]].forEach(([x, l], j) => { g.rect(x, haut - 13 + j, l, 1, t[1]).rect(x, haut - 13 + j, Math.ceil(l / 4), 1, t[0]).rect(x + l - 2, haut - 13 + j, 1, 1, t[2]); });
-      g.rect(15, haut - 15, 2, 2, n === 8 ? 'O' : 'q');
+      g.rect(15, haut - 15, 2, 2, n >= 8 ? 'O' : 'q');
     }
     if (n >= 7) { // la maison du gardien
       g.rect(23, 52, 7, 5, 'u').rect(29, 52, 1, 5, 'v').rect(22, 49, 9, 1, 'k').rect(22, 50, 9, 2, 'k').rect(22, 51, 9, 1, 'm').rect(25, 54, 2, 3, 'g').point(28, 54, 'Y');
     }
-    if (n === 8) { // le jardin et les fanions
+    if (n >= 8) { // le jardin et les fanions
       for (let i = 0; i < 12; i++) g.point(2 + i, 57 + ((i * 5) % 3), ['R', 'Y', 'v', 'M', 'P'][i % 5]).point(2 + i, 58 + ((i * 5) % 3), 'H');
       for (let i = 0; i < 11; i++) g.point(20 + i, haut + 2 + Math.round(i * 2.6), 'g').point(20 + i, haut + 3 + Math.round(i * 2.6), ['x', 'Y', 'S', 'R'][i % 4]);
       for (let i = 0; i < 10; i++) g.point(11 - i, haut + 2 + Math.round(i * 3), 'g').point(11 - i, haut + 3 + Math.round(i * 3), ['Y', 'x', 'R', 'S'][i % 4]);
+    }
+    if (n >= 9) { // l'électricité : une lampe blanche, des ampoules le long des galeries, une ligne jusqu'à la maison
+      g.rect(13, haut - 8, 6, 6, '#ffffff').rect(14, haut - 9, 4, 1, '#d6f2ff'); for (const x of [12, 19]) g.rect(x, haut - 8, 1, 6, '#58c7e0');
+      for (let x = 10; x < 22; x += 2) g.point(x, haut + 1, '#fff3b0'); for (let j = 8; j < 34; j += 5) g.point(16, haut + j, '#fff3b0');
+      g.rect(3, 44, 1, 12, 'f').rect(1, 45, 5, 1, 'f').point(1, 44, 'v').point(5, 44, 'v'); g.point(6, 46, 'V').point(7, 47, 'V').point(8, 47, 'V').point(9, 46, 'V');
+    }
+    if (n === 10) { // l'ère des étoiles : un anneau doré, une étoile au sommet, des panneaux solaires
+      g.rect(8, haut - 5, 2, 1, 'Y').rect(22, haut - 5, 2, 1, 'Y').rect(7, haut - 4, 2, 1, 'O').rect(23, haut - 4, 2, 1, 'O').rect(8, haut - 3, 2, 1, 'O').rect(22, haut - 3, 2, 1, 'O');
+      if (haut >= 0) g.motif(13, 0, ['...Y..', '..YY..', 'YYvvYY', '.YvvY.', '.YYYY.', 'YO..OY']); for (let i = 0; i < 7; i++) g.point(23 + i, 49, i % 3 === 2 ? '#7fa3c7' : 'S').point(23 + i, 50, i % 3 === 2 ? '#7fa3c7' : 'E');
     }
   }
   p.ecrire('phare.png');

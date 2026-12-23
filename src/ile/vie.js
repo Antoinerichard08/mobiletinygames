@@ -4,6 +4,7 @@
 import { BATIMENTS, cle, coord, estTerre, terrainDe, ilesOuvertes } from './regles.js';
 import { COULOIRS, origine } from './plan.js';
 import { BATIS } from '../core/tuiles.js';
+import { ere } from './science.js';
 
 const MAX_HABITANTS = 10;
 const VITESSE = 1.5; // cases par seconde
@@ -12,9 +13,20 @@ const choisir = (liste) => liste[Math.floor(Math.random() * liste.length)];
 /** Un nombre stable entre 0 et 1 pour une chaîne (les poules ne changent pas de maison à chaque dessin). */
 const empreinte = (s) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return ((h >>> 0) % 1000) / 1000; };
 
-const MAISONS = new Set(['maison', 'village', 'hameau', 'chateau', 'ferme', 'atelier', 'bibliotheque', 'salon', 'pavillon', 'club', 'moulin', 'marche', 'theatre']);
+const MAISONS = new Set(['maison', 'village', 'hameau', 'chateau', 'ferme', 'atelier', 'bibliotheque', 'salon', 'pavillon', 'club', 'moulin', 'marche', 'theatre', 'academie', 'forge', 'serre', 'manufacture', 'gare', 'cinema']);
 const CHEMINEES = new Set(['maison', 'village', 'hameau', 'atelier', 'salon', 'club', 'bibliotheque']);
-const PASSAGE = new Set(['champ', 'fleurs', 'champignons', 'buisson', 'chemin', 'paves', 'pont', 'tulipes', 'pique']);
+/** Les cheminées d'usine : { type: { niveau: [[x, y], …] } }, en pixels dans la case de 16 × 32. Ailleurs, plus de fumée après le niveau 6. */
+const USINES = {
+  forge: { 1: [[11, 18]], 2: [[11, 15]], 3: [[11, 12]], 4: [[14, 9]], 5: [[14, 6], [4, 6]] },
+  manufacture: { 1: [[12, 15]], 2: [[10, 14]], 3: [[14, 12]], 4: [[14, 7], [10, 11]], 5: [[14, 5], [10, 11], [3, 8]] },
+  academie: { 4: [[14, 6]] }, hameau: { 6: [[13, 7]] }, champ: { 6: [[14, 9]] }, carriere: { 6: [[4, 12]] }, maison: { 6: [[3, 6], [13, 6]] },
+  ferme: { 6: [[1, 9]] }, village: { 6: [[1, 7], [15, 7]] }, port: { 6: [[13, 6]] }, moulin: { 6: [[14, 13]] },
+};
+function cheminees(type, niveau) {
+  if (USINES[type]?.[niveau]) return USINES[type][niveau];
+  return CHEMINEES.has(type) && niveau < 6 ? [[10.5, BATIS[type].hauts[niveau - 1] + 2]] : [];
+}
+const PASSAGE = new Set(['champ', 'fleurs', 'champignons', 'buisson', 'chemin', 'paves', 'pont', 'tulipes', 'pique', 'rails']);
 
 /** Les lieux utiles d'une île. */
 function lieux(ile) {
@@ -69,6 +81,23 @@ function chemin(ile, de, vers) {
   while (x !== vx) { x += Math.sign(vx - x); out.push([x, y]); }
   while (y !== vy) { y += Math.sign(vy - y); out.push([x, y]); }
   return out;
+}
+
+/** Le plus grand groupe de rails qui se touchent. */
+function plusLongueVoie(rails) {
+  const reste = new Set(rails);
+  let mieux = [];
+  while (reste.size) {
+    const groupe = [], file = [reste.values().next().value];
+    reste.delete(file[0]);
+    while (file.length) {
+      const k = file.pop(), [x, y] = coord(k);
+      groupe.push(k);
+      for (const v of [cle(x + 1, y), cle(x - 1, y), cle(x, y + 1), cle(x, y - 1)]) if (reste.delete(v)) file.push(v);
+    }
+    if (groupe.length > mieux.length) mieux = groupe;
+  }
+  return mieux;
 }
 
 /** Une case marchable à côté de (x, y), pour se tenir près d'un arbre ou d'un chantier. */
@@ -142,12 +171,23 @@ export function creerVie() {
         if ((c.type === 'maison' || c.type === 'hameau') && empreinte(k) < 0.6) ajouter('poule');
       }
     }
+    // le petit train : sur la plus longue voie de chaque île qui a une gare
+    for (let n = 0; n < ouvertes; n++) {
+      const ile = E.iles[n], rails = Object.keys(ile.cases).filter((k) => ile.cases[k].type === 'rails');
+      if (rails.length < 4 || !Object.values(ile.cases).some((c) => c.type === 'gare' && c.niveau > 0)) continue;
+      const voie = plusLongueVoie(rails);
+      if (voie.length < 4) continue;
+      const ancien = garder('train', n, 0);
+      if (ancien && voie.includes(cle(Math.floor(ancien.x), Math.floor(ancien.y)))) { ancien.pris = true; ancien.voie = new Set(voie); suivants.push(ancien); continue; }
+      const [x, y] = coord(voie[0]);
+      suivants.push({ genre: 'train', n, rang: 0, x: x + 0.5, y: y + 0.5, de: null, vers: null, voie: new Set(voie), gauche: false, face: false, arret: 1, phase: 0 });
+    }
     // les bateaux et les mouettes restent
     for (const a of anciens) if (a.genre === 'bateau' || a.genre === 'mouette') suivants.push(a);
     if (!suivants.some((a) => a.genre === 'bateau')) {
       COULOIRS.forEach((c, i) => suivants.push({ genre: 'bateau', modele: i === 0 ? 0 : 4, p: Math.random(), sens: 1, vitesse: hasard(0.35, 0.5), couloir: c, x: 0, y: 0 }));
     }
-    for (const a of suivants) delete a.pris;
+    for (const a of suivants) { delete a.pris; if (a.genre === 'bateau') a.vapeur = a.modele !== 0 && ere(E) >= 4; }
     entites = suivants;
   }
 
@@ -201,6 +241,25 @@ export function creerVie() {
     h.etat = 'marche';
   }
 
+  /** Le train suit les rails, choisit une voie aux croisements, s'arrête un instant au bout et repart dans l'autre sens. */
+  function majTrain(a, dt) {
+    if (a.arret > 0) { a.arret -= dt; return; }
+    if (!a.vers) {
+      const ici = [Math.floor(a.x), Math.floor(a.y)];
+      const voisins = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [ici[0] + dx, ici[1] + dy]).filter((p) => a.voie.has(cle(...p)));
+      if (!voisins.length) return;
+      const suite = voisins.filter((p) => !a.de || p[0] !== a.de[0] || p[1] !== a.de[1]);
+      a.vers = suite.length ? choisir(suite) : voisins[0];
+      if (!suite.length && a.de) { a.de = ici; a.arret = 1.6; return; }
+      a.de = ici;
+    }
+    const tx = a.vers[0] + 0.5, ty = a.vers[1] + 0.5, dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy), pas = 1.3 * dt;
+    a.face = Math.abs(dy) > Math.abs(dx);
+    if (Math.abs(dx) > 0.01) a.gauche = dx < 0;
+    if (d <= pas) { a.x = tx; a.y = ty; a.vers = null; } else { a.x += (dx / d) * pas; a.y += (dy / d) * pas; }
+    if (Math.random() < dt / 0.35) { const { ox, oy } = origine(E.iles[a.n], a.n); fumees.push({ x: ox + a.x + (a.face ? 0 : a.gauche ? -0.12 : 0.12), y: oy + a.y - 0.42, age: 0.8, derive: hasard(-0.15, 0.15) }); }
+  }
+
   function majBateau(b, dt) {
     const { de, vers } = b.couloir;
     const longueur = Math.hypot(vers[0] - de[0], vers[1] - de[1]);
@@ -218,6 +277,7 @@ export function creerVie() {
     horloge += dt;
     for (const a of entites) {
       if (a.genre === 'bateau') majBateau(a, dt);
+      else if (a.genre === 'train') majTrain(a, dt);
       else if (a.genre === 'mouette') { a.x += a.vx * dt; a.y += a.vy * dt; a.vie -= dt; }
       else majHabitant(a, dt);
     }
@@ -232,10 +292,10 @@ export function creerVie() {
     for (let n = 0; n < ouvertes; n++) {
       const ile = E.iles[n], { ox, oy } = origine(ile, n);
       for (const [k, c] of Object.entries(ile.cases)) {
-        if (c.niveau === 0 || !CHEMINEES.has(c.type)) continue;
-        if (Math.random() < dt / 2.8) {
+        if (c.niveau === 0 || !BATIMENTS[c.type]) continue;
+        for (const [px, py] of cheminees(c.type, c.niveau)) if (Math.random() < dt / (USINES[c.type]?.[c.niveau] ? 1.6 : 2.8)) {
           const [x, y] = coord(k);
-          fumees.push({ x: ox + x + 0.66 + hasard(-0.05, 0.05), y: oy + y + (BATIS[c.type].hauts[Math.min(5, c.niveau) - 1] - 16) / 16 + 0.14, age: 0, derive: hasard(-0.2, 0.2) });
+          fumees.push({ x: ox + x + px / 16 + hasard(-0.05, 0.05), y: oy + y + (py - 16) / 16, age: 0, derive: hasard(-0.2, 0.2) });
         }
       }
     }

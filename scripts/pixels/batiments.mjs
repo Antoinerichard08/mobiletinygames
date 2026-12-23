@@ -1,8 +1,9 @@
-// Les bâtiments évolutifs : assets/ile/batiments.png (une rangée par bâtiment, une colonne par niveau, cases de
+// Les bâtiments évolutifs : assets/ile/batiments.png (une rangée par bâtiment, une colonne par niveau (huit au plus), cases de
 // 16 × 32 : le bas repose sur la case de l'île, le haut dépasse vers le nord quand le bâtiment grandit),
 // ses variantes de toits (batiments-bleu.png, …) et sa neige d'hiver (batiments-neige.png).
 // Les premiers niveaux sont ceux de « Tiny Islands » (Majadroid, CC0) ; la suite est dessinée dans la même palette.
 import { Planche, PAL, ROSE, BRIQUE, BLEU, VERT, ARDOISE, pignon, longere, tour, pin, grandPin } from './outils.mjs';
+import { BATIMENTS_ERES, MODERNES } from './eres.mjs';
 
 const B = 31; // dernière ligne
 /** Fleurs éparses au pied des bâtiments. */
@@ -255,9 +256,23 @@ export const BATIMENTS = {
   },
 };
 
+/** Combien de niveaux a ce bâtiment ? */
+export const nbNiveaux = (nom) => (MODERNES[nom] ? NIVEAUX : nom === 'academie' ? 6 : 5);
+export const NIVEAUX = 8;
+
 export function dessinerBatiments() {
-  const noms = Object.keys(BATIMENTS), p = new Planche(5, noms.length, 16, 32);
-  noms.forEach((nom, r) => { for (let n = 1; n <= 5; n++) BATIMENTS[nom](p.case(n - 1, r), n); });
+  const tous = { ...BATIMENTS, ...BATIMENTS_ERES }, noms = Object.keys(tous), p = new Planche(NIVEAUX, noms.length, 16, 32);
+  noms.forEach((nom, r) => {
+    const hauts = [];
+    for (let n = 1; n <= nbNiveaux(nom); n++) {
+      const g = p.case(n - 1, r);
+      (n > 5 && MODERNES[nom] ? MODERNES : tous)[nom](g, n);
+      let y = 0;
+      while (y < 16 && ![...Array(16).keys()].some((x) => g.lire(x, y)[3])) y++;
+      hauts.push(y);
+    }
+    if (process.env.HAUTS) console.log(`  ${nom}: { rang: ${r}, hauts: [${hauts.join(', ')}] },`); // à recopier dans src/core/tuiles.js
+  });
   p.ecrire('batiments.png');
 
   // les variantes de toits : mêmes dessins, d'autres tuiles (seules les couleurs de toit changent)
@@ -271,8 +286,8 @@ export function dessinerBatiments() {
   for (const [nom, echange] of Object.entries(TOITS)) p.repeindre(echange).ecrire(`batiments-${nom}.png`);
 
   // la neige : tout ce qui regarde le ciel (les premiers pixels de chaque colonne, là où ça monte assez haut)
-  const neige = new Planche(5, noms.length, 16, 32);
-  for (let r = 0; r < noms.length; r++) for (let c = 0; c < 5; c++) {
+  const neige = new Planche(NIVEAUX, noms.length, 16, 32);
+  for (let r = 0; r < noms.length; r++) for (let c = 0; c < NIVEAUX; c++) {
     const g = p.case(c, r), q = neige.case(c, r);
     for (let x = 0; x < 16; x++) {
       let vide = true, poses = 0;

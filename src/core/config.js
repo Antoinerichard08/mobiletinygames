@@ -6,7 +6,7 @@ import { lire, ecrire } from './stockage.js';
 
 /**
  * Mettre true pour que le mode développeur soit TOUJOURS actif, sur tous les téléphones (tests plus faciles).
- * Attention : tout y est ouvert et gratuit, l'histoire de l'île (six mois de jeu) n'a alors plus de sens.
+ * Attention : tout y est ouvert et gratuit, l'histoire de l'île (un an de jeu) n'a alors plus de sens.
  */
 export const DEV_TOUJOURS = true;
 

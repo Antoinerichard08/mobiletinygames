@@ -72,11 +72,17 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
     **carnet** ou poser une question. Au début, elle montre chaque geste, un par un.
   - **Tutoriel** : à la première visite, Rose montre où tout se trouve (« Passer le tutoriel » à tout moment). Pour le
     revoir : la **roue des options**, en haut à gauche de l'île, ou **« Options »** à l'accueil.
-  - **L'histoire du Grand Phare** : 26 chapitres pour rallumer le phare du rocher voisin. Chaque chapitre demande un peu
+  - **L'histoire de l'archipel** : 48 chapitres. D'abord rallumer le Grand Phare du rocher voisin (1 à 26), puis, avec Ada
+    l'ingénieure, aller de la vapeur jusqu'aux étoiles (27 à 48). Chaque chapitre demande un peu
     de tout : bâtir, relier des chemins, donner des matériaux, gagner aux autres jeux, avancer dans l'Aventure…
-    Un jeu ne plaît pas ? « Un autre jeu » le remplace. En jouant régulièrement, il faut **environ six mois** pour tout
+    Un jeu ne plaît pas ? « Un autre jeu » le remplace. En jouant régulièrement, il faut **environ un an** pour tout
     finir ; rien ne se perd si l'on s'absente.
-  - Les bâtiments ont **5 niveaux**, et changent d'allure à chaque fois. Les maisons de jeux (bibliothèque pour le
+  - **La science et les ères** : chaque partie donne du **savoir** (la fiole bleue, en haut à gauche). La **Maison des savants**
+    (chapitre 3) en fait des découvertes : nouveaux bâtiments, décorations, récoltes et chantiers plus rapides. Une partie
+    gagnée fait avancer la recherche de 30 minutes. Quand tout est découvert, on agrandit la Maison et la ville **change d'ère** :
+    Pionniers, Artisans, Lumières, Vapeur, Électricité, Étoiles. Avec une gare et quatre rails reliés, un petit train roule.
+  - Les bâtiments ont **5 niveaux**, et changent d'allure à chaque fois ; huit d'entre eux (maison, champ, port…) vont jusqu'au
+    **niveau 8**, un par ère moderne. Les maisons de jeux (bibliothèque pour le
     Sudoku, salon de thé pour le Solitaire…) grandissent avec vos victoires et rapportent des étoiles.
   - **Chemins, pavés, haies, barrières, murets et étangs se relient tout seuls** quand on les pose côte à côte.
   - Touchez un bâtiment puis **Couleur** pour repeindre son toit. Dans « Construire », « L'île » : le **troc** avec les
@@ -133,7 +139,8 @@ src/core/                                 outils, stockage, dialogues, animation
 src/styles/                               base.css (toute l'appli), jeu.css (Sudoku, Solitaire, Dames)
 src/progression/                          Aventure : niveaux.js (carte, rythme quotidien), missions.js, carte.js (écran)
 src/ile/                                  Mon île (plein écran) : regles.js (règles, temps réel ; testé), conseil.js (le conseil du moment),
-                                          campagne.js (les 26 chapitres ; testé), rose.js (Rose, son carnet, l'aide), journal.js
+                                          science.js (ères, savoir, découvertes ; testé),
+                                          campagne.js (les 48 chapitres ; testé), rose.js (Rose, son carnet, l'aide), journal.js
                                           (ce que les autres jeux font avancer), saisons.js, raccords.js (tuiles qui se
                                           joignent), peintre.js (images des cases, sol des îles),
                                           plan.js (l'archipel), camera.js, gestes.js, monde.js (rendu canvas),
@@ -189,7 +196,7 @@ entre-temps sont conservées, tout comme les vraies ressources de l'île ; les p
 
 > **Pour le moment, ce mode est toujours actif**, sur tous les téléphones (`DEV_TOUJOURS` dans `src/core/config.js`) :
 > `?dev=0` n'y change rien et le bouton « Quitter ce mode » est masqué. Tout étant ouvert et gratuit, l'histoire de l'île
-> ne garde son rythme de six mois qu'une fois ce mode coupé : mettre `false`, puis publier une nouvelle version.
+> ne garde son rythme d'un an qu'une fois ce mode coupé : mettre `false`, puis publier une nouvelle version.
 
 ### Lancer les tests
 
@@ -381,8 +388,8 @@ Il ouvre l'appli avec `?installer=1` ; la suite est dans `src/installation.js`.
 npm run sprites
 ```
 
-Redessine toutes les planches de `assets/ile` (sauf `tuiles.png`) à partir de `assets/ile/tuiles.png` : `sprites.png` (habitants, animaux, décor), `batiments.png` (18 bâtiments × 5 niveaux) et
-ses variantes de toits, `batiments-neige.png`, les raccords, `phare.png` (9 étapes) et `rose.png` (6 expressions).
+Redessine toutes les planches de `assets/ile` (sauf `tuiles.png`) à partir de `assets/ile/tuiles.png` : `sprites.png` (habitants, animaux, décor), `batiments.png` (27 bâtiments, jusqu'à 8 niveaux ; les ères sont dans `scripts/pixels/eres.mjs`) et
+ses variantes de toits, `batiments-neige.png`, les raccords, `phare.png` (11 étapes) et `rose.png` (6 expressions).
 Les dessins sont dans `scripts/pixels/`, leurs emplacements dans `src/core/tuiles.js` (constantes `S` et `BATIS`).
 
 ### Icônes

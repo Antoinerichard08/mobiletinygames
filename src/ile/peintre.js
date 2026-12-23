@@ -19,8 +19,8 @@ export function imageType(type, niveau = 1, teinte = '') {
   const def = DECORS[type];
   if (def?.raccord === 'sol') return { f: 'r', nom: type, c: [2, 1] };
   if (def?.raccord) return { f: 'r', nom: type, c: tuileVoisins(12) };
-  if (def) return { f: 's', c: S.decor[type] };
-  return { f: 'b', type, niveau: Math.min(5, Math.max(1, niveau)), teinte };
+  if (def) return { f: 's', c: S.decor[type], ...(type === 'eolienne' ? { helice: true } : {}) };
+  return { f: 'b', type, niveau: Math.min(BATIS[type].hauts.length, Math.max(1, niveau)), teinte };
 }
 
 /** Une forêt : trois sapins jamais rangés pareil. */
@@ -71,12 +71,14 @@ export function morceaux(img, f, neige = false) {
   else f(img.f === 's' ? 'sprites' : 'tuiles', img.c[0] * 16, img.c[1] * 16, 16, 16, 0, 0);
 }
 /** Le moyeu des ailes du moulin, en pixels depuis le coin haut gauche de sa case. */
-export const moyeu = (niveau) => ({ x: 8, y: 7 - 2 * niveau });
+export const moyeu = (niveau) => ({ x: 8, y: 7 - 2 * Math.min(5, niveau) });
+/** Le moyeu de l'éolienne (la décoration). */
+export const MOYEU_EOLIENNE = { x: 8, y: 4 };
 
 // ---------- Les planches ----------
 
 const fichier = (nom) => new URL(`../../assets/ile/${nom}.png`, import.meta.url).href;
-const NOMS = ['tuiles', 'sprites', 'batiments', 'batiments-neige', 'phare', 'chemin', 'paves', 'eau', 'prairie', 'lagon', 'ecume', 'barriere', 'haie', 'muret'];
+const NOMS = ['tuiles', 'sprites', 'batiments', 'batiments-neige', 'phare', 'chemin', 'paves', 'eau', 'prairie', 'lagon', 'ecume', 'barriere', 'haie', 'muret', 'rails'];
 
 const toile = (l, h) => { const c = document.createElement('canvas'); c.width = l; c.height = h; return c; };
 const rvb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -109,7 +111,7 @@ function recolorer(source, echange, { zones = null, neige = null } = {}) {
 }
 
 const FEUILLUS = [S.decor.arbre, S.decor.buisson, S.broussailles, S.pins[1], S.pins[3]];
-const ENNEIGES = [...S.pins, ...S.rochers, S.decor.arbre, S.decor.sapin, S.decor.buisson, S.decor.automne, S.decor.cerisier, S.decor.rosiers, S.decor.topiaire, S.decor.banc, S.decor.puits, S.decor.ruche, S.decor.statue, S.decor.kiosque, S.decor.panneau, S.decor.lampadaire, S.decor.charrette, S.decor.arche, S.broussailles, S.gravats];
+const ENNEIGES = [...S.pins, ...S.rochers, S.decor.arbre, S.decor.sapin, S.decor.buisson, S.decor.automne, S.decor.cerisier, S.decor.rosiers, S.decor.topiaire, S.decor.banc, S.decor.puits, S.decor.ruche, S.decor.statue, S.decor.kiosque, S.decor.panneau, S.decor.lampadaire, S.decor.charrette, S.decor.arche, S.decor.cadran, S.decor.montgolfiere, S.decor.telegraphe, S.decor.reverbere, S.decor.auto, S.decor.bulle, S.broussailles, S.gravats];
 
 /** En hiver, l'herbe qui dépasse des falaises est blanche elle aussi. */
 const RIVE_BLANCHE = { '#4b692f': '#b9cbdc', '#507032': '#c9d8e6', '#2e5e2b': '#a4b8cb' };

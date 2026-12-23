@@ -3,6 +3,7 @@
 import { $, pluriel } from '../core/outils.js';
 import { BATIMENTS, DECORS, TEINTES, ILES, NOMS_RESSOURCES, ilesOuvertes, cle, coord, estTerre, terrainDe, voisinsDe, verrouNiveau, dejaConstruit, peutPayer } from './regles.js';
 import { NB_CHAPITRES, JEUX_CAMPAGNE, buts, pret, finie, chapitreActuel, terminerChapitre, donner, changerJeu } from './campagne.js';
+import { ERES, DECOUVERTE_DE, DECOUVERTES, connait } from './science.js';
 import { imageType } from './peintre.js';
 import { ICONE } from './icones.js';
 import { S, sprite } from '../core/tuiles.js';
@@ -16,6 +17,7 @@ const AIDE = [
   ['Comment gagner des étoiles ?', 'En jouant ! Chaque partie en rapporte, même perdue. L’Aventure et les missions du jour en donnent davantage. Touchez « Jouer ».', 'jouer'],
   ['Je n’ai plus de bois, de pierre ou de blé', 'Touchez les bulles au-dessus des bâtiments pour ramasser. Abattre une forêt ou casser des rochers en donne aussi. Et les bateaux échangent ce que vous avez en trop.', 'troc', 'Voir le troc'],
   ['C’est long, un chantier…', 'Chaque partie gagnée fait avancer vos chantiers de 30 minutes. Vous pouvez aussi toucher le bâtiment puis « Finir », contre quelques étoiles.', 'jouer'],
+  ['À quoi sert le savoir ?', 'Chaque partie jouée en donne. Dans la Maison des savants, il devient des découvertes : de nouveaux bâtiments, des récoltes plus rapides… Quand tout est découvert, la ville change d’ère !', 'recherche', 'Voir les découvertes'],
   ['Comment relier les chemins ?', 'Posez-les côte à côte : ils se joignent tout seuls, comme les pavés, les haies, les barrières et les étangs. Un bâtiment au-dessus d’un chemin s’y raccorde aussi.', 'decors', 'Voir les chemins'],
   ['Comment avoir plus de beauté ?', 'Chaque bâtiment aime certains voisins : touchez-le puis « Infos » pour savoir lesquels. Quand vous posez, le nombre sur la case est la beauté gagnée.', null],
   ['Comment revenir en arrière ?', 'Aucun souci : touchez le bâtiment, puis « Déplacer » (c’est gratuit) ou « Retirer » (tout vous est rendu).', null],
@@ -27,7 +29,7 @@ const AIDE = [
 /**
  * @param {object} o  les outils de l'écran : etat(), scene(), fenetre(), dire(), guider(texte, cible, ms, humeur),
  *   boutique(cible), agrandir(), troc(), jouer(), aller(adresse), choisir(n, k), sauver(), majHud(), gagnerEtoiles(n),
- *   imageHtml(img, taille), feter(), regarderPhare(), devoiler(n)
+ *   imageHtml(img, taille), recherche(), texteVerrou(v), trouver(type), confettis(), decollage(), feter(), regarderPhare(), devoiler(n)
  */
 export function creerRose(o) {
   const E = () => o.etat();
@@ -63,7 +65,7 @@ export function creerRose(o) {
     const complet = pret(e);
     const r = await o.fenetre({
       titre: `Chapitre ${n} · ${ch.titre}`, large: true, classe: 'carnet',
-      corps: `<div class="carnet-pages"><div class="carnet-gauche">${portrait(complet ? 'rit' : 'calme', 112, true)}<p class="bulle-rose">${complet ? 'Vous avez tout fait ! Venez, on regarde le phare ensemble ?' : ch.recit}</p></div>
+      corps: `<div class="carnet-pages"><div class="carnet-gauche">${portrait(complet ? 'rit' : 'calme', 112, true)}<p class="bulle-rose">${complet ? 'Vous avez tout fait ! On tourne la page ensemble ?' : ch.recit}</p></div>
         <div><ul class="buts">${buts(e).sort((a, b) => a.ok - b.ok || a.i - b.i).map(ligneBut).join('')}</ul></div></div>
         <div class="frise" role="img" aria-label="Chapitre ${n} sur ${NB_CHAPITRES}">${pas}</div>`,
       boutons: complet ? [{ id: 'finir', texte: `Terminer le chapitre · +${ch.etoiles} ★`, classe: 'vert' }]
@@ -80,8 +82,8 @@ export function creerRose(o) {
 
   async function carnetFini() {
     const r = await o.fenetre({
-      titre: 'Le Grand Phare brille', large: 'moyen', classe: 'carnet',
-      corps: `<div class="carnet-pages"><div class="carnet-gauche">${portrait('rit', 112, true)}</div><p class="bulle-rose">Vous avez terminé l’histoire du Grand Phare ! L’archipel est à vous : agrandissez, embellissez, changez les saisons et les couleurs… Je reste votre voisine, bien sûr.</p></div>`,
+      titre: 'L’archipel des étoiles', large: 'moyen', classe: 'carnet',
+      corps: `<div class="carnet-pages"><div class="carnet-gauche">${portrait('rit', 112, true)}</div><p class="bulle-rose">Du premier rondin jusqu’aux étoiles : vous avez terminé toute l’histoire ! L’archipel est à vous : agrandissez, embellissez, changez les saisons et les couleurs… Je reste votre voisine, bien sûr.</p></div>`,
       boutons: [{ id: 'aide', texte: 'J’ai une question', classe: 'orange' }, { id: 'ok', texte: 'Fermer', classe: 'bleu' }],
     });
     if (r === 'aide') return aide();
@@ -103,14 +105,14 @@ export function creerRose(o) {
     if (!q) return;
     o.sauver();
     o.majHud();
-    o.regarderPhare();
+    if (!b.pour) o.regarderPhare();
     const reste = buts(E())[b.i];
-    o.dire(`Vous donnez ${q} ${NOMS_RESSOURCES[b.res]} pour le phare. ${reste.ok ? 'C’est tout ce qu’il fallait, merci !' : `Encore ${reste.n - reste.fait}.`}`);
+    o.dire(`Vous donnez ${q} ${NOMS_RESSOURCES[b.res]} pour ${b.pour || 'le phare'}. ${reste.ok ? 'C’est tout ce qu’il fallait, merci !' : `Encore ${reste.n - reste.fait}.`}`);
     if (pret(E())) setTimeout(rappeler, 1800);
   }
 
   /** « Montrer » : on emmène la joueuse au bon endroit, avec le geste à faire. */
-  function montrer(b) {
+  async function montrer(b) {
     const e = E();
     const JEU = { parties: null, aventure: 'niveaux', puzzles: 'puzzle', missions: '' };
     if (b.t === 'gagner') return o.aller(b.jeu);
@@ -118,6 +120,10 @@ export function creerRose(o) {
     if (b.t in JEU) return o.aller(JEU[b.t]);
     if (b.t === 'terre') return o.agrandir();
     if (b.t === 'eau') return montrerEau();
+    if (b.t === 'ere' || b.t === 'decouvertes') return o.recherche();
+    // il faut d'abord une découverte
+    const id = DECOUVERTE_DE[b.type || b.types?.[0]];
+    if (id && !connait(e, id) && !o.trouver(b.type)) { await o.recherche(DECOUVERTES[id].ere); return o.guider(`Il nous faut d’abord une découverte : « ${DECOUVERTES[id].nom} ».`, { genre: 'bouton', id: 'science' }, 9000, 'montre'); }
     if (b.t === 'batir' || b.t === 'jeux') {
       const convient = (c) => (b.t === 'jeux' ? BATIMENTS[c.type]?.jeu : c.type === b.type);
       const liste = [];
@@ -129,7 +135,7 @@ export function creerRose(o) {
         if (a) {
           o.choisir(a.n, a.k);
           const v = verrouNiveau(e, a.c.type, a.c.niveau + 1);
-          return o.guider(v?.jeu ? `Pour l’agrandir, il faut gagner ${pluriel(v.victoires, 'partie')} de ${JEUX_CAMPAGNE[v.jeu]} (${v.faites} pour l’instant).` : 'C’est celui-ci ! Touchez « Améliorer », en bas.', { genre: 'case', n: a.n, cle: a.k }, 9000, 'montre');
+          return o.guider(v?.jeu ? `Pour l’agrandir, il faut gagner ${pluriel(v.victoires, 'partie')} de ${JEUX_CAMPAGNE[v.jeu]} (${v.faites} pour l’instant).` : v ? o.texteVerrou(v) : 'C’est celui-ci ! Touchez « Améliorer », en bas.', { genre: 'case', n: a.n, cle: a.k }, 9000, 'montre');
         }
         if (chantier) { o.choisir(chantier.n, chantier.k); return o.guider('Il est en travaux. Une partie gagnée le ferait avancer de 30 minutes !', { genre: 'case', n: chantier.n, cle: chantier.k }, 8000); }
       }
@@ -165,6 +171,7 @@ export function creerRose(o) {
     fond.removeEventListener('click', surClic);
     if (suite === 'jouer') return o.jouer();
     if (suite === 'troc') return o.troc();
+    if (suite === 'recherche') return o.recherche();
     if (suite === 'agrandir') return o.agrandir();
     if (suite === 'carnet') return carnet();
     if (suite === 'decors') return o.boutique({ onglet: 'decors', montrer: 'chemin' });
@@ -177,6 +184,7 @@ export function creerRose(o) {
       ...x.teintes.map((t) => [`<span class="pot" style="--teinte:${TEINTES[t].couleur}"></span>`, `Toits : ${TEINTES[t].nom.toLowerCase()}`]),
       ...(x.niveau ? [[o.imageHtml(imageType('maison', x.niveau), 58), `Plans du niveau ${x.niveau}`]] : []),
       ...(x.ile > 0 ? [[`<span class="grand-ic">${ICONE.agrandir}</span>`, ILES[x.ile].nom]] : []),
+      ...(x.ere > 0 ? [[o.imageHtml(imageType('academie', x.ere), 58), `${ERES[x.ere].titre} est à portée`]] : []),
     ];
     return cartes.length ? `<p class="fiche-sous">Du nouveau pour l’archipel :</p><ul class="nouveautes">${cartes.map(([im, nom]) => `<li>${im}<b>${nom}</b></li>`).join('')}</ul>` : '';
   }
@@ -187,12 +195,13 @@ export function creerRose(o) {
     if (!r) return;
     o.gagnerEtoiles(r.etoiles);
     o.sauver();
-    o.feter();
-    o.regarderPhare();
-    await new Promise((ok) => setTimeout(ok, 2600));
+    let attente = 2600;
+    if (r.derniere && o.decollage()) attente = 7600; // la fusée s'en va !
+    else if (r.phare) { o.feter(); o.regarderPhare(); } else { o.confettis(); attente = 900; }
+    await new Promise((ok) => setTimeout(ok, attente));
     if (!o.scene()) return;
     await o.fenetre({
-      titre: r.derniere ? 'Le Grand Phare brille !' : `Chapitre ${r.numero} terminé !`, large: 'moyen', classe: 'nouveau carnet',
+      titre: r.derniere ? 'Vers les étoiles !' : r.fete || `Chapitre ${r.numero} terminé !`, large: 'moyen', classe: 'nouveau carnet',
       corps: `<div class="rayons" aria-hidden="true"></div><div class="carnet-pages"><div class="carnet-gauche">${portrait('rit', 112, true)}<p class="cadeau"><b>+${r.etoiles}</b> ${sprite(S.etoile, 40)}</p></div>
         <div><p class="bulle-rose">${r.fin}</p>${nouveautesHtml(r.nouveautes)}</div></div>`,
       boutons: [{ id: 'ok', texte: r.derniere ? 'Merci Rose !' : 'La suite', classe: 'vert' }],

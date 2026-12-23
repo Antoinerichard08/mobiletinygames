@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import {
-  BATIMENTS, DECORS, ORDRE_BATIMENTS, ORDRE_DECORS, TEINTES, VICTOIRES_NIVEAU, MINUTE, etatVide, cle, coord, terrainDe, niveauMax, construire, ameliorer,
+  BATIMENTS, DECORS, ORDRE_BATIMENTS, ORDRE_DECORS, MODERNISABLES, TEINTES, VICTOIRES_NIVEAU, MINUTE, etatVide, cle, coord, terrainDe, niveauMax, construire, ameliorer,
   decorer, verrouNiveau, teindre, troquer, trocMax, avancerChantiers, actualiser, dureeChantier, prixAcceleration, cadeauNiveau, stock, toutRamasser,
 } from '../src/ile/regles.js';
 import { CHAPITRES, buts, pret, changerJeu, donner, terminerChapitre, noterPartie, etapePhare } from '../src/ile/campagne.js';
@@ -32,10 +32,10 @@ test('raccords : une matière pleine partout se dessine sans trou, une case seul
   assert.equal(plusGrandGroupe(['0,0', '1,0', '1,1', '5,5']), 3);
 });
 
-test('chaque bâtiment a cinq niveaux dessinés, chaque décoration son image', () => {
+test('chaque bâtiment a tous ses niveaux dessinés, chaque décoration son image', () => {
   for (const type of ORDRE_BATIMENTS) {
-    assert.equal(niveauMax(type), 5, type);
-    assert.equal(BATIS[type].hauts.length, 5, type);
+    assert.equal(niveauMax(type), type === 'academie' ? 6 : MODERNISABLES.includes(type) ? 8 : 5, type);
+    assert.equal(BATIS[type].hauts.length, niveauMax(type), type);
     for (const c of BATIMENTS[type].cout) assert.ok(c.etoiles > 0, `${type} : un prix en étoiles`);
   }
   for (const type of ORDRE_DECORS) {
@@ -133,7 +133,8 @@ test('carnet : changer de jeu, donner pour le phare, finir un chapitre', () => {
   assert.equal(conseil(e, 0, T0).cible.id, 'carnet');
   const r = terminerChapitre(e);
   assert.equal(r.numero, 2);
-  assert.deepEqual(r.nouveautes.batiments, ['bibliotheque', 'salon'].filter((t) => BATIMENTS[t].chapitre === 3));
+  assert.ok(r.nouveautes.batiments.includes('academie'), 'la Maison des savants arrive au chapitre 3');
+  assert.deepEqual(r.nouveautes.batiments, ORDRE_BATIMENTS.filter((t) => BATIMENTS[t].chapitre === 3));
   assert.equal(buts(e).find((b) => b.t === 'jours').fait, 0, 'le compte repart à zéro');
 });
 
@@ -141,9 +142,9 @@ test('le phare grandit au fil des chapitres, et brille à la fin', () => {
   const e = etatVide(), etapes = CHAPITRES.map((_, i) => { e.campagne.chapitre = i + 1; return etapePhare(e); });
   assert.deepEqual([...etapes].sort((a, b) => a - b), etapes);
   assert.equal(etapes[0], 0);
-  assert.equal(new Set(etapes).size, 8);
+  assert.equal(new Set(etapes).size, 10);
   e.campagne.chapitre = CHAPITRES.length + 1;
-  assert.equal(etapePhare(e), 8);
+  assert.equal(etapePhare(e), 10);
 });
 
 test('journal : une partie finie ailleurs compte pour Rose et fait avancer les chantiers', () => {

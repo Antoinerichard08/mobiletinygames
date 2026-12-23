@@ -209,6 +209,49 @@ button.capsule { cursor: pointer; font: inherit; color: #fff; }
 .pastille-chapitre span { color: #ffe9a6; }
 .pastille-chapitre.pret { background: linear-gradient(180deg, #8ef05a, #3a9b1c); border-color: #fff; }
 
+/* la science : la pastille, et la fenêtre des découvertes */
+.pastille-science { position: relative; gap: 4px; padding: 0 12px 0 6px; overflow: hidden; }
+.pastille-science .capsule-ic { position: static; transform: none; width: 28px; height: 28px; }
+.pastille-science > i { position: absolute; left: 0; bottom: 0; height: 5px; background: #6fd0ff; }
+.pastille-science.pret { border-color: #6fd0ff; box-shadow: 0 0 0 3px rgba(111, 208, 255, .35); }
+.avec-helice { position: relative; top: calc(var(--ts) * .06); display: block; width: var(--ts); height: var(--ts); }
+.avec-helice .sprite + .sprite { position: absolute; left: 0; top: calc(var(--ts) * -.22); }
+.eres { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.eres button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 4px 2px 3px; border-radius: 12px; border: 3px solid #ecd6aa; background: #fff; color: #3a2410; cursor: pointer; }
+.eres button b { font-size: .92rem; line-height: 1.1; }
+.eres button.loin .bati { filter: grayscale(1) brightness(.75); opacity: .7; }
+.eres button.loin b { color: #6e5030; }
+.eres button.la { background: #fff1d8; }
+.eres button[aria-selected="true"] { border-color: var(--ere); box-shadow: 0 0 0 2px var(--ere); }
+.ere-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0 8px; padding: 8px 12px; border-radius: 12px; background: #fff8e8; border-left: 8px solid var(--ere); }
+.ere-tete p { margin: 0; }
+.ere-tete .prix { flex: none; font-size: 1.2rem; }
+.decouvertes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
+.decouvertes li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 4px 10px; align-items: center; padding: 8px 10px; border-radius: 14px; background: #fff; border: 2px solid #ecd6aa; }
+.dec-image { display: grid; place-items: center; height: 56px; border-radius: 10px; background: #a9d98b; }
+.dec-image .bati-cadre { background: none; }
+.dec-texte { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.dec-texte b { font-size: 1.08rem; }
+.dec-texte small { font-size: .95rem; color: #5f4426; }
+.dec-bas { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 30px; }
+.dec-etat { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-weight: 700; color: #6e4a20; }
+.dec-etat svg { width: 20px; height: 20px; }
+.dec-etat .but-jauge { flex: 1; }
+.dec-duree { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; color: #6e4a20; }
+.dec-duree svg { width: 16px; height: 16px; color: #c98a00; }
+.decouvertes li.su { background: #ecfbe2; border-color: #9ad27a; }
+.decouvertes .su .dec-etat { color: #2f6a16; }
+.decouvertes li.encours { border-color: #4fa3ff; background: #eef6ff; }
+.decouvertes li.loin { background: #f1e8d6; }
+.decouvertes li.loin .dec-image { background: #d8d2c2; }
+.decouvertes li.loin .dec-image > * { filter: grayscale(1) brightness(.8); }
+.ere-suite { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 10px 0 0; text-align: center; font-weight: 700; color: #6e4a20; }
+
+/* une découverte : l'image d'un côté, son histoire de l'autre */
+.trouvaille { position: relative; display: flex; align-items: center; justify-content: center; gap: 22px; }
+.trouvaille .nouveau-image { display: flex; gap: 10px; margin: 0; flex: none; }
+.trouvaille > div:last-child { max-width: 320px; }
+
 /* le carnet de Rose */
 .carnet-pages { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 8px 16px; align-items: start; }
 /* quand Rose parle, c'est son portrait qui prend la place du bouton */
@@ -260,11 +303,11 @@ button.capsule { cursor: pointer; font: inherit; color: #fff; }
 
 .panneau :not(.carte-image) > .bati-cadre { background: #7cbf5e; border-radius: 10px; }
 
-/* bâtiments entiers (batiments.png : 5 niveaux × 18 rangées de 16 × 32) et raccords */
+/* bâtiments entiers (batiments.png : 8 niveaux × 27 rangées de 16 × 32) et raccords */
 .bati-cadre { --e: calc(var(--taille) / max(16, var(--h))); width: var(--taille); height: var(--taille); flex: none; display: grid; justify-items: center; align-items: end; }
 .bati {
   width: calc(var(--e) * 16); height: calc(var(--e) * var(--h)); image-rendering: pixelated;
-  background: url('../../assets/ile/batiments.png') calc(var(--tc) * var(--e) * -16) calc((var(--tr) * 32 + 32 - var(--h)) * var(--e) * -1) / calc(var(--e) * 80) calc(var(--e) * 576) no-repeat;
+  background: url('../../assets/ile/batiments.png') calc(var(--tc) * var(--e) * -16) calc((var(--tr) * 32 + 32 - var(--h)) * var(--e) * -1) / calc(var(--e) * 128) calc(var(--e) * 864) no-repeat;
 }
 .teinte-bleu { background-image: url('../../assets/ile/batiments-bleu.png'); }
 .teinte-vert { background-image: url('../../assets/ile/batiments-vert.png'); }
@@ -276,6 +319,7 @@ button.capsule { cursor: pointer; font: inherit; color: #fff; }
 .r-paves { background-image: url('../../assets/ile/paves.png'); }
 .r-barriere { background-image: url('../../assets/ile/barriere.png'); }
 .r-haie { background-image: url('../../assets/ile/haie.png'); }
+.r-rails { background-image: url('../../assets/ile/rails.png'); }
 .r-muret { background-image: url('../../assets/ile/muret.png'); }
 
 /* icônes et ressources qui volent vers les compteurs */
@@ -490,7 +534,7 @@ button.capsule { cursor: pointer; font: inherit; color: #fff; }
   .jeu-ic.aventure { font-size: 32px; }
   .jeu small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .intro-jouer { display: none; }
-  .carte-image .tuile, .carte-image .sprite, .carte-image .raccord { --ts: 64px !important; }
+  .carte-image .tuile, .carte-image .sprite, .carte-image .raccord, .carte-image .avec-helice { --ts: 64px !important; }
   .carte-image .bati-cadre { --taille: 64px !important; }
   .carnet-gauche .rose { --rt: 64px !important; }
   .carnet-gauche .bulle-rose { font-size: .9rem; line-height: 1.25; padding: 6px 9px; }

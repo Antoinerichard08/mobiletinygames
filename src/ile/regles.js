@@ -13,15 +13,16 @@
 // La terre est un ensemble de cases, de forme libre ; elle s'agrandit case par case (on achète une case
 // d'eau collée à la terre). La mer qui la touche accueille les ports.
 import { aleaGraine, pluriel } from '../core/outils.js';
+import { ERES, DECOUVERTE_DE, connait, ere, ereDuNiveau, restantes, bonus, majBonus, scienceNeuve, actualiserScience, entrerDansEre } from './science.js';
 
 export const MINUTE = 60 * 1000;
 export const RESSOURCES = ['bois', 'pierre', 'ble'];
-export const NOMS_RESSOURCES = { bois: 'bois', pierre: 'pierre', ble: 'blé', pieces: 'pièces de puzzle', etoiles: 'étoiles' };
+export const NOMS_RESSOURCES = { bois: 'bois', pierre: 'pierre', ble: 'blé', pieces: 'pièces de puzzle', etoiles: 'étoiles', savoir: 'savoir' };
 /**
  * Ce qui se récolte sur l'île mais ne se range pas dans e.ressources : les pièces de puzzle (core/pieces.js)
- * et les étoiles (core/etoiles.js), créditées par l'écran au moment du ramassage.
+ * et les étoiles (core/etoiles.js), créditées par l'écran au moment du ramassage, et le savoir (e.science).
  */
-export const RECOLTES_EXTERIEURES = ['pieces', 'etoiles'];
+export const RECOLTES_EXTERIEURES = ['pieces', 'etoiles', 'savoir'];
 /** « 3 bois », « 1 pièce de puzzle », « 2 pièces de puzzle » (bois, pierre et blé sont invariables). */
 export const quantite = (q, res) => (res === 'pieces' ? pluriel(q, 'pièce de puzzle', 'pièces de puzzle') : res === 'etoiles' ? pluriel(q, 'étoile') : `${q} ${NOMS_RESSOURCES[res]}`);
 
@@ -148,6 +149,59 @@ export const BATIMENTS = {
     desc: 'De la petite estrade au grand théâtre à coupole',
   },
 
+  // La recherche (science.js) : la Maison des savants, dont le niveau est l'ère de la ville, puis ce que l'on découvre
+  academie: {
+    nom: 'Maison des savants', base: 6, debloque: 0, chapitre: 3, duree: 1, unique: true, aime: { bibliotheque: 2, village: 1, cadran: 1, arbre: 1 }, habitants: 1,
+    prod: { res: 'savoir', periodes: [300, 220, 160, 120, 100, 80], plafonds: [6, 9, 12, 16, 20, 24] },
+    cout: [
+      { etoiles: 5, bois: 14, pierre: 6 }, { etoiles: 16, bois: 120, pierre: 90, ble: 60 }, { etoiles: 28, bois: 500, pierre: 450, ble: 350 },
+      { etoiles: 40, bois: 1500, pierre: 1500, ble: 1200 }, { etoiles: 50, bois: 2500, pierre: 2500, ble: 2000 }, { etoiles: 60, bois: 3500, pierre: 3500, ble: 3000 },
+    ],
+    desc: 'On y fait les découvertes ; l’agrandir, c’est changer d’ère',
+  },
+  forge: {
+    nom: 'Forge', base: 6, debloque: 0, duree: 2, aime: { carriere: 2, village: 1, hameau: 1 }, habitants: 1, prod: { res: 'pierre', minutes: 2.5 },
+    cout: [{ etoiles: 8, bois: 50, pierre: 60 }, { etoiles: 9, bois: 80, pierre: 100, ble: 40 }, { etoiles: 12, bois: 120, pierre: 160, ble: 70 }, { etoiles: 18, bois: 160, pierre: 200, ble: 110 }, { etoiles: 28, bois: 240, pierre: 280, ble: 190 }],
+    desc: 'Le marteau chante, et la pierre arrive même sans rochers',
+  },
+  serre: {
+    nom: 'Serre', base: 7, debloque: 0, duree: 2.5, aime: { champ: 1, chateau: 2, rosiers: 1, tulipes: 1 }, habitants: 0, prod: { res: 'ble', minutes: 1.5 },
+    cout: [{ etoiles: 12, bois: 150, pierre: 200, ble: 80 }, { etoiles: 12, bois: 200, pierre: 260, ble: 120 }, { etoiles: 15, bois: 280, pierre: 340, ble: 200 }, { etoiles: 20, bois: 180, pierre: 220, ble: 140 }, { etoiles: 30, bois: 260, pierre: 300, ble: 220 }],
+    desc: 'Un jardin sous le verre, où il fait toujours doux',
+  },
+  manufacture: {
+    nom: 'Manufacture', base: 8, debloque: 0, duree: 4, aime: { rails: 1, forge: 2, port: 1 }, habitants: 2, prod: { res: 'bois', minutes: 1.2 },
+    cout: [{ etoiles: 18, bois: 700, pierre: 800, ble: 500 }, { etoiles: 18, bois: 800, pierre: 900, ble: 600 }, { etoiles: 22, bois: 950, pierre: 1050, ble: 750 }, { etoiles: 26, bois: 600, pierre: 650, ble: 450 }, { etoiles: 34, bois: 400, pierre: 420, ble: 300 }],
+    desc: 'Ses machines à vapeur débitent le bois toute la journée',
+  },
+  gare: {
+    nom: 'Gare', base: 9, debloque: 0, duree: 4, aime: { rails: 2, village: 2, marche: 1 }, habitants: 1,
+    cout: [{ etoiles: 18, bois: 800, pierre: 700, ble: 400 }, { etoiles: 18, bois: 850, pierre: 850, ble: 500 }, { etoiles: 22, bois: 1000, pierre: 1000, ble: 700 }, { etoiles: 26, bois: 620, pierre: 620, ble: 450 }, { etoiles: 34, bois: 420, pierre: 420, ble: 320 }],
+    desc: 'Posez au moins quatre rails : un petit train se met à rouler',
+  },
+  centrale: {
+    nom: 'Centrale électrique', base: 9, debloque: 0, duree: 5, aime: { manufacture: 2, reverbere: 1, gare: 1 }, habitants: 1,
+    cout: [{ etoiles: 24, bois: 1300, pierre: 1600, ble: 1000 }, { etoiles: 24, bois: 1400, pierre: 1700, ble: 1100 }, { etoiles: 28, bois: 1600, pierre: 1900, ble: 1300 }, { etoiles: 32, bois: 900, pierre: 1050, ble: 750 }, { etoiles: 38, bois: 520, pierre: 600, ble: 450 }],
+    desc: 'Elle éclaire tout l’archipel sans un bruit',
+  },
+  cinema: {
+    nom: 'Cinéma', base: 10, debloque: 0, duree: 5, unique: true, aime: { theatre: 2, reverbere: 1, auto: 1, village: 2 }, habitants: 1,
+    prod: { res: 'etoiles', periodes: [1440, 1200, 960, 840, 720], plafonds: [2, 3, 4, 5, 6] },
+    cout: [{ etoiles: 26, bois: 1500, pierre: 1300, ble: 1200 }, { etoiles: 26, bois: 1600, pierre: 1400, ble: 1300 }, { etoiles: 30, bois: 1800, pierre: 1600, ble: 1500 }, { etoiles: 34, bois: 1000, pierre: 950, ble: 850 }, { etoiles: 40, bois: 560, pierre: 540, ble: 500 }],
+    desc: 'Deux séances par jour, et quelques étoiles pour vous',
+  },
+  planetarium: {
+    nom: 'Planétarium', base: 11, debloque: 0, duree: 6, unique: true, aime: { academie: 3, eolienne: 1, bulle: 1 }, habitants: 1,
+    prod: { res: 'savoir', periodes: [200, 170, 140, 120, 100], plafonds: [8, 10, 12, 16, 20] },
+    cout: [{ etoiles: 34, bois: 2200, pierre: 2400, ble: 2000 }, { etoiles: 34, bois: 2300, pierre: 2500, ble: 2100 }, { etoiles: 38, bois: 2500, pierre: 2700, ble: 2300 }, { etoiles: 42, bois: 1300, pierre: 1400, ble: 1200 }, { etoiles: 48, bois: 700, pierre: 750, ble: 650 }],
+    desc: 'Le ciel tout entier sous une coupole ; il donne du savoir',
+  },
+  fusee: {
+    nom: 'Fusée', base: 14, debloque: 0, duree: 8, unique: true, aime: { academie: 2, planetarium: 2, panneaux: 1 }, habitants: 1,
+    cout: [{ etoiles: 40, bois: 2600, pierre: 3000, ble: 2200 }, { etoiles: 40, bois: 2800, pierre: 3200, ble: 2400 }, { etoiles: 45, bois: 3000, pierre: 3400, ble: 2600 }, { etoiles: 50, bois: 1600, pierre: 1800, ble: 1400 }, { etoiles: 60, bois: 850, pierre: 950, ble: 750 }],
+    desc: 'Le grand rêve de l’archipel, étage après étage',
+  },
+
   // Les maisons de jeux : une par jeu, une seule de chaque. Elles s'agrandissent quand on gagne à LEUR jeu,
   // et rapportent de temps en temps une étoile.
   bibliotheque: maisonDeJeu('Bibliothèque', 'sudoku', 2, { village: 2, banc: 1, maison: 1 }, 'Le rendez-vous du Sudoku'),
@@ -161,7 +215,13 @@ for (const def of Object.values(BATIMENTS)) def.cout.forEach((c, i) => {
   if (i < 3 || c.etoiles < 10 || (def === BATIMENTS.atelier && i === 3)) return;
   for (const r of RESSOURCES) if (c[r]) c[r] *= i === 3 ? 2 : 4;
 });
-export const ORDRE_BATIMENTS = ['hameau', 'champ', 'maison', 'carriere', 'ferme', 'atelier', 'bibliotheque', 'salon', 'pavillon', 'fontaine', 'club', 'village', 'port', 'moulin', 'chateau', 'marche', 'chapelle', 'theatre'];
+/** Les niveaux 6, 7 et 8 (vapeur, électricité, étoiles) des bâtiments de toujours. */
+export const MODERNISABLES = ['hameau', 'champ', 'carriere', 'maison', 'ferme', 'village', 'port', 'moulin'];
+for (const type of MODERNISABLES) {
+  const def = BATIMENTS[type], p = 0.7 + def.base / 10;
+  [[24, 1300], [30, 1900], [36, 2600]].forEach(([etoiles, q]) => def.cout.push({ etoiles: Math.round(etoiles * p), bois: Math.round((q * p) / 50) * 50, pierre: Math.round((q * 0.9 * p) / 50) * 50, ble: Math.round((q * 0.8 * p) / 50) * 50 }));
+}
+export const ORDRE_BATIMENTS = ['hameau', 'champ', 'maison', 'carriere', 'ferme', 'academie', 'atelier', 'bibliotheque', 'salon', 'pavillon', 'fontaine', 'club', 'village', 'port', 'moulin', 'chateau', 'marche', 'chapelle', 'theatre', 'forge', 'serre', 'manufacture', 'gare', 'centrale', 'cinema', 'planetarium', 'fusee'];
 /** Ce qu'on gagne en temps de travail de l'Atelier (minutes) : une partie gagnée selon sa difficulté, une mission. */
 export const AVANCE_PARTIE = { facile: 30, moyen: 45, difficile: 60 };
 export const AVANCE_PARTIE_DEFAUT = 45;
@@ -203,6 +263,19 @@ export const DECORS = {
   kiosque: { nom: 'Kiosque à musique', beaute: 8, aime: { paves: 1, banc: 1 }, cout: { bois: 80, pierre: 60, etoiles: 8 }, chapitre: 19, desc: 'Concert tous les dimanches' },
   doree: { nom: 'Statue dorée', beaute: 12, aime: { paves: 1, haie: 1 }, cout: { pierre: 160, etoiles: 15 }, chapitre: 23, desc: 'En l’honneur de la bâtisseuse' },
 
+  // Les découvertes, ère après ère (science.js)
+  cadran: { nom: 'Cadran solaire', beaute: 4, aime: { academie: 1, fleurs: 1 }, cout: { pierre: 20, etoiles: 1 }, desc: 'L’heure, sans jamais le remonter' },
+  montgolfiere: { nom: 'Montgolfière', beaute: 8, aime: { cerisier: 1, chateau: 1 }, cout: { bois: 120, ble: 80, etoiles: 5 }, desc: 'Elle se balance doucement au bout de sa corde' },
+  rails: { nom: 'Voie ferrée', raccord: 'trait', beaute: 3, aime: { gare: 1, manufacture: 1 }, cout: { bois: 40, pierre: 40 }, desc: 'Quatre rails reliés, et un petit train y roule' },
+  telegraphe: { nom: 'Télégraphe', beaute: 5, aime: { gare: 1, rails: 1 }, cout: { bois: 120, etoiles: 2 }, desc: 'Des nouvelles de très loin' },
+  reverbere: { nom: 'Réverbère', beaute: 6, aime: { paves: 1, cinema: 1 }, cout: { pierre: 200, etoiles: 3 }, desc: 'Deux globes de lumière, et une jardinière' },
+  auto: { nom: 'Automobile', beaute: 8, aime: { paves: 1, maison: 1 }, cout: { pierre: 350, bois: 150, etoiles: 5 }, desc: 'La plus belle du quartier' },
+  antenne: { nom: 'Antenne de radio', beaute: 9, aime: { academie: 1, village: 1 }, cout: { pierre: 500, etoiles: 6 }, desc: 'Ici Radio-Archipel !' },
+  panneaux: { nom: 'Panneaux solaires', beaute: 8, aime: { maison: 1, champ: 1 }, cout: { pierre: 450, etoiles: 5 }, desc: 'Ils boivent le soleil toute la journée' },
+  eolienne: { nom: 'Éolienne', beaute: 10, aime: { moulin: 2, champ: 1 }, cout: { pierre: 600, bois: 200, etoiles: 6 }, desc: 'Elle tourne au moindre souffle' },
+  robot: { nom: 'Robot jardinier', beaute: 10, aime: { rosiers: 1, tulipes: 1, serre: 1 }, cout: { pierre: 600, ble: 400, etoiles: 7 }, desc: 'Il arrose, il taille, il dit bonjour' },
+  bulle: { nom: 'Jardin sous bulle', beaute: 14, aime: { cerisier: 1, etang: 1 }, cout: { pierre: 800, ble: 800, etoiles: 9 }, desc: 'Un printemps qui ne finit jamais' },
+
   // De saison : seulement en vente pendant la leur (saisons.js)
   oeufs: { nom: 'Œufs de Pâques', beaute: 4, saison: 'printemps', aime: { fleurs: 1 }, cout: { etoiles: 2 }, chapitre: 2, desc: 'Au printemps seulement' },
   citrouilles: { nom: 'Citrouilles', beaute: 4, saison: 'automne', aime: { champ: 1 }, cout: { ble: 12, etoiles: 1 }, chapitre: 2, desc: 'En automne seulement' },
@@ -213,6 +286,7 @@ export const ORDRE_DECORS = [
   'chemin', 'barriere', 'fleurs', 'buisson', 'arbre', 'noel', 'bonhomme', 'oeufs', 'citrouilles', 'automne', 'sapin', 'champignons', 'ruche', 'puits', 'panneau',
   'banc', 'tulipes', 'pont', 'nenuphars', 'lampadaire', 'paves', 'haie', 'rosiers', 'muret', 'charrette', 'epouvantail', 'statue',
   'topiaire', 'cerisier', 'pique', 'arche', 'kiosque', 'doree',
+  'cadran', 'montgolfiere', 'rails', 'telegraphe', 'reverbere', 'auto', 'antenne', 'panneaux', 'eolienne', 'robot', 'bulle',
 ];
 /** Les couleurs de toit : gratuites, on en change quand on veut. chapitre : quand elles arrivent. */
 export const TEINTES = {
@@ -350,13 +424,15 @@ function ileRectangle(ext) {
 }
 
 export function etatVide() {
-  return { version: 3, active: 0, ressources: { bois: 0, pierre: 0, ble: 0 }, iles: ILES.map((_, n) => ileNeuve(n)), campagne: campagneNeuve() };
+  return { version: 3, active: 0, ressources: { bois: 0, pierre: 0, ble: 0 }, iles: ILES.map((_, n) => ileNeuve(n)), campagne: campagneNeuve(), science: scienceNeuve() };
 }
 /** L'état de la campagne (voir campagne.js) : le chapitre en cours, ce qui a été compté, et le compte au début du chapitre. */
 export const campagneNeuve = () => ({ chapitre: 1, compteurs: {}, base: {}, livre: {}, jeux: {}, dernierJour: null });
 /** Une sauvegarde d'avant la campagne : elle commence au chapitre 1, mais garde tout ce qui était déjà ouvert. */
 function completer(e) {
   while (e.iles.length < ILES.length) e.iles.push(ileNeuve(e.iles.length));
+  if (!e.science) e.science = scienceNeuve();
+  majBonus(e);
   if (!e.campagne) {
     e.campagne = campagneNeuve();
     const b = beauteTotale(e);
@@ -435,7 +511,8 @@ export const toutEstOuvert = () => toutOuvert;
 export const ilesOuvertes = (e) => (toutOuvert ? ILES.length : Math.max(e.acquises || 1, ILES.filter((ile) => chapitre(e) >= ile.chapitre).length));
 export function estDebloque(e, type) {
   const def = BATIMENTS[type] || DECORS[type];
-  return toutOuvert || (beauteTotale(e) >= (def.debloque || 0) && chapitre(e) >= (def.chapitre || 1));
+  const id = DECOUVERTE_DE[type];
+  return toutOuvert || (beauteTotale(e) >= (def.debloque || 0) && chapitre(e) >= (def.chapitre || 1) && (!id || connait(e, id)));
 }
 export const teinteOuverte = (e, teinte) => toutOuvert || chapitre(e) >= TEINTES[teinte].chapitre;
 /** Repeint le toit d'un bâtiment (gratuit). */
@@ -449,11 +526,19 @@ export function teindre(e, n, x, y, teinte) {
 export const victoiresA = (e, jeu) => e.campagne?.compteurs[`gagner:${jeu}`] || 0;
 /**
  * Ce qui manque, à part le prix, pour atteindre ce niveau : null si rien, sinon { chapitre } (les plans du
- * Gardien) ou { jeu, victoires, faites } (les maisons de jeux).
+ * Gardien), { jeu, victoires, faites } (les maisons de jeux), { ere } (les niveaux 6 à 8), ou { decouvertes, ere } (la
+ * Maison des savants : tout découvrir dans une ère avant de passer à la suivante).
  */
 export function verrouNiveau(e, type, vers) {
   if (toutOuvert) return null;
   const def = BATIMENTS[type], ch = CHAPITRE_NIVEAU[vers];
+  if (type === 'academie') {
+    if (vers === 1 || !ERES[vers]) return null;
+    const reste = restantes(e, vers - 1).length;
+    if (reste) return { decouvertes: reste, ere: vers - 1 };
+    return chapitre(e) < ERES[vers].chapitre ? { chapitre: ERES[vers].chapitre } : null;
+  }
+  if (ere(e) < ereDuNiveau(vers)) return { ere: ereDuNiveau(vers) };
   if (ch && chapitre(e) < ch && !(type === 'village' || type === 'atelier' ? vers === 4 : false)) return { chapitre: ch };
   if (def.jeu && victoiresA(e, def.jeu) < VICTOIRES_NIVEAU[vers - 1]) return { jeu: def.jeu, victoires: VICTOIRES_NIVEAU[vers - 1], faites: victoiresA(e, def.jeu) };
   return null;
@@ -539,8 +624,13 @@ export function peutPoser(ile, x, y, type) {
 }
 
 /** Quelques minutes pour les premiers niveaux, puis de vrais grands travaux (qu'une partie gagnée fait avancer). */
-export function dureeChantier(type, versNiveau) {
+export function dureeChantier(type, versNiveau, e = null) {
+  return Math.round(dureeBrute(type, versNiveau) / (1 + (e ? bonus(e, 'chantier') : 0)));
+}
+function dureeBrute(type, versNiveau) {
   const d = BATIMENTS[type].duree;
+  if (type === 'academie') return [1, 30, 90, 150, 210, 240][versNiveau - 1] * MINUTE;
+  if (versNiveau > 5) return Math.max(40, d * (20 * versNiveau - 60)) * MINUTE;
   if (versNiveau === 5) return Math.max(30, d * 40) * MINUTE;
   if (versNiveau === 4 && BATIMENTS[type].cout[3].etoiles >= 10 && type !== 'atelier') return Math.max(8, d * 12) * MINUTE;
   return d * (1 + (versNiveau - 1) * 0.5) * MINUTE;
@@ -571,7 +661,7 @@ export function construire(e, n, x, y, type, etoiles, payerEtoiles, t) {
   if (!batisseursLibres(e)) return { ok: false, raison: 'batisseurs' };
   if (!peutPayer(e, etoiles, def.cout[0])) return { ok: false, raison: 'cout', manque: manque(e, etoiles, def.cout[0]) };
   if (!payer(e, def.cout[0], payerEtoiles)) return { ok: false, raison: 'cout' };
-  ile.cases[cle(x, y)] = { type, niveau: 0, chantier: { debut: t, fin: t + dureeChantier(type, 1), vers: 1 }, depuis: t };
+  ile.cases[cle(x, y)] = { type, niveau: 0, chantier: { debut: t, fin: t + dureeChantier(type, 1, e), vers: 1 }, depuis: t };
   return { ok: true };
 }
 
@@ -589,7 +679,7 @@ export function ameliorer(e, n, x, y, etoiles, payerEtoiles, t) {
   const cout = BATIMENTS[c.type].cout[c.niveau];
   if (!peutPayer(e, etoiles, cout)) return { ok: false, raison: 'cout', manque: manque(e, etoiles, cout) };
   if (!payer(e, cout, payerEtoiles)) return { ok: false, raison: 'cout' };
-  c.chantier = { debut: t, fin: t + dureeChantier(c.type, c.niveau + 1), vers: c.niveau + 1 };
+  c.chantier = { debut: t, fin: t + dureeChantier(c.type, c.niveau + 1, e), vers: c.niveau + 1 };
   return { ok: true };
 }
 
@@ -714,7 +804,7 @@ function actualiserTresor(e, t) {
     return { genre: 'tresor', n: e.tresor.n, cle: e.tresor.cle };
   }
   if (e.prochainTresor === undefined) { e.prochainTresor = t + 2 * MINUTE; return null; } // la toute première arrive vite
-  if (t < e.prochainTresor) return null;
+  if (t < e.prochainTresor - (bonus(e, 'bouteille') ? INTERVALLE_TRESOR / 2 : 0)) return null;
   const n = Math.floor(alea() * ilesOuvertes(e));
   const places = plages(e.iles[n]);
   if (!places.length) { e.prochainTresor = t + INTERVALLE_TRESOR; return null; }
@@ -742,7 +832,7 @@ export function paliers() {
 }
 /** Les niveaux de l'île : de plus en plus espacés, bien au-delà des derniers bâtiments à débloquer. */
 export const SEUILS_NIVEAU = [
-  5, 10, 15, 20, 30, 50, 75, 100, 130, 165, 200, 240, 285, 335, 390, 450, 520, 600, 690, 790, 900, 1020, 1150, 1290, 1440, 1600, 1800, 2000, 2250, 2500,
+  5, 10, 15, 20, 30, 50, 75, 100, 130, 165, 200, 240, 285, 335, 390, 450, 520, 600, 690, 790, 900, 1020, 1150, 1290, 1440, 1600, 1800, 2000, 2250, 2500, 2800, 3100, 3500, 3900, 4400, 5000, 5700, 6500,
 ];
 /** Un niveau de plus, c'est un cadeau : { niveau, etoiles }, une fois par niveau. Null s'il n'y a rien de neuf. */
 export function cadeauNiveau(e) {
@@ -811,21 +901,21 @@ export function produit(ile, x, y) {
   return false;
 }
 
-/** Temps pour produire une unité (ms) ; l'Atelier a sa propre table, les autres vont plus vite à chaque niveau. */
-export function periode(c) {
-  const p = BATIMENTS[c.type].prod;
-  return p.periodes ? p.periodes[Math.min(p.periodes.length, c.niveau) - 1] * MINUTE : (p.minutes * MINUTE) / c.niveau;
+/** `ile` : son île, pour compter les bonus des découvertes. Temps pour produire une unité (ms) ; l'Atelier a sa propre table, les autres vont plus vite à chaque niveau. */
+export function periode(c, ile = null) {
+  const p = BATIMENTS[c.type].prod, rapide = 1 + (ile?.bonus?.[p.res] || 0);
+  return (p.periodes ? p.periodes[Math.min(p.periodes.length, c.niveau) - 1] * MINUTE : (p.minutes * MINUTE) / c.niveau) / rapide;
 }
-export function plafond(c) {
+export function plafond(c, ile = null) {
   const p = BATIMENTS[c.type].prod;
-  return p.plafonds ? p.plafonds[Math.min(p.plafonds.length, c.niveau) - 1] : PLAFOND_PAR_NIVEAU * c.niveau;
+  return p.plafonds ? p.plafonds[Math.min(p.plafonds.length, c.niveau) - 1] : Math.round(PLAFOND_PAR_NIVEAU * c.niveau * (1 + (ile?.bonus?.reserve || 0)));
 }
 
 /** Stock prêt à ramasser. */
 export function stock(ile, x, y, t) {
   const c = ile.cases[cle(x, y)];
   if (!produit(ile, x, y)) return 0;
-  return Math.min(plafond(c), Math.floor((t - c.depuis) / periode(c)));
+  return Math.min(plafond(c, ile), Math.floor((t - c.depuis) / periode(c, ile)));
 }
 
 /** Ramasse la récolte d'un bâtiment. Renvoie { res, n }. */
@@ -835,22 +925,24 @@ export function ramasser(e, n, x, y, t) {
   if (!q) return { res: null, n: 0 };
   const res = BATIMENTS[c.type].prod.res;
   if (!RECOLTES_EXTERIEURES.includes(res)) e.ressources[res] += q;
+  if (res === 'savoir') e.science.savoir += q;
   if (c.type === 'atelier') {
     // l'Atelier garde le temps gagné au-delà de sa réserve (jusqu'à une réserve de plus) : rien ne se perd
     c.depuis = Math.max(c.depuis + q * periode(c), t - plafond(c) * periode(c));
     return { res, n: q };
   }
   // on garde l'avancement de l'unité en cours (sauf si le stock était plein)
-  const plein = q >= plafond(c);
-  c.depuis = plein ? t : c.depuis + q * periode(c);
+  const plein = q >= plafond(c, ile);
+  c.depuis = plein ? t : c.depuis + q * periode(c, ile);
   return { res, n: q };
 }
 
-/** L'Atelier du puzzle de l'archipel (terminé), ou null. */
-export function atelier(e) {
-  for (const ile of e.iles) for (const [k, c] of Object.entries(ile.cases)) if (c.type === 'atelier' && c.niveau > 0) return { ile, cle: k, c };
+/** Un bâtiment unique de l'archipel (terminé) : { ile, n, cle, c }, ou null. */
+export function trouver(e, type) {
+  for (const [n, ile] of e.iles.entries()) for (const [k, c] of Object.entries(ile.cases)) if (c.type === type && c.niveau > 0) return { ile, n, cle: k, c };
   return null;
 }
+export const atelier = (e) => trouver(e, 'atelier');
 /**
  * Fait avancer le temps de l'Atelier (une partie gagnée, une mission…). Le temps au-delà de la réserve
  * pleine est gardé, jusqu'à une réserve de plus. Renvoie les minutes vraiment gagnées (0 sans Atelier).
@@ -940,6 +1032,7 @@ export function acheterCase(e, n, x, y, etoiles, payerEtoiles) {
  */
 export function actualiser(e, t) {
   const evenements = [];
+  actualiserScience(e, t);
   e.iles.forEach((ile, n) => {
     for (const [k, c] of Object.entries(ile.cases)) {
       if (c.chantier && t >= c.chantier.fin) {
@@ -947,14 +1040,15 @@ export function actualiser(e, t) {
         const avant = beauteIle(ile);
         if (!etaitNeuf && BATIMENTS[c.type]?.prod && c.depuis !== undefined) {
           // ce qui a déjà été produit garde sa valeur : le nouveau rythme ne compte qu'à partir de la fin des travaux
-          const fin = c.chantier.fin, maxi = plafond(c) * (c.type === 'atelier' ? 2 : 1);
-          const unites = Math.min(maxi, Math.max(0, (fin - c.depuis) / periode(c)));
+          const fin = c.chantier.fin, maxi = plafond(c, ile) * (c.type === 'atelier' ? 2 : 1);
+          const unites = Math.min(maxi, Math.max(0, (fin - c.depuis) / periode(c, ile)));
           c.niveau = c.chantier.vers;
-          c.depuis = fin - unites * periode(c);
+          c.depuis = fin - unites * periode(c, ile);
         }
         c.niveau = c.chantier.vers;
         if (etaitNeuf) c.depuis = c.chantier.fin;
         c.chantier = null;
+        if (c.type === 'academie') entrerDansEre(e, c.niveau);
         evenements.push({ genre: etaitNeuf ? 'construit' : 'agrandi', n, cle: k, type: c.type, niveau: c.niveau, gain: beauteIle(ile) - avant });
       }
     }
@@ -975,13 +1069,13 @@ export function actualiser(e, t) {
 
 // ---------- Le troc avec les bateaux de passage ----------
 
-/** On donne 3 d'une ressource pour 1 d'une autre : on n'est jamais bloqué faute de pierre ou de blé. */
-export const TAUX_TROC = 3;
+/** On donne 3 d'une ressource pour 1 d'une autre (2 avec les comptoirs) : on n'est jamais bloqué faute de pierre ou de blé. */
+export const tauxTroc = (e) => 3 - bonus(e, 'troc');
 /** Combien on peut recevoir au plus en échangeant tout `de`. */
-export const trocMax = (e, de) => Math.floor((e.ressources[de] || 0) / TAUX_TROC);
+export const trocMax = (e, de) => Math.floor((e.ressources[de] || 0) / tauxTroc(e));
 export function troquer(e, de, vers, n) {
   if (de === vers || !RESSOURCES.includes(de) || !RESSOURCES.includes(vers) || !(n > 0) || n > trocMax(e, de)) return false;
-  e.ressources[de] -= n * TAUX_TROC;
+  e.ressources[de] -= n * tauxTroc(e);
   e.ressources[vers] += n;
   return true;
 }

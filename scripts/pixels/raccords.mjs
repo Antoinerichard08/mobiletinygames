@@ -112,6 +112,14 @@ export function dessinerRaccords() {
     if (s) { bloc(4, 9, 11, 15, false); if (o) g.rect(0, 10, 4, 3, '#24501f'); if (e) g.rect(12, 10, 4, 3, '#24501f'); }
     g.point(6, 5, 'v').point(9, 8, 'v'); if (e) g.point(13, 5, 'v'); if (o) g.point(2, 7, 'v');
   });
+  // la voie ferrée : traverses de bois, deux rails ; elle tourne et se croise toute seule
+  quatreVoisins('rails.png', (g, { n, s, e, o }) => {
+    const seul = !(n || s || e || o), h = e || o || seul, v = n || s, x0 = o || seul ? 0 : 5, x1 = e || seul ? 16 : 11, y0 = n ? 0 : 5, y1 = s ? 16 : 11;
+    if (h) for (let x = x0; x < x1; x++) { g.point(x, 4, '#8c6d49').point(x, 11, '#8c6d49'); if (x % 4 < 2) g.rect(x, 4, 1, 8, x % 4 ? '#826442' : 'f'); }
+    if (v) for (let y = y0; y < y1; y++) { if (!h) g.point(4, y, '#8c6d49').point(11, y, '#8c6d49'); if (y % 4 < 2) g.rect(4, y, 8, 1, y % 4 ? '#826442' : 'f'); }
+    if (h) g.rect(x0, 5, x1 - x0, 1, 'V').rect(x0, 6, x1 - x0, 1, 'n').rect(x0, 9, x1 - x0, 1, 'V').rect(x0, 10, x1 - x0, 1, 'n');
+    if (v) g.rect(5, y0, 1, y1 - y0, 'n').rect(6, y0, 1, y1 - y0, 'V').rect(9, y0, 1, y1 - y0, 'n').rect(10, y0, 1, y1 - y0, 'V');
+  });
   // muret de pierre, comme celui de la maison du pack
   quatreVoisins('muret.png', (g, { n, s, e, o }) => {
     const pierre = (x, y, l, h) => { for (let j = 0; j < h; j++) for (let i = 0; i < l; i++) g.point(x + i, y + j, (x + i + (y + j) * 2) % 5 === 0 ? 'n' : 'l'); };
