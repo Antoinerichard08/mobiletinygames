@@ -47,6 +47,7 @@ import { creerRendu } from './monde.js';
 import { imageCase, imageType, morceaux, chargerPlanches, peindreSol, MARGE } from './peintre.js';
 import { creerVie, FLEURIS } from './vie.js';
 import { suivreGestes } from './gestes.js';
+import { laisserArriver } from '../core/doigt.js';
 import { ICONE } from './icones.js';
 
 chargerStyle(new URL('./ile.css', import.meta.url));
@@ -267,7 +268,7 @@ function etatDessin() {
     agrandir: ui.mode === 'agrandir' ? ui.agrandir : null,
     agrandirChoix: ui.mode === 'agrandir' ? ui.agrandirChoix : null,
     guide: ui.guide?.cible?.genre === 'case' ? ui.guide.cible : null,
-    ciel: ui.temps, arcVu: ui.arcVu, voeuFait: ui.voeuFait, demandes: ui.mode === 'libre' ? ui.demandes : [],
+    ciel: ui.temps, arcVu: ui.arcVu, voeuFait: ui.voeuFait, demandes: ui.mode === 'libre' && !sel ? ui.demandes : [], // une case choisie : son nom s'écrit là où flottent leurs bulles
     saison: saison(), nuit: ui.nuit, fete: ui.fete, phare: etapePhare(E), appelPhare: ui.mode === 'libre' && ui.chapitrePret,
   };
 }
@@ -685,6 +686,7 @@ function majActions(seulementSiChange = false) {
   if (seulementSiChange && sig === signatureActions) return;
   const nouveau = boite.hidden || !signatureActions.startsWith(`${sel.n}|${sel.cle}|`);
   signatureActions = sig;
+  if (nouveau) laisserArriver(250);
   boite.innerHTML = actions.map((a) => `
     <button class="action ${a.couleur}" data-action="${a.id}">
       <span class="action-rond">${a.image || a.icone}</span>
@@ -712,11 +714,14 @@ function deselectionner() {
 // ---------- Toucher le monde ----------
 
 function cibleSous(p) {
-  for (let i = rendu.cibles.length - 1; i >= 0; i--) {
-    const c = rendu.cibles[i];
-    if (p.x >= c.x0 - 6 && p.x <= c.x1 + 6 && p.y >= c.y0 - 6 && p.y <= c.y1 + 6) return c;
+  // deux bulles se touchent parfois : la plus proche du doigt gagne
+  let mieux = null, d = Infinity;
+  for (const c of rendu.cibles) {
+    if (p.x < c.x0 - 6 || p.x > c.x1 + 6 || p.y < c.y0 - 6 || p.y > c.y1 + 6) continue;
+    const e = Math.hypot(p.x - (c.x0 + c.x1) / 2, p.y - (c.y0 + c.y1) / 2);
+    if (e <= d) { d = e; mieux = c; }
   }
-  return null;
+  return mieux;
 }
 
 async function toucher(p) {
@@ -969,6 +974,7 @@ function entrerModePose(pose) {
   ui.selection = null;
   majActions();
   scene.classList.add('en-pose');
+  laisserArriver();
   const nom = pose.genre === 'deplacer' ? `Déplacer : ${nomDe(pose.type)}` : nomDe(pose.type);
   $('#ile-bandeau', scene).innerHTML = `<b>${nom}</b><span>touchez une case entourée</span>`;
   $('#ile-bandeau', scene).hidden = false;
@@ -1259,6 +1265,7 @@ function fenetre({ titre, corps, boutons = [], classe = '', large = false, entet
   return new Promise((ok) => {
     ui.fenetre = true;
     fond.hidden = false;
+    laisserArriver();
     fond.className = `ile-fenetre ${large === true ? 'large' : large ? `large-${large}` : ''}`;
     fond.innerHTML = `
       <div class="panneau ${classe}" role="dialog" aria-modal="true" aria-labelledby="ile-fen-titre">

@@ -64,9 +64,11 @@ html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior:
 
 /* ---------- L'interface par-dessus le monde ---------- */
 .hud { position: absolute; inset: 0; pointer-events: none; }
-.hud > * { pointer-events: auto; }
+/* seuls les boutons arrêtent le doigt : entre eux, on touche le monde */
+.hud > * { pointer-events: none; }
+.hud :is(button, .hud-guide) { pointer-events: auto; }
 .hud-hg { position: absolute; left: var(--bord-g); top: 10px; display: flex; gap: 8px; align-items: center; }
-.hud-hc { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; } /* le nom de l'île : seulement en arrivant */
+.hud-hc { position: absolute; left: 50%; top: 8px; max-width: calc(100% - 290px); transform: translateX(-50%); opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; } /* le nom de l'île : seulement en arrivant */
 .hud-hc:is(.vu, .perdue) { opacity: 1; visibility: visible; transition: opacity .25s; }
 .hud:has(.hud-toast:not([hidden])) .hud-hc { visibility: hidden; }
 .hud-hd { position: absolute; right: var(--bord-d); top: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
@@ -88,6 +90,7 @@ html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior:
   position: absolute; left: 54px; opacity: 0; visibility: hidden; transform: translateX(-14px); transition: opacity .4s, transform .4s, visibility 0s .4s;
 }
 .niveau.ouvert .niveau-info { position: static; opacity: 1; visibility: visible; transform: none; transition: opacity .25s, transform .25s; }
+.hud-hg:has(~ .hud-hc:is(.vu, .perdue)) .niveau.ouvert .niveau-info { position: absolute; opacity: 0; visibility: hidden; } /* la place du nom de l'île */
 .niveau-info b { font-size: 1.05rem; text-shadow: var(--contour); }
 .niveau-info small { font-size: .82rem; color: #ffe9a6; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
 .jauge { height: 10px; border-radius: 6px; background: rgba(0, 0, 0, .5); overflow: hidden; border: 1px solid rgba(0, 0, 0, .4); }
@@ -99,8 +102,8 @@ html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior:
   background: linear-gradient(180deg, #e39a4a, #b8662a); border: 3px solid #4e2a0c;
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, .35), 0 4px 0 #4e2a0c, 0 6px 10px rgba(0, 0, 0, .3);
 }
-.ruban-nom { font-family: var(--font-display); font-size: 1.2rem; text-shadow: var(--contour); padding: 0 10px; white-space: nowrap; min-height: 44px; background: none; border: 0; cursor: pointer; color: #fff; }
-.ruban-fleche { width: 48px; height: 44px; border-radius: 12px; border: 0; background: rgba(0, 0, 0, .18); font-size: 22px; display: grid; place-items: center; cursor: pointer; }
+.ruban-nom { font-family: var(--font-display); font-size: 1.2rem; text-shadow: var(--contour); padding: 0 10px; line-height: 1.1; min-height: 44px; background: none; border: 0; cursor: pointer; color: #fff; }
+.ruban-fleche { flex: none; width: 48px; height: 44px; border-radius: 12px; border: 0; background: rgba(0, 0, 0, .18); font-size: 22px; display: grid; place-items: center; cursor: pointer; }
 .ruban-fleche:disabled { opacity: .35; cursor: default; }
 .ruban-fleche[hidden] { display: none; }
 
@@ -234,7 +237,7 @@ html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior:
 .bourse .occupes { border-color: #ffb4aa; }
 .hud-guide p .petit-bouton { display: block; margin: 8px 0 2px; }
 /* pendant le tutoriel, seule la mer se laisse glisser */
-.en-visite .hud > * { pointer-events: none; }
+.en-visite .hud :is(button, .hud-guide) { pointer-events: none; }
 /* la science : la fenêtre des découvertes */
 .avec-helice { position: relative; top: calc(var(--ts) * .06); display: block; width: var(--ts); height: var(--ts); }
 .avec-helice .sprite + .sprite { position: absolute; left: 0; top: calc(var(--ts) * -.22); }
@@ -550,6 +553,11 @@ html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior:
 /* ---------- Petits écrans ---------- */
 @container scene (max-width: 960px) {
   .choix-actif .hud-bg #ile-carnet, .choix-actif .hud-bd #ile-ramasser { display: none; } /* la place des boutons de la case choisie */
+}
+/* jusqu'à six boutons pour une case : les deux gros leur laissent toute la largeur */
+@container scene (max-width: 790px) { .choix-actif :is(.hud-bg, .hud-bd) { display: none; } }
+@container scene (max-height: 384px) { /* les réserves ouvertes, sur deux colonnes : elles s'arrêtent avant « Construire » */
+  .hud-hd.ouvert { flex-flow: row-reverse wrap; justify-content: flex-start; width: 220px; }
 }
 @container scene (max-width: 800px) { .menu-tuiles:has(> :nth-child(7)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container scene (max-width: 760px) {

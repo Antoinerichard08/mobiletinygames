@@ -10,6 +10,7 @@ import { S, sprite } from '../core/tuiles.js';
 import { niveau, etat, niveauCourant, statut, prendreDerniere, ouvrirDemain, themeDuJour, totalEtoilesCarte, PAR_THEME, JOURS_PREVUS } from './niveaux.js';
 import { limites, bord, joursAvantPaysage, dessinerNuages, teinteNuages, TUILE, DESSUS } from './brume.js';
 import { son } from '../core/ambiance.js';
+import { laisserArriver } from '../core/doigt.js';
 import { definirFond, FONDS_ROUTE } from '../core/fonds.js';
 import { liste as listeMissions, coffreOuvert, BONUS_COFFRE } from './missions.js';
 import { solde } from '../core/etoiles.js';
@@ -259,6 +260,7 @@ function fenetre(html) {
     fond.className = 'sheet temp';
     fond.innerHTML = `<div class="sheet-box rt-fenetre" role="dialog" aria-modal="true">${html}</div>`;
     document.body.append(fond);
+    laisserArriver();
     retourFerme(fond, () => fond.click()); // comme toucher à côté
     animer(fond.firstElementChild, [{ transform: 'translateY(50px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300 });
     fond.addEventListener('click', (ev) => {

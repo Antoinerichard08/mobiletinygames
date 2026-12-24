@@ -6,6 +6,7 @@ import { modeDev } from '../../core/config.js';
 import { retourFerme } from '../../core/retour.js';
 import { animer, pop, COURBE_REBOND } from '../../core/mouvement.js';
 import { son, vibrer } from '../../core/ambiance.js';
+import { laisserArriver } from '../../core/doigt.js';
 import { sprite, S } from '../../core/tuiles.js';
 import { etals, acheterLot } from '../../progression/boutique.js';
 
@@ -40,6 +41,7 @@ export function ouvrirBoutique() {
     const fermer = () => { if (!fond.isConnected) return; fond.remove(); fin(achetees); };
     dessiner();
     document.body.append(fond);
+    laisserArriver();
     retourFerme(fond, fermer);
     animer(fond.firstElementChild, [{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280 });
     fond.addEventListener('click', (ev) => {

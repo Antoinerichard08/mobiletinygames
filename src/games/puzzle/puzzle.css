@@ -37,7 +37,7 @@
 .pz-barre span { position: relative; display: grid; place-items: center; height: 100%; font-weight: 700; color: var(--ink); }
 .pz-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .pz-actions .btn { flex: 1; min-height: 56px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 10px; font-size: 1.05rem; white-space: nowrap; }
-.pz-actions .btn:not(.primary):not(:only-child) { flex: 0 1 auto; padding: 0 6px; }
+.pz-actions .btn:not(.primary):not(:only-child) { flex: 0 1 auto; min-width: 46px; padding: 0 6px; }
 .pz-actions .sprite { flex: none; }
 .pz-assembler { font-size: 1.15rem; }
 .pz-reseau { margin: 0; font-size: .95rem; color: var(--bad); }

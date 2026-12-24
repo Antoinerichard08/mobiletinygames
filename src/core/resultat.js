@@ -4,6 +4,7 @@ import { animer, apparaitre, attendre, COURBE_REBOND, mouvementReduit } from './
 import { solde } from './etoiles.js';
 import { modeDev } from './config.js';
 import { confettis, etincelles } from './fete.js';
+import { laisserArriver } from './doigt.js';
 
 let fond = null;
 
@@ -63,6 +64,7 @@ export function afficherResultat({ titre, texte, etoiles, etoilesNiveau = null, 
   [...actions.children].sort((a, b) => (boutons[a.dataset.i].principal ? 1 : 0) - (boutons[b.dataset.i].principal ? 1 : 0))
     .forEach((b) => actions.append(b));
   document.body.append(fond);
+  laisserArriver(600); // elle arrive toute seule, pendant qu'on joue encore
 
   const boite = fond.querySelector('.result-box');
   animer(fond, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });

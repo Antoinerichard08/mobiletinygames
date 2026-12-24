@@ -13,6 +13,7 @@ import { revenir } from '../../core/navigation.js';
 import { retourFerme } from '../../core/retour.js';
 import { animer, pop, secouer, mouvementReduit, apparaitre, COURBE_REBOND } from '../../core/mouvement.js';
 import { son, vibrer } from '../../core/ambiance.js';
+import { laisserArriver } from '../../core/doigt.js';
 import { sprite, S } from '../../core/tuiles.js';
 import {
   TAILLES, NOMS_TAILLES, etatNeuf, investir, terminer, pret, manquantes, grille, formes, bordsPiece, aimantee, melangees,
@@ -561,6 +562,7 @@ function contempler(t, src, { bouton = 'Fermer', floue = false, depuis = null } 
     <div class="pz-mur"><img src="${src}" alt="${t.titre}" class="${floue ? 'floue' : ''}"></div>
     <div class="pz-cartel"><p><b>${t.titre}</b><span>${t.artiste}, ${t.date}</span><small ${floue ? 'hidden' : ''}>${APPROCHER}</small></p><button class="btn primary">${bouton}</button></div>`;
   document.body.append(fond);
+  laisserArriver(500); // le doigt vient de poser la dernière pièce
   const mur = $('.pz-mur', fond), img = $('img', mur), aide = $('small', fond), cartel = $('.pz-cartel', fond);
   animer(fond, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
   animer(cartel, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 400, delay: 350, fill: 'backwards' });

@@ -5,6 +5,7 @@ import { animer } from './mouvement.js';
 import { retourFerme } from './retour.js';
 import { ICONES } from './icones.js';
 import { lireAmbiance, reglerAmbiance, son, vibrer } from './ambiance.js';
+import { laisserArriver } from './doigt.js';
 
 let ouvert = null;
 let oublierRetour = () => {};
@@ -75,6 +76,7 @@ export function ouvrirMenu(titre, rubriques) {
   });
   document.addEventListener('keydown', clavier);
   document.body.append(f);
+  laisserArriver();
   ouvert = f;
   oublierRetour = retourFerme(f, fermerMenu);
   animer(f, [{ opacity: 0 }, { opacity: 1 }], { duration: 180 });

@@ -15,6 +15,7 @@ import { recompenser } from '../../core/partie.js';
 import { texteBonus } from '../../core/resultat.js';
 import { revenir } from '../../core/navigation.js';
 import { creerTravailleur } from '../../core/travail.js';
+import { laisserArriver } from '../../core/doigt.js';
 import { retourFerme } from '../../core/retour.js';
 import { animer, attendre, mouvementReduit, COURBE_REBOND } from '../../core/mouvement.js';
 import { solde, depenserEtoiles } from '../../core/etoiles.js';
@@ -886,6 +887,7 @@ function panneau(html, classe = '') {
   el.className = `sheet temp bl-panneau ${classe}`;
   el.innerHTML = `<div class="bl-rayons" aria-hidden="true"></div><div class="bl-boite" role="dialog" aria-modal="true">${html}</div>`;
   document.body.append(el);
+  laisserArriver(600); // la dernière bulle vient de partir : le doigt est encore sur l'écran
   animer(el.querySelector('.bl-boite'), [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.05)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 450, easing: COURBE_REBOND });
   return el;
 }

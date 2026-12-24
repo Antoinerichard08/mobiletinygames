@@ -180,6 +180,7 @@ src/app.js                                accueil, navigation (#/jeu, #/niveaux,
 src/demarrage.js                          l'écran de démarrage (paysage du jour, barre de chargement, petit air), puis app.js
 src/core/rideau.js                        l'écran de passage aux couleurs de chaque jeu (moins d'une seconde)
 src/core/retour.js                        le bouton Retour d'Android ferme d'abord la fenêtre ouverte
+src/core/doigt.js                         un toucher ne compte qu'une fois : le clic qui suit ne tombe pas sur ce qui vient d'apparaître
 src/core/visite.js                        le tutoriel (projecteur et bulle), à l'accueil et sur l'île
 src/installation.js                       installation sur le téléphone, mises à jour, partage par QR code
 src/transfert.js                          garder ou reprendre une copie de sa progression (règles : core/sauvegarde.js)
@@ -283,8 +284,9 @@ et la cohérence de la PWA (manifeste, liste du cache, versions, fichiers utilis
    - `<jeu>.css`, chargé par `index.js` avec `chargerStyle(new URL('./<jeu>.css', import.meta.url))`.
 2. L'importer dans `src/registre.js` et l'ajouter au tableau `JEUX`.
 3. Ajouter `tests/<jeu>.test.js`.
-4. Lui dessiner un rideau dans `src/core/rideau.js` (`MATIERES`) ; sans cela, l'écran glisse simplement.
-5. Lancer `npm run nouvelle-version` pour remettre à jour la liste des fichiers mis en cache, puis `npm test`.
+4. Quand il ouvre une fenêtre à lui, appeler `laisserArriver()` (`src/core/doigt.js`) pour qu'un double toucher n'y réponde pas.
+5. Lui dessiner un rideau dans `src/core/rideau.js` (`MATIERES`) ; sans cela, l'écran glisse simplement.
+6. Lancer `npm run nouvelle-version` pour remettre à jour la liste des fichiers mis en cache, puis `npm test`.
 
 Les autres jeux ne sont pas touchés. `monter()` reçoit un conteneur vide sous la barre « ← Accueil » (ou l'écran entier) ;
 `demonter()` est appelé quand on quitte le jeu. Quand le jeu est lancé depuis la carte, `options.defi` donne le

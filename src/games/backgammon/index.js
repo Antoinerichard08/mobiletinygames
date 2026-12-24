@@ -11,6 +11,7 @@ import { revenir } from '../../core/navigation.js';
 import { ouvrirMenu, rubriqueAmbiance } from '../../core/menu.js';
 import { ICONES } from '../../core/icones.js';
 import { son, vibrer } from '../../core/ambiance.js';
+import { laisserArriver } from '../../core/doigt.js';
 import { creerTravailleur } from '../../core/travail.js';
 import { animer, attendre, secouer, mouvementReduit, COURBE_DOUCE, COURBE_REBOND } from '../../core/mouvement.js';
 import {
@@ -624,6 +625,7 @@ function fenetre(contenu) {
     fond.className = 'sheet temp';
     fond.innerHTML = `<div class="sheet-box" role="dialog" aria-modal="true">${contenu}</div>`;
     document.body.append(fond);
+    laisserArriver(500); // elle arrive souvent toute seule, à la fin d'une manche
     retourFerme(fond, () => fond.click()); // comme toucher à côté
     animer(fond.firstElementChild, [{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300 });
     fond.addEventListener('click', (e) => {

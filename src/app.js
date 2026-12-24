@@ -29,6 +29,7 @@ import { portrait } from './ile/rose.js';
 import { visiter, arreterVisite, visiteVue, noterVisite } from './core/visite.js';
 import { ouvrirMenu, rubriqueAmbiance } from './core/menu.js';
 import { son, eveillerAuToucher } from './core/ambiance.js';
+import { garderLesTouchers } from './core/doigt.js';
 import { allerEcouter, demarrerMusique } from './core/musique.js';
 import { definirFond, demarrerFonds } from './core/fonds.js';
 import { appliquerTextes, rubriqueTextes } from './core/textes.js';
@@ -59,6 +60,7 @@ ecouter('etoiles', ({ solde: n }) => {
 demarrerMusique();
 demarrerFonds();
 eveillerAuToucher();
+garderLesTouchers();
 // (les jeux, leurs menus et la pêche ont leurs propres bruits)
 document.addEventListener('click', (e) => {
   const b = e.target.closest?.('#home button, .rt-scene button, .rt-fenetre button, .ile-scene button');

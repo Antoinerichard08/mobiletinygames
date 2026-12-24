@@ -2,7 +2,7 @@
 // À chaque nouvelle version, « npm run nouvelle-version -- X.Y.Z » change VERSION (et la liste des fichiers) :
 // le navigateur voit que ce fichier a changé, télécharge la nouvelle version et efface l'ancienne.
 
-const VERSION = '3.17.0';
+const VERSION = '3.17.1';
 const CACHE = `salon-de-jeux-${VERSION}`;
 
 // FICHIERS-DEBUT (liste générée par scripts/nouvelle-version.mjs, vérifiée par les tests)
@@ -49,6 +49,7 @@ const FICHIERS = [
   'src/core/chrono.js',
   'src/core/config.js',
   'src/core/dialogue.js',
+  'src/core/doigt.js',
   'src/core/etoiles.js',
   'src/core/evenements.js',
   'src/core/fete.js',

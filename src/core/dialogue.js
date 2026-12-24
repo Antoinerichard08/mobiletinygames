@@ -3,6 +3,7 @@
 import { typo } from './outils.js';
 import { animer } from './mouvement.js';
 import { surRetour } from './retour.js';
+import { laisserArriver } from './doigt.js';
 
 let fond = null;
 let terminer = null;
@@ -46,6 +47,7 @@ export function demander({ titre, texte = '', oui = 'OK', non = '' }) {
   btnNon.hidden = !non;
   focusAvant = document.activeElement;
   fond.hidden = false;
+  laisserArriver();
   oublierRetour = surRetour(() => fermerDialogue(false));
   // la fenêtre monte du bas de l'écran
   animer(fond, [{ opacity: 0 }, { opacity: 1 }], { duration: 180 });
