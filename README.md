@@ -384,9 +384,9 @@ une appli légère, rapide sur un vieux téléphone et sous licence MIT, leurs t
   zoom à deux doigts), étoiles en haut à droite, niveau en haut à gauche, « Jouer », Rose et « Construire » en bas,
   bâtiment touché → étiquette et boutons d'action, construction posée sur la carte (fantôme vert/rouge, ✓ / ✗),
   bâtisseurs limités, boutique en grandes cartes. Tout est dessiné sur un `<canvas>` (monde.js) ; l'interface est
-  en HTML par-dessus. À la verticale, la scène est tournée d'un quart de tour : le jeu reste à l'horizontale
-  (et l'appli demande l'orientation paysage quand le téléphone le permet ; `ile/orientation.js` fixe alors le sens, pour que
-  l'image ne se retourne pas au moindre mouvement). Le manifeste ne dit rien de l'orientation : « any » passerait outre
+  en HTML par-dessus. L'île est toujours à l'horizontale, dans un seul sens choisi en l'ouvrant : l'appli
+  installée verrouille l'écran ; si le téléphone refuse et tourne la page, la scène tourne d'autant dans l'autre sens et ne
+  bouge donc pas (`ile/orientation.js`). Le manifeste ne dit rien de l'orientation : « any » passerait outre
   le verrou de rotation du téléphone. Pas de `requestFullscreen` : le navigateur
   afficherait à chaque ouverture « Pour quitter le plein écran… », un message qu'une page ne peut pas cacher.
 - **Graphismes de l'île et de la carte** : pack « Tiny Islands » de Majadroid (CC0), dans `assets/ile`. Les habitants,

@@ -1,7 +1,9 @@
 /* Mon île, plein écran : le monde (canvas) et son interface façon jeu de construction.
    La scène a ses propres couleurs (un monde de jeu), identiques en mode clair et sombre. */
 
-html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior: none; }
+html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior: none; background: #639bff; }
+.ile-voile { position: fixed; inset: 0; z-index: 60; background: #639bff; pointer-events: none; animation: ile-voile .65s linear forwards; }
+@keyframes ile-voile { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
 .screen.plein { padding: 0; margin: 0; max-width: none; }
 
 /* Le bord des lettres blanches prend la teinte foncée de ce qui les porte (bouton vert → vert sombre) : jamais de noir. */
@@ -21,6 +23,10 @@ html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior:
   user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
   container-type: size; container-name: scene;
 }
+/* la scène tournée (orienter) : l'encoche du téléphone n'est plus du même côté */
+.ile-scene[data-quart="1"] { --bord-g: max(10px, env(safe-area-inset-top)); --bord-d: max(10px, env(safe-area-inset-bottom)); }
+.ile-scene[data-quart="2"] { --bord-g: max(10px, env(safe-area-inset-right)); --bord-d: max(10px, env(safe-area-inset-left)); }
+.ile-scene[data-quart="3"] { --bord-g: max(10px, env(safe-area-inset-bottom)); --bord-d: max(10px, env(safe-area-inset-top)); }
 .ile-toile { position: absolute; left: 0; top: 0; display: block; touch-action: none; cursor: grab; }
 .ile-toile:active { cursor: grabbing; }
 .ile-scene svg { display: block; width: 1em; height: 1em; }
@@ -363,7 +369,7 @@ html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior:
 
 /* ---------- Fenêtres ---------- */
 .ile-fenetre {
-  position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; padding: 8px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left));
+  position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; padding: 8px var(--bord-d) 8px var(--bord-g);
   background: rgba(8, 14, 30, .58);
 }
 .ile-fenetre[hidden] { display: none; }

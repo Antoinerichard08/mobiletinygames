@@ -4,7 +4,7 @@
 // on pose les constructions directement sur l'île (un fantôme, puis ✓).
 // Règles : regles.js · plan de l'archipel : plan.js · rendu : monde.js · vie : vie.js · gestes : gestes.js.
 // Graphismes : « Tiny Islands » (Majadroid, CC0), le reste dessiné pour l'appli dans le même style.
-import { coucher, redresser } from './orientation.js';
+import { coucher, recoucher, redresser, creerBoussole, quartEcran } from './orientation.js';
 import { $, $$, chargerStyle, pluriel, typo } from '../core/outils.js';
 import { lire, ecrire } from '../core/stockage.js';
 import { solde, depenserEtoiles, ajouterEtoiles } from '../core/etoiles.js';
@@ -72,7 +72,8 @@ let toile = null;
 let rendu = null;
 let vie = null;
 let cam = camera();
-let tourne = false;
+let quart = 0; // quarts de tour donnés à la scène (orienter)
+let boussole = null;
 let animation = 0;
 let dernier = 0;
 let temps = 0; // secondes, pour les animations
@@ -202,7 +203,9 @@ const MER = '#639BFF';
 async function coucherEcran() {
   if (barreDuTelephone) barreDuTelephone.content = MER; // la barre d'état se fond dans la mer
   if (!matchMedia('(pointer: coarse)').matches) return; // sur ordinateur, on reste dans la fenêtre
-  await coucher(); // si le téléphone refuse, on tourne la scène nous-mêmes
+  const ici = boussole;
+  // si le téléphone refuse, c'est la scène qui reste couchée (boussole)
+  if (await coucher() && boussole === ici && window.innerWidth >= window.innerHeight) boussole.fixer(quartEcran());
   orienter();
 }
 /** En quittant l'île, une fois le rideau baissé (demonter) : on ne voit pas l'écran tourner. */
@@ -211,25 +214,34 @@ function redresserEcran() {
   redresser();
 }
 
-/** Si le téléphone est tenu droit, la scène est tournée d'un quart de tour : le jeu reste à l'horizontale. */
-const taille = { l: 0, h: 0 };
+/** La scène reste à l'horizontale, et toujours du même côté du téléphone, même quand celui-ci tourne la page. */
+const taille = { l: 0, h: 0, ecran: null };
 function orienter() {
   if (!scene) return;
   const W = window.innerWidth, H = window.innerHeight;
-  taille.l = W;
-  taille.h = H;
-  tourne = H > W * 1.05;
-  const l = tourne ? H : W, h = tourne ? W : H;
+  const ecran = quartEcran();
+  if (taille.ecran !== null && taille.ecran !== ecran) voiler();
+  Object.assign(taille, { l: W, h: H, ecran });
+  quart = boussole.quarts(H > W * 1.05, ecran);
+  const l = quart % 2 ? H : W, h = quart % 2 ? W : H;
   scene.style.width = `${l}px`;
   scene.style.height = `${h}px`;
-  scene.style.transform = tourne ? `translate(${W}px, 0) rotate(90deg)` : 'none';
-  scene.classList.toggle('tourne', tourne);
+  scene.style.transform = ['none', `translate(${W}px, 0) rotate(90deg)`, `translate(${W}px, ${H}px) rotate(180deg)`, `translate(0, ${H}px) rotate(-90deg)`][quart];
+  scene.dataset.quart = quart;
   const ancien = { l: cam.l, h: cam.h };
   cam = { ...cam, l, h };
   rendu.dimensionner(l, h, Math.min(2, window.devicePixelRatio || 1));
   if (ancien.l !== l || ancien.h !== h) cam = borner(cam, bornes());
 }
-const versScene = (cx, cy) => (tourne ? { x: cy, y: window.innerWidth - cx } : { x: cx, y: cy });
+const versScene = (cx, cy) => [{ x: cx, y: cy }, { x: cy, y: taille.l - cx }, { x: taille.l - cx, y: taille.h - cy }, { x: taille.h - cy, y: cx }][quart];
+/** Le téléphone tourne la page sous nos yeux, et on ne peut pas l'en empêcher : la mer couvre tout, le temps que ce soit fini. */
+function voiler() {
+  $('.ile-voile', racine)?.remove();
+  const voile = document.createElement('div');
+  voile.className = 'ile-voile';
+  racine.append(voile);
+  setTimeout(() => voile.remove(), 650);
+}
 
 // ---------- Caméra ----------
 
@@ -300,7 +312,7 @@ function boucle(t) {
   dernier = t;
   temps += dt;
   // l'écran a changé de taille (rotation, barre du navigateur…) sans prévenir : on se recale
-  if (window.innerWidth !== taille.l || window.innerHeight !== taille.h) orienter();
+  if (window.innerWidth !== taille.l || window.innerHeight !== taille.h || quartEcran() !== taille.ecran) orienter();
   if (ui.vol) {
     const p = (temps - ui.vol.debut) / ui.vol.duree;
     cam = entre(ui.vol.de, ui.vol.vers, p);
@@ -2177,7 +2189,7 @@ function brancher() {
   surRedimension = () => orienter();
   window.addEventListener('resize', surRedimension);
   screen.orientation?.addEventListener?.('change', surRedimension);
-  surVisibilite = () => { if (!document.hidden) { dernier = performance.now(); tic(); } };
+  surVisibilite = () => { if (!document.hidden) { recoucher(); dernier = performance.now(); tic(); } };
   document.addEventListener('visibilitychange', surVisibilite);
   window.addEventListener('popstate', surRetour);
 }
@@ -2350,6 +2362,8 @@ export default {
     vie = creerVie();
     vie.peupler(E);
     document.documentElement.classList.add('ile-ouverte');
+    boussole = creerBoussole();
+    taille.ecran = null;
     orienter();
     cam = cameraPourIle(E.active);
     cam = borner(cam, bornes());
