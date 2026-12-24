@@ -4,6 +4,7 @@
 //   #/niveaux     la route de l'Aventure
 //   #/niveau/<n>  le jour n de la route (un jeu en mode défi)
 //   #/ile         Mon île (on construit avec ses étoiles)
+//   #/codes       l'accueil, avec la fenêtre qui crée des codes cadeaux (cadeaux.js)
 import { JEUX } from './registre.js';
 import { $ } from './core/outils.js';
 import { victoires } from './core/stockage.js';
@@ -33,6 +34,7 @@ import { allerEcouter, demarrerMusique } from './core/musique.js';
 import { definirFond, demarrerFonds } from './core/fonds.js';
 import { appliquerTextes, rubriqueTextes } from './core/textes.js';
 import { ouvrirTransfert, ouvrirReprise, proposerFichierAuto, demarrerCopies, transfertPossible } from './transfert.js';
+import { ouvrirCadeau, ouvrirFabrique } from './cadeaux.js';
 import { rienDeJoue } from './core/gardien.js';
 import { accueillir, demarrerCache, verifierMiseAJour, installer, majZoneInstallation, ouvrirInstallation, ouvrirPartage } from './installation.js';
 
@@ -152,6 +154,7 @@ function route() {
   allerEcouter(lieu);
   definirFond([]); // la route et l'île poseront le leur
   changerEcran(dessin, sens, passage);
+  if (id === 'codes') setTimeout(montrerFabrique, 400);
 }
 
 // ---------- Accueil ----------
@@ -256,10 +259,20 @@ function ouvrirOptions() {
     rubriqueTextes(),
     ...rubriqueAmbiance(),
     ...(transfertPossible ? [{ type: 'action', nom: 'Sauvegarder ou transférer', icone: 'sauver', principal: true, surClic: ouvrirTransfert }] : []),
+    { type: 'action', nom: 'J’ai un code', icone: 'cadeau', surClic: () => ouvrirCadeau(afficherAccueil) },
     { type: 'action', nom: 'Revoir le tutoriel', icone: 'indice', surClic: tutoriel },
     { type: 'action', nom: 'Revoir le tutoriel de l’île', icone: 'indice', surClic: () => { noterVisite('ile', false); location.hash = '#/ile'; } },
     { type: 'action', nom: 'Partager ou mettre à jour', icone: 'recommencer', surClic: ouvrirPartage },
   ]);
+}
+
+/** L'adresse #/codes : la fabrique s'ouvre dès que l'accueil est libre. */
+function montrerFabrique() {
+  if (idDepuisAdresse() !== 'codes') return;
+  if (document.querySelector('#demarrage, .rideau, .visite, .sheet:not([hidden])')) { setTimeout(montrerFabrique, 400); return; }
+  history.replaceState(null, '', location.pathname + location.search); // recharger la page ne la rouvrira pas
+  parcours[parcours.length - 1] = '';
+  ouvrirFabrique();
 }
 
 /** À la première ouverture, dès que l'accueil est libre (pas pendant l'installation ou l'annonce d'une mise à jour). */

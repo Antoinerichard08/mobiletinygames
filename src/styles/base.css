@@ -344,6 +344,28 @@ button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .tr-liste { display: grid; gap: 8px; }
 .tr-liste .btn { display: grid; gap: 2px; text-align: left; justify-items: start; padding: 10px 16px; }
 .tr-liste small { font-weight: 400; }
+/* « J'ai un code » : la saisie, le cadeau, et la page qui crée les codes */
+.code-saisie { display: grid; gap: 12px; }
+.code-saisie input {
+  width: 100%; min-height: 60px; padding: 8px 12px; border: 2px solid var(--line); border-radius: 16px; background: var(--bg, #FFFFFF); color: var(--ink);
+  font: 700 1.5rem var(--font-body, inherit); letter-spacing: .08em; text-align: center; text-transform: uppercase;
+}
+.code-saisie input::placeholder { color: var(--muted); opacity: .5; font-weight: 400; }
+.code-saisie input:focus { outline: 3px solid var(--gold); border-color: transparent; }
+.code-saisie .tr-erreur, .code-nom { text-align: center; }
+.code-nom { font-size: 1.25rem; }
+.code-cadeau { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 16px; border-radius: 18px; background: radial-gradient(circle, #FFF3C9, #F6DE9B); }
+.code-choix { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.code-choix legend { font-weight: 700; padding: 0 0 6px; }
+.code-choix .btn { display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 6px 10px; text-align: left; font-size: 1rem; line-height: 1.15; }
+.code-pied { position: sticky; bottom: -22px; margin: 0 -22px; padding: 12px 22px; display: grid; gap: 10px; background: var(--surface); border-top: 2px solid var(--line); }
+.code-quantites { display: flex; gap: 6px; }
+.code-quantites .btn { flex: 1; padding: 0; }
+.code-fait { display: grid; gap: 8px; text-align: center; }
+.code-fait > div { display: flex; gap: 8px; }
+.code-fait .btn { flex: 1; }
+.code-fait:empty, .code-quantites:empty { display: none; }
+.code-grand { font-size: 1.8rem; letter-spacing: .06em; user-select: all; }
 .avis {
   position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); translate: -50% 0; z-index: 950; margin: 0; width: max-content; max-width: calc(100vw - 32px);
   padding: 12px 18px; border-radius: 16px; background: #1F3B33; color: #FFFFFF; font-weight: 700; text-align: center; pointer-events: none;

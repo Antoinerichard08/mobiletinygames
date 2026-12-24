@@ -15,7 +15,7 @@ import { lireAmbiance, reglerAmbiance, son } from '../core/ambiance.js';
 import { definirFond } from '../core/fonds.js';
 import { visiter, arreterVisite, visiteVue, noterVisite } from '../core/visite.js';
 import { demanderBoutique } from '../progression/boutique.js';
-import { T, S, tuile, sprite, bati, ilot } from '../core/tuiles.js';
+import { T, S, tuile, sprite, bati, ilot, iconeRes } from '../core/tuiles.js';
 import { modeDev } from '../core/config.js';
 import { JEUX } from '../registre.js';
 import {
@@ -55,7 +55,6 @@ import { ICONE } from './icones.js';
 chargerStyle(new URL('./ile.css', import.meta.url));
 
 const CLE = 'ile';
-const ICONES_RES = { bois: T.icones.bois, pierre: T.icones.pierre, ble: T.icones.ble };
 const OUTILS = { abattre: S.outils.hache, casser: S.outils.pioche, planter: S.pousse, creuser: S.outils.pelle, combler: S.outils.seau, debroussailler: S.outils.fourche, cailloux: S.outils.seau };
 const NOMS_TERRAIN = { herbe: 'Herbe libre', foret: 'Forêt', montagne: 'Rochers', etang: 'Étang', eau: 'Mer', buisson: 'Buisson sauvage', caillou: 'Cailloux' };
 /** De quoi bâtir tout de suite une cabane, une maison et un bout de chemin. */
@@ -132,12 +131,6 @@ function icone(res, taille = 20) {
   if (res === 'pieces') return sprite(S.piece, taille);
   if (res === 'savoir') return sprite(S.fiole, taille);
   return iconeRes(res, taille);
-}
-/** Bois, pierre et blé : dans leur tuile de 16 pixels, le dessin est calé en bas à droite. On n'en montre que ses 11 pixels, bien centrés. */
-const CENTRER = { bois: '0 -14%', pierre: '-14% 0', ble: '0 -9%' };
-function iconeRes(res, taille) {
-  const [c, r] = ICONES_RES[res], coin = 5 / 16;
-  return `<span class="tuile" style="--tc:${c + coin};--tr:${r + coin};--ts:${(taille * 16) / 11}px;width:${taille}px;height:${taille}px;translate:${CENTRER[res]}" aria-hidden="true"></span>`;
 }
 /** Coût sous forme de pastilles ; ce qui manque est en rouge. */
 function coutHtml(cout, taille = 20) {

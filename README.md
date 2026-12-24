@@ -118,6 +118,9 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
     décoration qu'on ne trouve nulle part ailleurs (après 2, 5, 9 et 14 parties ; à Noël, du 5 décembre au 20 janvier,
     huit cadeaux différents). Le sapin, le bonhomme de neige, les paquets et le traîneau ont quatre modèles chacun : le jeu
     les alterne, et **« Changer »** permet de choisir. Le calendrier est dans les options de l'île.
+  - **Les codes cadeaux** : dans les options de l'accueil, « J'ai un code » ouvre un cadeau (étoiles, bois, pierre, blé, pièces
+    de puzzle, appâts, décorations de fête). On crée les codes à l'adresse du jeu suivie de `#/codes` ; chacun ne sert qu'une
+    fois par téléphone, et tout marche sans internet (`src/core/codes.js`, `src/ile/lots.js`).
   - **Ma journée** (derrière le portrait de Rose) : le temps qu'il fait, et chaque matin **deux voisins** qui demandent un
     petit service (donner du bois, poser des fleurs près d'une maison, pêcher, cueillir, faire une partie…). Cinq services :
     un paquet de pièces de puzzle. Un jour sans y penser ? Rien n'est perdu, d'autres voisins passeront demain.

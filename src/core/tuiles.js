@@ -129,3 +129,10 @@ export function ilot(l, h, taille, contenu = []) {
   }
   return html + '</span>';
 }
+
+/** Bois, pierre et blé : dans leur tuile de 16 pixels, le dessin est calé en bas à droite. On n'en montre que ses 11 pixels, bien centrés. */
+const CENTRER = { bois: '0 -14%', pierre: '-14% 0', ble: '0 -9%' };
+export function iconeRes(res, taille) {
+  const [c, r] = T.icones[res], coin = 5 / 16;
+  return `<span class="tuile" style="--tc:${c + coin};--tr:${r + coin};--ts:${(taille * 16) / 11}px;width:${taille}px;height:${taille}px;translate:${CENTRER[res]}" aria-hidden="true"></span>`;
+}

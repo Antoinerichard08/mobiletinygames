@@ -33,7 +33,7 @@ export function majZoneInstallation() {
     msg.hidden = !installee;
     if (installee) msg.textContent = 'C’est installé ! L’icône « Mom’s games » est sur l’écran du téléphone.';
   }
-  if (fenetre?.isConnected) {
+  if (fenetre?.isConnected && $('.inst-etapes', fenetre)) { // la fenêtre ouverte est bien celle de l'installation
     $('.inst-bouton', fenetre).hidden = !invitation;
     $('.inst-etapes', fenetre).hidden = Boolean(invitation) || installee;
     $('.inst-fini', fenetre).hidden = !installee;
