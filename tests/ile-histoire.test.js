@@ -5,7 +5,7 @@ import * as regles from '../src/ile/regles.js';
 import { existsSync } from 'node:fs';
 import {
   BATIMENTS, DECORS, ORDRE_BATIMENTS, ORDRE_DECORS, MODERNISABLES, TEINTES, VICTOIRES_NIVEAU, MINUTE, etatVide, cle, coord, terrainDe, niveauMax, construire, ameliorer,
-  decorer, verrouNiveau, teindre, troquer, trocMax, avancerChantiers, actualiser, dureeChantier, prixAcceleration, cadeauNiveau, stock, toutRamasser,
+  decorer, verrouNiveau, teindre, troquer, trocMax, vendre, prixVente, PRIX_VENTE, avancerChantiers, actualiser, dureeChantier, prixAcceleration, cadeauNiveau, stock, toutRamasser,
 } from '../src/ile/regles.js';
 import { CHAPITRES, buts, pret, changerJeu, donner, terminerChapitre, noterPartie, etapePhare } from '../src/ile/campagne.js';
 import { masqueCoins, tuileCoins, masqueVoisins, tuileVoisins, pavage, plusGrandGroupe, CADRE_MASQUE } from '../src/ile/raccords.js';
@@ -111,6 +111,20 @@ test('couleurs de toit et troc', () => {
   assert.equal(troquer(e, 'bois', 'pierre', 4), false);
   assert.equal(troquer(e, 'bois', 'pierre', 3), true);
   assert.deepEqual(e.ressources, { bois: 1, pierre: 3, ble: 0 });
+});
+
+test('les bateaux achètent le surplus contre des étoiles : le prix double, et redescend le lendemain', () => {
+  const e = etatVide();
+  e.ressources = { bois: 500, pierre: 100, ble: 0 };
+  assert.equal(prixVente(e, 'lundi'), PRIX_VENTE);
+  assert.equal(vendre(e, 'ble', 'lundi'), false);
+  assert.equal(vendre(e, 'etoiles', 'lundi'), false);
+  for (const reste of [500 - PRIX_VENTE, 500 - 3 * PRIX_VENTE, 500 - 7 * PRIX_VENTE]) { assert.equal(vendre(e, 'bois', 'lundi'), true); assert.equal(e.ressources.bois, reste); }
+  assert.equal(prixVente(e, 'lundi'), 8 * PRIX_VENTE);
+  assert.equal(vendre(e, 'bois', 'lundi'), false);
+  assert.equal(prixVente(e, 'mardi'), PRIX_VENTE);
+  assert.equal(vendre(e, 'pierre', 'mardi'), true);
+  assert.deepEqual(e.ressources, { bois: 80, pierre: 40, ble: 0 });
 });
 
 test('carnet : changer de jeu, donner pour le phare, finir un chapitre', () => {

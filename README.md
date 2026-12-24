@@ -118,6 +118,9 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
     décoration qu'on ne trouve nulle part ailleurs (après 2, 5, 9 et 14 parties ; à Noël, du 5 décembre au 20 janvier,
     huit cadeaux différents). Le sapin, le bonhomme de neige, les paquets et le traîneau ont quatre modèles chacun : le jeu
     les alterne, et **« Changer »** permet de choisir. Le calendrier est dans les options de l'île.
+  - **L'équilibre** : la pierre arrive à peu près au même rythme que le bois, et ne peut pas venir à manquer (l'herbe, puis
+    **« Rochers »**, en fait revenir près d'une carrière). Une case de terre coûte au plus 4 étoiles et 20 pierres. Les bateaux
+    du troc rachètent aussi le surplus contre des étoiles : 60 pour la première de la journée, puis le double à chaque fois.
   - **Les codes cadeaux** : dans les options de l'accueil, « J'ai un code » ouvre un cadeau (étoiles, bois, pierre, blé, pièces
     de puzzle, appâts, décorations de fête). On crée les codes à l'adresse du jeu suivie de `#/codes` ; chacun ne sert qu'une
     fois par téléphone, et tout marche sans internet (`src/core/codes.js`, `src/ile/lots.js`).
@@ -130,7 +133,7 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
     Il y a **75 poissons**, du courant au légendaire, certains d'une seule saison, chacun en **six coloris** (le doré : 1 sur 200).
     Presque tous ont une taille ordinaire ; même en étant très vif, 1 sur 100 seulement est un géant, et il se défend. **Mon livre de pêche** garde vos records et vos coloris.
   - **Le potager** : on sème, on arrose, on cueille, avec des graines différentes à chaque saison.
-    Des **papillons** arrivent chaque matin : touchez-les pour les connaître.
+    Certains matins, un **papillon** rare arrive : touchez-le pour le connaître (les fleurs les attirent).
   - **Le musée** (30 de beauté) expose les 75 poissons, les 12 papillons, les 20 plantes et les tableaux finis dans le
     Puzzle. Une salle qui se remplit, c'est un cadeau, puis une décoration unique. Les poissons en offrent à 6, 16, 32 et 50
     espèces, les tableaux à 3, 12, 40 et 100 œuvres.

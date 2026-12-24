@@ -495,7 +495,7 @@ export function creerRendu(toile) {
         if (s.deplacement?.n === n && s.deplacement.de === k) continue;
         const [x, y] = coord(k), cx = (X(ox + x) + X(ox + x + 1)) / 2;
         const p = Math.min(1, Math.max(0, (s.t - w.debut) / (w.fin - w.debut)));
-        barre(cx, Y(oy + y) - Math.max(7 * dpr, z * 0.14) - 2 * dpr, z * 0.92, p, duree(w.fin - s.t));
+        barre(cx, Y(oy + y) - Math.max(7 * dpr, z * 0.14) - 2 * dpr, z * 0.92, p, s.selection?.n === n && s.selection.cle === k ? '' : duree(w.fin - s.t)); // la case choisie dit déjà son temps, dans son étiquette
       }
       const rech = s.E.science.enCours;
       for (const [k, c] of Object.entries(ile.cases)) {

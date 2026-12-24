@@ -5,7 +5,7 @@ import {
   peutPoser, construire, ameliorer, accelerer, prixAcceleration, actualiser, decorer, retirer, produit, stock,
   ramasser, recoltePrete, recoltesPretes, periode, plafond, toutRamasser, amenager, peutAmenager, acheterCase, coutCase, casesAchetables, peutAcheter, nbTerres, beauteIle, beauteTotale,
   formeOrganique, deplacer, peutDeplacer, alleeEn, apercuDeplacement,
-  ilesOuvertes, estDebloque, apercu, habitants, manque, pointsCase, voisinsDe,
+  ilesOuvertes, estDebloque, apercu, habitants, manque, pointsCase, voisinsDe, PRIX_CASE_MAX, dependants, AMENAGEMENTS,
 } from '../src/ile/regles.js';
 
 const T0 = 1_800_000_000_000;
@@ -167,12 +167,38 @@ test('aménager : abattre donne du bois, casser donne de la pierre, planter fait
   assert.equal(peutAmenager(ile, ...coord(foret), 'abattre'), false, 'déjà en travaux');
   actualiser(e, T0 + 5 * MINUTE);
   assert.equal(terrainDe(ile, ...coord(foret)), 'herbe');
-  assert.equal(e.ressources.bois, 4);
-  assert.equal(e.ressources.pierre, 4);
+  assert.equal(e.ressources.bois, 6);
+  assert.equal(e.ressources.pierre, 8);
   assert.equal(amenager(e, 0, ...coord(foret), 'planter', 5, payer, T0 + 5 * MINUTE).ok, true);
-  assert.equal(e.ressources.bois, 3);
+  assert.equal(e.ressources.bois, 5);
   actualiser(e, T0 + 20 * MINUTE);
   assert.equal(terrainDe(ile, ...coord(foret)), 'foret');
+});
+
+test('la pierre ne peut pas venir à manquer : on fait revenir des rochers, et la carrière repart', () => {
+  const e = etatVide(), ile = e.iles[0], [x, y] = caseHerbe(e);
+  for (const k of Object.keys(ile.terrain)) delete ile.terrain[k];
+  ile.cases[cle(x, y)] = { type: 'carriere', niveau: 1, chantier: null, depuis: T0 };
+  assert.equal(produit(ile, x, y), false, 'plus un rocher');
+  const [a, b] = [[x + 2, y], [x - 2, y], [x, y + 2], [x, y - 2], [x + 1, y + 1]].find(([u, v]) => peutAmenager(ile, u, v, 'rochers'));
+  assert.equal(amenager(e, 0, a, b, 'rochers', 0, () => true, T0).raison, 'cout');
+  e.ressources = { bois: 10, pierre: 0, ble: 10 };
+  assert.equal(amenager(e, 0, a, b, 'rochers', 0, () => true, T0).ok, true);
+  assert.deepEqual(e.ressources, { bois: 0, pierre: 0, ble: 0 });
+  actualiser(e, T0 + 2 * MINUTE);
+  assert.equal(terrainDe(ile, a, b), 'montagne');
+  assert.equal(produit(ile, x, y), true);
+  assert.deepEqual(dependants(ile, a, b), ['carriere'], 'casser ces rochers l’arrêterait : le jeu prévient');
+  assert.equal(terrainDe(ile, a, b), 'montagne', 'on n’a fait que regarder');
+  assert.deepEqual(dependants(ile, x, y), []);
+  // les faire venir puis les casser ne rapporte pas : c'est un dépannage, moins bon qu'une carrière
+  assert.ok(AMENAGEMENTS.casser.gain.pierre * 2 < AMENAGEMENTS.rochers.cout.bois + AMENAGEMENTS.rochers.cout.ble);
+});
+
+test('la pierre arrive aussi vite que le bois, à peu de chose près', () => {
+  const minutes = (type) => BATIMENTS[type].prod.minutes;
+  assert.ok(minutes('carriere') <= minutes('hameau') * 1.25);
+  assert.ok(BATIMENTS.carriere.prod.portee === BATIMENTS.hameau.prod.portee);
 });
 
 test('un étang embellit l’île et ses voisins', () => {
@@ -228,21 +254,23 @@ test('agrandir l’île case par case : une case d’eau au bord devient de l’
   assert.equal(peutAcheter(ile, x, y), false, 'déjà de la terre');
 });
 
-test('l’île grandit autant qu’on veut, de plus en plus cher, et jamais par-dessus un port', () => {
+test('l’île grandit autant qu’on veut, un peu plus cher au début puis à prix fixe, et jamais par-dessus un port', () => {
   const e = etatVide();
   const ile = e.iles[0];
   const [px, py] = caseCote(ile);
   ile.cases[cle(px, py)] = { type: 'port', niveau: 1, chantier: null };
   assert.equal(peutAcheter(ile, px, py), false, 'le port reste sur l’eau');
   e.ressources.pierre = 1e6;
-  const depart = nbTerres(ile), prix = coutCase(ile).etoiles;
+  const depart = nbTerres(ile), prix = [coutCase(ile)];
   for (let tour = 0; tour < 400; tour++) {
     const libres = casesAchetables(ile), [x, y] = coord(libres[(tour * 7) % libres.length]);
     assert.equal(acheterCase(e, 0, x, y, 1e6, () => true).ok, true);
+    prix.push(coutCase(ile));
   }
   assert.equal(nbTerres(ile), depart + 400);
   assert.ok(casesAchetables(ile).length > 20, 'il reste toujours de la mer à gagner');
-  assert.ok(coutCase(ile).etoiles > prix * 10, 'le prix suit la taille');
+  assert.ok(prix[0].etoiles <= 3 && prix.every((c, i) => !i || (c.etoiles >= prix[i - 1].etoiles && c.pierre >= prix[i - 1].pierre)), 'il monte');
+  assert.deepEqual(prix.at(-1), PRIX_CASE_MAX, 'puis ne bouge plus : la dernière case n’est pas un luxe');
   assert.equal(ile.cases[cle(px, py)].type, 'port');
 });
 

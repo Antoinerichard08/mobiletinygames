@@ -79,10 +79,12 @@ export const aRegarder = (e, collection) => especesDe(collection).filter((id) =>
 export function matin(e, date, saison, fleurs = 0) {
   const n = e.nature, jour = jourCle(date);
   if (n.jour === jour) return false;
+  const premier = n.jour === null;
   n.jour = jour;
   n.appats = Math.max(n.appats, Math.min(APPATS_MAX, n.appats + APPATS_PAR_JOUR));
-  const alea = aleaGraine(graineDuJour(jour, 'papillons')), combienVont = 3 + (fleurs >= 5 ? 1 : 0) + (fleurs >= 12 ? 1 : 0);
-  const poids = (id) => [0, 6, 3, 1.4][ESPECES[id].rare] * (connu(e, id) ? 1 : 2.2);
+  // Un papillon est une surprise : un matin sur trois, deux sur trois si l'île est très fleurie. Le tout premier matin, il y en a toujours un.
+  const alea = aleaGraine(graineDuJour(jour, 'papillons')), combienVont = alea() < (premier ? 1 : fleurs >= 12 ? 0.7 : fleurs >= 5 ? 0.5 : 0.35) ? 1 : 0;
+  const poids = (id) => [0, 6, 2.5, 1][ESPECES[id].rare] * (connu(e, id) ? 1 : 1.5);
   const possibles = especesDe('papillon').filter((id) => deSaison(id, saison));
   n.visiteurs = [];
   while (n.visiteurs.length < combienVont) {

@@ -46,7 +46,7 @@ export function creerJournee(o) {
       tuile('pecher', sprite(S.bouchon, 46), 'La pêche', e.nature.appats ? `${pluriel(e.nature.appats, 'appât')}${e.nature.appats >= APPATS_MAX ? ' : c’est plein' : ''}` : 'Plus d’appâts aujourd’hui'),
       p?.c.niveau > 0 ? tuile('jardiner', bati('potager', p.c.niveau, 46), 'Le potager', murs ? `${murs} à cueillir` : pousses ? `${pluriel(pousses, 'plante')} qui ${pousses > 1 ? 'poussent' : 'pousse'}` : 'À vos graines !', murs)
         : tuile('batir-potager', bati('potager', 1, 46), 'Le potager', p ? 'En construction' : estDebloque(e, 'potager') ? 'À construire' : `Dès ${BATIMENTS.potager.debloque} de beauté`),
-      tuile('papillon', sprite(S.nature[e.nature.visiteurs.find(Boolean) || 'citron'], 46), 'Les papillons', ailes ? `${ailes} sur l’île` : 'Ils reviendront demain', 0),
+      tuile('papillon', sprite(S.nature[e.nature.visiteurs.find(Boolean) || 'citron'], 46), 'Les papillons', ailes ? `${ailes} sur l’île` : e.nature.visiteurs.length ? 'Déjà vu aujourd’hui' : 'Pas ce matin', 0),
       tuile('musee', bati('musee', Math.max(1, m?.c.niveau || 1), 46), m?.c.niveau > 0 ? 'Le musée' : 'Mes collections', `${pluriel(vus, 'trouvaille')}`),
     ].join('');
   }

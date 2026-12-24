@@ -305,7 +305,7 @@ test('buissons et cailloux : il y en a au départ, ils repoussent sans tout enva
   assert.equal(amenager(e, 0, ...coord(k), 'debroussailler', 0, () => true, T0).ok, true);
   actualiser(e, T0 + MINUTE);
   assert.equal(terrainDe(ile, ...coord(k)), 'herbe');
-  assert.equal(e.ressources.bois, 2);
+  assert.equal(e.ressources.bois, 3);
   // trois heures plus tard, quelque chose a repoussé ; jamais plus de trois par île
   const ev = actualiser(e, T0 + MINUTE + 3 * 60 * MINUTE + 1000);
   assert.ok(ev.some((x) => x.genre === 'pousse'));

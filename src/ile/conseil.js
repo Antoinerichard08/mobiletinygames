@@ -75,7 +75,7 @@ export function conseil(e, etoiles, t, n = 0) {
   });
   if (inutile) {
     const def = BATIMENTS[inutile.c.type];
-    return { texte: `${article(def.nom)[0].toUpperCase()}${article(def.nom).slice(1)} ne produit rien : il lui faut ${def.prod.besoin === 'foret' ? 'une forêt tout près' : 'des rochers juste à côté'}. Touchez-la puis « Déplacer ».`, cible: { genre: 'case', n: inutile.n, cle: inutile.cle } };
+    return { texte: `${article(def.nom)[0].toUpperCase()}${article(def.nom).slice(1)} ne produit rien : il lui faut ${def.prod.besoin === 'foret' ? 'une forêt tout près' : 'des rochers à deux cases au plus'}. Touchez-la puis « Déplacer »${def.prod.besoin === 'foret' ? ', ou plantez des arbres' : ', ou touchez l’herbe à côté puis « Rochers »'}.`, cible: { genre: 'case', n: inutile.n, cle: inutile.cle } };
   }
 
   // 3 bis. de quoi donner pour le phare

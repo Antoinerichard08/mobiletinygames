@@ -78,9 +78,9 @@ export const BATIMENTS = {
   },
   carriere: {
     nom: 'Carrière', base: 1, debloque: 5, duree: 0.75, aime: { montagne: 1 }, habitants: 0,
-    prod: { res: 'pierre', minutes: 10, besoin: 'montagne', portee: 1 },
+    prod: { res: 'pierre', minutes: 7, besoin: 'montagne', portee: 2 },
     cout: [{ etoiles: 3, bois: 5 }, { etoiles: 2, bois: 8 }, { etoiles: 3, bois: 10, pierre: 5 }, { etoiles: 10, bois: 70, pierre: 30, ble: 30 }, { etoiles: 18, bois: 150, pierre: 90, ble: 80 }],
-    desc: 'Donne de la pierre, à côté des rochers', surMontagne: false,
+    desc: 'Donne de la pierre s’il y a des rochers tout près', surMontagne: false,
   },
   maison: {
     nom: 'Maison', base: 3, debloque: 0, duree: 0.75, aime: { hameau: 1, maison: 1, village: 1, fleurs: 1, puits: 1 }, habitants: 2,
@@ -161,7 +161,7 @@ export const BATIMENTS = {
     desc: 'On y fait les découvertes ; l’agrandir, c’est changer d’ère',
   },
   forge: {
-    nom: 'Forge', base: 6, debloque: 0, duree: 2, aime: { carriere: 2, village: 1, hameau: 1 }, habitants: 1, prod: { res: 'pierre', minutes: 10 },
+    nom: 'Forge', base: 6, debloque: 0, duree: 2, aime: { carriere: 2, village: 1, hameau: 1 }, habitants: 1, prod: { res: 'pierre', minutes: 7 },
     cout: [{ etoiles: 8, bois: 50, pierre: 60 }, { etoiles: 9, bois: 80, pierre: 100, ble: 40 }, { etoiles: 12, bois: 120, pierre: 160, ble: 70 }, { etoiles: 18, bois: 160, pierre: 200, ble: 110 }, { etoiles: 28, bois: 240, pierre: 280, ble: 190 }],
     desc: 'Le marteau chante, et la pierre arrive même sans rochers',
   },
@@ -418,15 +418,16 @@ export const TEINTABLES = ['hameau', 'maison', 'ferme', 'village', 'port', 'chat
 
 /** Aménagements du terrain : durée (minutes), coût, gain, et terrain obtenu. */
 export const AMENAGEMENTS = {
-  abattre: { nom: 'Abattre la forêt', de: 'foret', vers: 'herbe', minutes: 0.33, gain: { bois: 4 }, cout: {}, desc: 'Donne du bois, libère la place' },
-  casser: { nom: 'Casser les rochers', de: 'montagne', vers: 'herbe', minutes: 0.66, gain: { pierre: 4 }, cout: {}, desc: 'Donne de la pierre, libère la place' },
+  abattre: { nom: 'Abattre la forêt', de: 'foret', vers: 'herbe', minutes: 0.33, gain: { bois: 6 }, cout: {}, desc: 'Donne du bois, libère la place' },
+  casser: { nom: 'Casser les rochers', de: 'montagne', vers: 'herbe', minutes: 0.66, gain: { pierre: 8 }, cout: {}, desc: 'Donne de la pierre, libère la place' },
   planter: { nom: 'Planter des arbres', de: 'herbe', vers: 'foret', minutes: 3, gain: {}, cout: { bois: 1 }, desc: 'Une forêt pousse en quelques minutes' },
+  rochers: { nom: 'Apporter des rochers', bouton: 'Rochers', de: 'herbe', vers: 'montagne', minutes: 1, gain: {}, cout: { bois: 10, ble: 10 }, desc: 'De quoi installer une carrière à côté' },
   creuser: { nom: 'Creuser un étang', de: 'herbe', vers: 'etang', minutes: 0.5, gain: {}, cout: { etoiles: 2 }, desc: 'Un étang embellit ses voisins' },
   combler: { nom: 'Combler l’étang', de: 'etang', vers: 'herbe', minutes: 0.25, gain: {}, cout: {}, desc: 'Rend la case constructible' },
-  debroussailler: { nom: 'Débroussailler', de: 'buisson', vers: 'herbe', minutes: 0.15, gain: { bois: 2 }, cout: {}, desc: 'Un peu de bois, et la place est libre' },
-  cailloux: { nom: 'Ramasser les cailloux', de: 'caillou', vers: 'herbe', minutes: 0.15, gain: { pierre: 2 }, cout: {}, desc: 'Un peu de pierre, et la place est libre' },
+  debroussailler: { nom: 'Débroussailler', de: 'buisson', vers: 'herbe', minutes: 0.15, gain: { bois: 3 }, cout: {}, desc: 'Un peu de bois, et la place est libre' },
+  cailloux: { nom: 'Ramasser les cailloux', de: 'caillou', vers: 'herbe', minutes: 0.15, gain: { pierre: 3 }, cout: {}, desc: 'Un peu de pierre, et la place est libre' },
 };
-export const ORDRE_AMENAGEMENTS = ['abattre', 'casser', 'planter', 'creuser', 'combler', 'debroussailler', 'cailloux'];
+export const ORDRE_AMENAGEMENTS = ['abattre', 'casser', 'planter', 'rochers', 'creuser', 'combler', 'debroussailler', 'cailloux'];
 /** Ce qui repousse tout seul sur l'herbe libre (comme les arbustes des jeux de construction) : vite enlevé, un peu de ressources. */
 export const OBSTACLES = ['buisson', 'caillou'];
 export const INTERVALLE_POUSSE = 3 * 60 * MINUTE;
@@ -976,7 +977,7 @@ function contenuTresor(alea) {
   const tirage = alea();
   if (tirage < 0.2) return { etoiles: 1, bois: entre(1, 3) };
   if (tirage < 0.45) return { bois: entre(4, 7) };
-  if (tirage < 0.65) return { pierre: entre(3, 5) };
+  if (tirage < 0.65) return { pierre: entre(4, 7) };
   if (tirage < 0.85) return { ble: entre(4, 7) };
   return { bois: 2, pierre: 2, ble: 2 };
 }
@@ -1080,7 +1081,7 @@ export function retirer(e, n, x, y) {
 
 // ---------- Production ----------
 
-/** Le bâtiment produit-il ? (une cabane a besoin d'une forêt proche, une carrière de rochers à côté) */
+/** Le bâtiment produit-il ? (une cabane a besoin d'une forêt proche, une carrière de rochers) */
 export function produit(ile, x, y) {
   const c = ile.cases[cle(x, y)];
   const def = c && BATIMENTS[c.type];
@@ -1189,6 +1190,17 @@ export function peutAmenager(ile, x, y, action) {
   return terrainDe(ile, x, y) === a.de;
 }
 
+/** Les bâtiments qui ne produiraient plus rien sans cette forêt ou ces rochers. */
+export function dependants(ile, x, y) {
+  const k = cle(x, y), terrain = ile.terrain[k];
+  if (!terrain) return [];
+  const actifs = Object.keys(ile.cases).filter((q) => BATIMENTS[ile.cases[q].type]?.prod?.besoin === terrain && produit(ile, ...coord(q)));
+  delete ile.terrain[k];
+  const arretes = actifs.filter((q) => !produit(ile, ...coord(q))).map((q) => ile.cases[q].type);
+  ile.terrain[k] = terrain;
+  return arretes;
+}
+
 export function amenager(e, n, x, y, action, etoiles, payerEtoiles, t) {
   const ile = e.iles[n], a = AMENAGEMENTS[action];
   if (!peutAmenager(ile, x, y, action)) return { ok: false, raison: 'case' };
@@ -1200,10 +1212,11 @@ export function amenager(e, n, x, y, action, etoiles, payerEtoiles, t) {
 
 // ---------- Agrandir l'île, case par case ----------
 
-/** Prix d'une nouvelle case de terre : il monte doucement avec la taille de l'île. */
+/** Prix d'une nouvelle case de terre : il monte doucement avec la taille de l'île, puis ne bouge plus (on veut pouvoir l'agrandir toujours). */
+export const PRIX_CASE_MAX = { etoiles: 4, pierre: 20 };
 export const coutCase = (ile) => {
   const n = nbTerres(ile);
-  return { etoiles: 1 + Math.floor(n / 12), pierre: 2 + Math.floor(n / 8) };
+  return { etoiles: Math.min(PRIX_CASE_MAX.etoiles, 1 + Math.floor(n / 12)), pierre: Math.min(PRIX_CASE_MAX.pierre, 2 + Math.floor(n / 8)) };
 };
 
 /** Peut-on acheter cette case d'eau ? Il faut qu'elle touche la terre et qu'elle soit libre. Une île grandit autant qu'on veut (plan.js écarte ses voisines). */
@@ -1304,5 +1317,19 @@ export function troquer(e, de, vers, n) {
   if (de === vers || !RESSOURCES.includes(de) || !RESSOURCES.includes(vers) || !(n > 0) || n > trocMax(e, de)) return false;
   e.ressources[de] -= n * tauxTroc(e);
   e.ressources[vers] += n;
+  return true;
+}
+
+// Ils achètent aussi ce qu'on a en trop, contre des étoiles : la première de la journée est bon marché, puis le prix double à chaque fois.
+export const PRIX_VENTE = 60;
+const ventesDuJour = (e, jour) => (e.ventes?.jour === jour ? e.ventes.n : 0);
+/** Ce qu'il faut donner de bois, de pierre ou de blé pour la prochaine étoile de ce jour (jour : une clé, « 2026-12-24 »). */
+export const prixVente = (e, jour) => PRIX_VENTE * 2 ** ventesDuJour(e, jour);
+/** Vend de quoi gagner une étoile ; à créditer par l'appelant. */
+export function vendre(e, de, jour) {
+  const prix = prixVente(e, jour);
+  if (!RESSOURCES.includes(de) || e.ressources[de] < prix) return false;
+  e.ressources[de] -= prix;
+  e.ventes = { jour, n: ventesDuJour(e, jour) + 1 };
   return true;
 }

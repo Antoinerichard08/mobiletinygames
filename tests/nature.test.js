@@ -30,11 +30,26 @@ test('le matin apporte des appâts et des papillons, une seule fois par jour', (
   const e = etatVide();
   assert.ok(N.matin(e, d(6, 1), 'ete', 0));
   assert.equal(e.nature.appats, N.APPATS_PAR_JOUR);
-  assert.equal(N.papillonsRestants(e), 3);
+  assert.equal(N.papillonsRestants(e), 1, 'le premier matin, toujours un papillon');
   assert.equal(N.matin(e, d(6, 1, 20), 'ete', 0), false);
   for (let j = 2; j < 20; j++) N.matin(e, d(6, j), 'ete', 12);
   assert.equal(e.nature.appats, N.APPATS_MAX);
-  assert.equal(N.papillonsRestants(e), 5);
+});
+
+test('les papillons sont rares, un peu moins sur une île fleurie, et la collection se remplit dans l’année', () => {
+  const parAn = [0, 6, 14].map((fleurs) => {
+    const e = etatVide();
+    let vus = 0;
+    for (let j = 0; j < 365; j++) {
+      const date = d(1, 1 + j), n = (N.matin(e, date, ['hiver', 'printemps', 'ete', 'automne'][Math.floor(((date.getMonth() + 1) % 12) / 3)], fleurs), N.papillonsRestants(e));
+      assert.ok(n <= 1);
+      vus += n;
+      if (n) N.attraper(e, 0, date);
+    }
+    assert.ok(N.combien(e, 'papillon').vus >= 9, `${fleurs} fleurs : ${N.combien(e, 'papillon').vus} espèces`);
+    return vus;
+  });
+  assert.ok(parAn[0] > 90 && parAn[0] < 170 && parAn[0] < parAn[1] && parAn[1] < parAn[2] && parAn[2] < 290, parAn.join(' '));
 });
 
 test('une nouveauté vaut plus d’étoiles, puis une étoile, puis du blé', () => {
@@ -56,7 +71,7 @@ test('un papillon ne se regarde qu’une fois', () => {
   N.matin(e, d(6, 1), 'ete', 0);
   assert.ok(N.attraper(e, 0, d(6, 1)).nouveau);
   assert.equal(N.attraper(e, 0, d(6, 1)), null);
-  assert.equal(N.papillonsRestants(e), 2);
+  assert.equal(N.papillonsRestants(e), 0);
 });
 
 test('le potager : semer, arroser une fois, cueillir quand c’est mûr', () => {

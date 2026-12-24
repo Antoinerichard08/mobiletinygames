@@ -21,7 +21,7 @@ import { JEUX } from '../registre.js';
 import {
   ILES, BATIMENTS, DECORS, AMENAGEMENTS, ORDRE_BATIMENTS, ORDRE_DECORS, CHEMINS, FAMILLES, seSuivent, rayonDe, RESSOURCES, NOMS_RESSOURCES,
   MINUTE, migrer, cle, coord, estTerre, estCote, terrainDe, construire, ameliorer, decorer, retirer, produit, stock,
-  plafond, periode, recoltePrete, recoltesPretes, ramasser, toutRamasser, peutAmenager, amenager, acheterCase, coutCase, peutAcheter, actualiser, beauteTotale,
+  plafond, periode, recoltePrete, recoltesPretes, ramasser, toutRamasser, peutAmenager, amenager, dependants, prixVente, vendre, acheterCase, coutCase, peutAcheter, actualiser, beauteTotale,
   ilesOuvertes, estDebloque, apercu, habitants, peutPayer, manque, niveauMax, pointsCase, ouvrirTout, batisseurs,
   batisseursLibres, chantiers, prixBatisseur, engagerBatisseur, prixFinir, finir, peutDeplacer, apercuDeplacement,
   deplacer, ramasserTresor, paliers, progressionIle, dureeChantier, voisinsDe, dejaConstruit, quantite,
@@ -36,7 +36,7 @@ import { creerJournee } from './journee.js';
 import { creerActivites } from './activites.js';
 import { creerLivre } from './livre.js';
 import { creerMusee } from './musee.js';
-import { matin, attraper, pluieAuJardin, papillonsRestants } from './nature.js';
+import { jourCle, matin, attraper, pluieAuJardin, papillonsRestants } from './nature.js';
 import { demanderServices } from './services.js';
 import { tempsDe } from './meteo.js';
 import { attentes, etiquettes } from './attentes.js';
@@ -55,7 +55,7 @@ import { ICONE } from './icones.js';
 chargerStyle(new URL('./ile.css', import.meta.url));
 
 const CLE = 'ile';
-const OUTILS = { abattre: S.outils.hache, casser: S.outils.pioche, planter: S.pousse, creuser: S.outils.pelle, combler: S.outils.seau, debroussailler: S.outils.fourche, cailloux: S.outils.seau };
+const OUTILS = { abattre: S.outils.hache, casser: S.outils.pioche, planter: S.pousse, rochers: S.rochers[1], creuser: S.outils.pelle, combler: S.outils.seau, debroussailler: S.outils.fourche, cailloux: S.outils.seau };
 const NOMS_TERRAIN = { herbe: 'Herbe libre', foret: 'Forêt', montagne: 'Rochers', etang: 'Étang', eau: 'Mer', buisson: 'Buisson sauvage', caillou: 'Cailloux' };
 /** De quoi bâtir tout de suite une cabane, une maison et un bout de chemin. */
 const BIENVENUE = { etoiles: 8, bois: 10 };
@@ -140,6 +140,17 @@ function coutHtml(cout, taille = 20) {
 }
 function texteManque(m) {
   return Object.entries(m).map(([r, v]) => (r === 'etoiles' ? pluriel(v, 'étoile') : `${v} ${NOMS_RESSOURCES[r]}`)).join(', ');
+}
+/** « Il manque 5 pierre. », et comment s'en procurer. */
+function direManque(m = {}) {
+  const res = RESSOURCES.find((x) => m[x]);
+  let comment = 'Récoltez ou aménagez l’île.';
+  if (m.etoiles) comment = 'Jouez une partie pour gagner des étoiles.';
+  else if (RESSOURCES.some((x) => x !== res && !m[x] && trocMax(E, x) >= m[res])) comment = 'Les bateaux en échangent : « Construire », « L’île », « Troc ».';
+  else if (res === 'pierre') comment = dejaConstruit(E, 'carriere') ? 'Cassez des rochers, ou agrandissez votre carrière.' : 'Cassez des rochers, ou bâtissez une carrière à côté.';
+  else if (res === 'bois') comment = 'Abattez une forêt, ou agrandissez vos cabanes de bûcheron.';
+  else if (res === 'ble') comment = 'Vos champs en donnent : agrandissez-les.';
+  return `Il manque ${texteManque(m)}. ${comment}`;
 }
 const duree = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -419,7 +430,7 @@ function celebrer(ev) {
     son.fini();
     vibrer(20);
   } else {
-    const quoi = ['casser', 'cailloux'].includes(ev.action) ? 'cailloux' : ['creuser', 'combler'].includes(ev.action) ? 'eau' : 'feuilles';
+    const quoi = ['casser', 'cailloux', 'rochers'].includes(ev.action) ? 'cailloux' : ['creuser', 'combler'].includes(ev.action) ? 'eau' : 'feuilles';
     rendu.gerbe(c.x, c.y, quoi, temps);
     son[quoi]();
     const gain = Object.entries(ev.gain).map(([r, q]) => `+${q} ${NOMS_RESSOURCES[r]}`).join(' ');
@@ -663,11 +674,12 @@ function actionsPour(n, k, dessus = false) {
     const a = AMENAGEMENTS[action];
     if (!peutAmenager(ile, x, y, action)) return;
     const gain = Object.entries(a.gain).map(([r, v]) => `+${v} ${NOMS_RESSOURCES[r]}`).join(' ');
-    out.push({ id: `amenager:${action}`, texte: a.nom.replace(/ (la forêt|les rochers|des arbres|un étang|l’étang|les cailloux)$/, ''), image: sprite(OUTILS[action], 40), couleur: 'bois', prix: Object.keys(a.cout).length ? a.cout : null, note: gain });
+    out.push({ id: `amenager:${action}`, texte: a.bouton || a.nom.replace(/ (la forêt|les rochers|des arbres|un étang|l’étang|les cailloux)$/, ''), image: sprite(OUTILS[action], 40), couleur: 'bois', prix: Object.keys(a.cout).length ? a.cout : null, note: gain });
   };
   if (terrain === 'herbe') {
     out.push({ id: 'construire-ici', texte: 'Construire', icone: ICONE.marteau, couleur: 'orange' });
     amenagement('planter');
+    amenagement('rochers');
     amenagement('creuser');
   } else if (terrain === 'foret') amenagement('abattre');
   else if (terrain === 'montagne') amenagement('casser');
@@ -791,7 +803,7 @@ async function approcher(i) {
 /** « Le voir » : la caméra va vers un papillon du jour. */
 function montrerPapillon() {
   const a = vie.entites.find((x) => x.espece);
-  if (!a || !papillonsRestants(E)) return dire('Vous avez vu tous les papillons du jour. D’autres viendront demain matin !');
+  if (!a || !papillonsRestants(E)) return dire(E.nature.visiteurs.length ? 'Vous avez vu le papillon du jour. Un autre passera peut-être demain matin !' : 'Pas de papillon ce matin. Plantez des fleurs : elles les attirent.');
   const c = centreCase(E.iles[a.n], a.n, 0, 0);
   deselectionner();
   E.active = a.n;
@@ -839,19 +851,22 @@ async function action(id) {
     const prix = prixFinir(ile, x, y, t);
     if (!(await confirmer(`Finir tout de suite ?`, `Cela coûte ${pluriel(prix, 'étoile')}.`, `Finir (${prix} ★)`))) return;
     const r = finir(E, n, x, y, payerEtoiles, maintenant());
-    if (!r.ok) return dire(`Il manque ${texteManque(r.manque || {})}. Jouez une partie pour gagner des étoiles.`);
+    if (!r.ok) return dire(direManque(r.manque));
     sauver();
     await tic();
     return;
   }
   if (id.startsWith('amenager:')) {
     const a = id.split(':')[1];
+    const arretes = ['abattre', 'casser'].includes(a) ? dependants(ile, x, y) : [];
+    if (arretes.length && !(await confirmer(a === 'casser' ? 'Casser ces rochers ?' : 'Abattre cette forêt ?',
+      `${a === 'casser' ? 'Ce sont les derniers près de votre carrière : elle ne donnerait plus de pierre.' : 'C’est la dernière près de votre cabane de bûcheron : elle ne donnerait plus de bois.'}`, a === 'casser' ? 'Casser quand même' : 'Abattre quand même', 'orange'))) return;
     const r = amenager(E, n, x, y, a, solde(), payerEtoiles, t);
-    if (!r.ok) return dire(r.manque ? `Il manque ${texteManque(r.manque)}.` : 'Ce n’est pas possible ici.');
+    if (!r.ok) return dire(r.manque ? direManque(r.manque) : 'Ce n’est pas possible ici.');
     sauver();
     rendu.pop(n, k, 'pose', temps);
     const c = centreCase(ile, n, x, y);
-    rendu.gerbe(c.x, c.y, ['abattre', 'planter', 'debroussailler'].includes(a) ? 'feuilles' : ['casser', 'cailloux'].includes(a) ? 'cailloux' : 'poussiere', temps);
+    rendu.gerbe(c.x, c.y, ['abattre', 'planter', 'debroussailler'].includes(a) ? 'feuilles' : ['casser', 'cailloux', 'rochers'].includes(a) ? 'cailloux' : 'poussiere', temps);
     son[['abattre', 'planter', 'debroussailler'].includes(a) ? 'feuilles' : ['creuser', 'combler'].includes(a) ? 'eau' : 'cailloux']();
     vibrer(12);
     dire(`${AMENAGEMENTS[a].nom} : c’est parti, prêt dans ${duree(AMENAGEMENTS[a].minutes * MINUTE)}. Les habitants s’en occupent.`);
@@ -1046,7 +1061,7 @@ async function commencerPose(genre, type, cible = null) {
   if (verrou) return dire(texteVerrou(verrou));
   const cout = coutDe(genre, type);
   if (!peutPayer(E, solde(), cout)) {
-    return dire(`Il manque ${texteManque(manque(E, solde(), cout))}. ${cout.etoiles && manque(E, solde(), cout).etoiles ? 'Jouez une partie pour gagner des étoiles.' : 'Récoltez ou aménagez l’île.'}`);
+    return dire(direManque(manque(E, solde(), cout)));
   }
   if (BATIMENTS[type]?.unique && dejaConstruit(E, type)) return dire(`« ${nomDe(type)} » est déjà sur l’île : il n’y en a qu’un.`);
   if (genre === 'construire' && !batisseursLibres(E)) return fenetreBatisseurs(true);
@@ -1142,7 +1157,7 @@ async function confirmerPose() {
   if (!r.ok) {
     sortirModePose();
     if (r.raison === 'batisseurs') return fenetreBatisseurs(true);
-    return dire(r.manque ? `Il manque ${texteManque(r.manque)}.` : 'Ce n’est pas possible ici.');
+    return dire(r.manque ? direManque(r.manque) : 'Ce n’est pas possible ici.');
   }
   if (p.genre === 'decorer') garderSens(p);
   sauver();
@@ -1234,9 +1249,7 @@ async function acheter() {
   const avant = deblocages(), place = origine(ile, n);
   const r = acheterCase(E, n, x, y, solde(), payerEtoiles);
   if (!r.ok) {
-    return dire(r.manque
-      ? `Il manque ${texteManque(r.manque)}. ${r.manque.etoiles ? 'Jouez une partie pour gagner des étoiles.' : 'Cassez des rochers ou ramassez des cailloux pour la pierre.'}`
-      : 'Cette case ne peut pas être achetée.');
+    return dire(r.manque ? direManque(r.manque) : 'Cette case ne peut pas être achetée.');
   }
   // si l'archipel s'écarte pour lui faire de la place, on suit l'île : rien ne bouge sous le doigt
   disposer(E);
@@ -1365,7 +1378,7 @@ function fenetreInfo(n, k) {
     if (bat.prod && c.niveau) {
       lignes.push(produit(ile, x, y)
         ? `<li><span>Production</span><b>${quantite(1, bat.prod.res)} toutes les ${duree(periode(c, ile))}</b></li><li><span>Réserve</span><b>${stock(ile, x, y, t)} sur ${plafond(c, ile)}</b></li>`
-        : `<li class="alerte"><span>Ne produit rien</span><b>Il faut ${bat.prod.besoin === 'foret' ? 'une forêt à deux cases au plus' : 'des rochers juste à côté'}</b></li>`);
+        : `<li class="alerte"><span>Ne produit rien</span><b>Il faut ${bat.prod.besoin === 'foret' ? 'une forêt' : 'des rochers'} à deux cases au plus</b></li>`);
     }
     if (c.chantier) lignes.push(`<li><span>${c.niveau === 0 ? 'Construction' : `Vers le niveau ${c.chantier.vers}`}</span><b>encore ${duree(c.chantier.fin - t)}</b></li>`);
   }
@@ -1405,7 +1418,7 @@ async function fenetreAmelioration(n, k) {
         <figure class="suivant">${imageHtml(imageType(c.type, vers, c.teinte), 88)}<figcaption>${savants ? ERES[vers].nom : `Niveau ${vers}`}</figcaption></figure>
       </div><p class="prix-ligne">${coutHtml(cout, 26)}</p></div><div>
       <ul class="fiche-lignes">${lignes.join('')}</ul>
-      ${verrou ? `<p class="alerte-texte">${texteVerrou(verrou)}</p>` : !payable ? `<p class="alerte-texte">Il manque ${texteManque(manque(E, solde(), cout))}.</p>` : !libres ? '<p class="alerte-texte">Tous les bâtisseurs sont occupés.</p>' : ''}</div></div>`,
+      ${verrou ? `<p class="alerte-texte">${texteVerrou(verrou)}</p>` : !payable ? `<p class="alerte-texte">${direManque(manque(E, solde(), cout))}</p>` : !libres ? '<p class="alerte-texte">Tous les bâtisseurs sont occupés.</p>' : ''}</div></div>`,
     boutons: [{ id: 'non', texte: 'Plus tard' }, verrou?.jeu ? { id: 'jouer', texte: `Jouer : ${JEUX_CAMPAGNE[verrou.jeu]}`, classe: 'jaune' } : verrou?.ere ? { id: 'recherche', texte: 'Les découvertes', classe: 'bleu' } : verrou ? { id: 'carnet', texte: 'Voir le carnet', classe: 'orange' } : !payable || libres ? { id: 'oui', texte: savants ? 'Changer d’ère' : 'Améliorer', classe: 'vert', desactive: !payable } : { id: 'batisseurs', texte: 'Bâtisseurs', classe: 'orange' }],
   });
   if (r === 'batisseurs') return fenetreBatisseurs(true);
@@ -1414,7 +1427,7 @@ async function fenetreAmelioration(n, k) {
   if (r === 'recherche') return fenetreRecherche();
   if (r !== 'oui') return;
   const res = ameliorer(E, n, x, y, solde(), payerEtoiles, maintenant());
-  if (!res.ok) return res.raison === 'batisseurs' ? fenetreBatisseurs(true) : dire(res.manque ? `Il manque ${texteManque(res.manque)}.` : 'Pas possible pour l’instant.');
+  if (!res.ok) return res.raison === 'batisseurs' ? fenetreBatisseurs(true) : dire(res.manque ? direManque(res.manque) : 'Pas possible pour l’instant.');
   sauver();
   son.marteau();
   vibrer(18);
@@ -1444,7 +1457,7 @@ async function fenetreBatisseurs(occupes = false) {
     if (v) { choisir(Number(n), k); montrerCase(Number(n), k, Math.max(cam.z, 56)); return; }
     const [x, y] = coord(k);
     const r = finir(E, Number(n), x, y, payerEtoiles, maintenant());
-    if (!r.ok) return dire(`Il manque ${texteManque(r.manque || {})}.`);
+    if (!r.ok) return dire(direManque(r.manque));
     sauver();
     await tic();
   };
@@ -1459,7 +1472,7 @@ async function fenetreBatisseurs(occupes = false) {
   fond.removeEventListener('click', surClic);
   if (r === 'engager') {
     const res = engagerBatisseur(E, payerEtoiles);
-    if (!res.ok) return dire(`Il manque ${texteManque(res.manque || {})}.`);
+    if (!res.ok) return dire(direManque(res.manque));
     sauver();
     majHud();
     vibrer(20);
@@ -1532,7 +1545,7 @@ function rayonIle() {
     + menu('agrandir', ICONE.agrandir, 'Agrandir l’île', 'Choisissez les cases d’eau qui deviennent de la terre, une à une, autant que vous voulez.', `${coutHtml(coutCase(ile), 20)}<small>la case</small>`)
     + menu('batisseurs', sprite(S.habitant(3, 3), 64), 'Bâtisseurs', `${batisseurs(E)} au travail. Chacun mène un chantier à la fois.`, prix !== null ? `${coutHtml({ etoiles: prix }, 20)}<small>le suivant</small>` : '<b>Au complet</b>')
     + menu('progression', `<span class="or">${ICONE.etoile}</span>`, 'Ce qui vous attend', 'Tout ce que la beauté de l’île va débloquer.')
-    + menu('troc', tuile(T.bateaux[0], 64), 'Troc des bateaux', 'Échangez ce que vous avez en trop contre ce qui vous manque.')
+    + menu('troc', tuile(T.bateaux[0], 64), 'Troc des bateaux', 'Échangez ce que vous avez en trop contre ce qui vous manque, ou contre des étoiles.')
     + menu('saison', sprite(S.decor[{ printemps: 'cerisier', ete: 'arbre', automne: 'automne', hiver: 'bonhomme' }[saison()]], 64), 'Saison et lumière', 'Suivre le calendrier, ou garder votre saison préférée.')
     + menu('fetes', sprite(S.decor[fetes.enCours()?.decors[0] || 'cadeaux'], 64), 'Les fêtes', 'Noël, Pâques, le 14 juillet… et leurs décorations à gagner.');
 }
@@ -1582,8 +1595,7 @@ async function ouvrirBoutique(cible = null) {
     const cout = coutDe(genre, type);
     if (!peutPayer(E, solde(), cout)) {
       carte.animate?.([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(0)' }], { duration: 260 });
-      const m = manque(E, solde(), cout);
-      return dire(`Il manque ${texteManque(m)}. ${m.etoiles ? 'Touchez « Jouer » pour gagner des étoiles.' : 'Récoltez, abattez une forêt ou cassez des rochers.'}`);
+      return dire(direManque(manque(E, solde(), cout)));
     }
     ui.fermerFenetre('');
     ui.apresBoutique = { genre, type };
@@ -1786,24 +1798,31 @@ async function fenetreTeinte(n, k) {
   vibrer(12);
 }
 
-/** Le troc : trois d'une ressource contre une autre (deux avec les comptoirs). */
+/** Le troc : trois d'une ressource contre une autre (deux avec les comptoirs), ou de plus en plus contre une étoile. */
 async function fenetreTroc() {
   let de = RESSOURCES.reduce((a, b) => (E.ressources[b] > E.ressources[a] ? b : a)), vers = RESSOURCES.reduce((a, b) => (E.ressources[b] < E.ressources[a] ? b : a));
   if (vers === de) vers = RESSOURCES.find((x) => x !== de);
   const dessiner = () => {
-    const taux = tauxTroc(E), max = trocMax(E, de), choix = [...new Set([1, 5, 20, 100, max])].filter((q) => q > 0 && q <= max).slice(-4);
-    const rangee = (nom, actif) => `<div class="troc-rangee">${RESSOURCES.map((x) => `<button class="troc-res" data-${nom}="${x}" aria-pressed="${x === actif}">${icone(x, 32)}<b>${NOMS_RESSOURCES[x]}</b><small>${E.ressources[x]}</small></button>`).join('')}</div>`;
-    $('#ile-fenetre .panneau-corps', scene).innerHTML = `<p>Les bateaux de passage prennent ${taux} de ce que vous donnez pour 1 de ce que vous voulez.</p>
-      <div class="troc"><div><p class="fiche-sous">Je donne</p>${rangee('de', de)}</div><div><p class="fiche-sous">Je voudrais</p>${rangee('vers', vers)}</div></div>
-      <div class="troc-choix">${choix.map((q) => `<button class="petit-bouton vert" data-q="${q}">${q * taux} ${NOMS_RESSOURCES[de]} → ${q} ${NOMS_RESSOURCES[vers]}</button>`).join('') || `<p class="alerte-texte">Il faut au moins ${taux} ${NOMS_RESSOURCES[de]}.</p>`}</div>`;
+    const jour = jourCle(new Date()), taux = tauxTroc(E), max = trocMax(E, de), choix = [...new Set([1, 5, 20, 100, max])].filter((q) => q > 0 && q <= max).slice(-4), prix = prixVente(E, jour);
+    const rangee = (nom, liste, actif) => `<div class="troc-rangee">${liste.map((x) => `<button class="troc-res" data-${nom}="${x}" aria-pressed="${x === actif}">${icone(x, 32)}<b>${x === 'etoiles' ? 'étoiles' : NOMS_RESSOURCES[x]}</b><small>${x === 'etoiles' ? solde() : E.ressources[x]}</small></button>`).join('')}</div>`;
+    const offres = vers === 'etoiles'
+      ? (E.ressources[de] >= prix ? `<button class="petit-bouton vert" data-vendre>${prix} ${NOMS_RESSOURCES[de]} → 1 étoile</button>` : `<p class="alerte-texte">Il faut ${prix} ${NOMS_RESSOURCES[de]} pour la prochaine étoile.</p>`)
+      : choix.map((q) => `<button class="petit-bouton vert" data-q="${q}">${q * taux} ${NOMS_RESSOURCES[de]} → ${q} ${NOMS_RESSOURCES[vers]}</button>`).join('') || `<p class="alerte-texte">Il faut au moins ${taux} ${NOMS_RESSOURCES[de]}.</p>`;
+    $('#ile-fenetre .panneau-corps', scene).innerHTML = `<p>${vers === 'etoiles' ? 'À chaque étoile, le prix double. Il redescend chaque matin.' : `Les bateaux vous donnent 1 contre ${taux} de ce que vous avez en trop.`}</p>
+      <div class="troc"><div><p class="fiche-sous">Je donne</p>${rangee('de', RESSOURCES, de)}</div><div><p class="fiche-sous">Je voudrais</p>${rangee('vers', [...RESSOURCES, 'etoiles'], vers)}</div></div>
+      <div class="troc-choix">${offres}</div>`;
   };
   const promesse = fenetre({ titre: 'Troc des bateaux', corps: '', large: 'moyen', boutons: [{ id: 'ok', texte: 'Fermer', classe: 'bleu' }] });
   dessiner();
   const fond = $('#ile-fenetre', scene);
   const surClic = (e) => {
-    const b = e.target.closest('[data-de], [data-vers], [data-q]');
+    const b = e.target.closest('[data-de], [data-vers], [data-q], [data-vendre]');
     if (!b) return;
-    if (b.dataset.de) { if (b.dataset.de === vers) vers = de; de = b.dataset.de; } else if (b.dataset.vers) { if (b.dataset.vers === de) de = vers; vers = b.dataset.vers; } else if (troquer(E, de, vers, Number(b.dataset.q))) { sauver(); majHud(); vibrer(12); dire(`Échangé : +${b.dataset.q} ${NOMS_RESSOURCES[vers]} !`, 2000); }
+    const conclu = (texte) => { sauver(); majHud(); vibrer(12); dire(texte, 2000); };
+    if (b.dataset.de) { if (b.dataset.de === vers) vers = de; de = b.dataset.de; }
+    else if (b.dataset.vers) { if (b.dataset.vers === de) de = vers === 'etoiles' ? RESSOURCES.find((x) => x !== de) : vers; vers = b.dataset.vers; }
+    else if (b.dataset.vendre !== undefined) { if (vendre(E, de, jourCle(new Date()))) { ajouterEtoiles(1, 'troc'); son.montee(8); conclu('Vendu : +1 étoile !'); } }
+    else if (troquer(E, de, vers, Number(b.dataset.q))) conclu(`Échangé : +${b.dataset.q} ${NOMS_RESSOURCES[vers]} !`);
     dessiner();
   };
   fond.addEventListener('click', surClic);
@@ -2134,7 +2153,7 @@ function brancher() {
   // les étoiles ouvrent les réserves ; toucher une réserve explique d'où elle vient
   const ORIGINES = {
     bois: ['Le bois vient des cabanes de bûcheron (près d’une forêt), des forêts qu’on abat et des buissons.', null],
-    pierre: ['La pierre vient de la carrière (à côté des rochers), des rochers qu’on casse et des cailloux. Les bateaux en échangent aussi : « Construire », « L’île », « Troc ».', null],
+    pierre: ['La pierre vient de la carrière (près des rochers), des rochers qu’on casse et des cailloux. Plus de rochers ? Touchez l’herbe, puis « Rochers ». Les bateaux en échangent aussi : « Construire », « L’île », « Troc ».', null],
     ble: ['Le blé vient des champs et des fermes. Touchez leur bulle pour le ramasser.', null],
     pieces: ['Les pièces de puzzle viennent de l’Atelier du puzzle. Chaque partie gagnée et chaque mission le font avancer, et l’Aventure en offre tous les 10 jours. Sa boutique en vend aussi, dans le jeu Puzzle.', null],
     habitants: ['Les habitants vivent dans les maisons, les cabanes, les fermes et les villages. Ils travaillent tout seuls.', null],

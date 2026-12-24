@@ -91,7 +91,7 @@ export function texteService(x) {
   if (x.t === 'decor') return `J’aimerais tant ${ENVIES[x.decor]}, juste à côté ${PRES[x.bat]} !`;
   if (x.t === 'pecher') return x.n > 1 ? `J’ai promis une soupe de poisson. Vous m’en pêchez ${x.n} ?` : 'Un petit poisson pour mon dîner, ce serait gentil !';
   if (x.t === 'cueillir') return x.genre === 'fleur' ? `Il me faudrait ${x.n > 1 ? `${x.n} fleurs` : 'une fleur'} de votre potager pour un bouquet.` : `Vous auriez ${x.n > 1 ? `${x.n} légumes` : 'un légume'} du potager pour ma soupe ?`;
-  if (x.t === 'papillon') return 'Des papillons sont arrivés ce matin ! Approchez-en un pour moi.';
+  if (x.t === 'papillon') return 'Un papillon est arrivé ce matin ! Approchez-le pour moi.';
   return `Faites donc une partie de ${JEUX_CAMPAGNE[x.jeu]}, et racontez-moi !`;
 }
 /** Le but, en trois mots. */
@@ -100,7 +100,7 @@ export function butService(x) {
   if (x.t === 'decor') return `Poser : ${DECORS[x.decor].nom}, à côté de : ${BATIMENTS[x.bat].nom}`;
   if (x.t === 'pecher') return `Pêcher ${x.n} poisson${s(x.n)}`;
   if (x.t === 'cueillir') return x.genre === 'fleur' ? `Cueillir ${x.n} fleur${s(x.n)}` : `Récolter ${x.n} légume${s(x.n)}`;
-  if (x.t === 'papillon') return 'Toucher un papillon sur l’île';
+  if (x.t === 'papillon') return 'Toucher le papillon du jour';
   return `Finir une partie de ${JEUX_CAMPAGNE[x.jeu]}`;
 }
 /** Où en est ce service : { fait, n, pret }. */

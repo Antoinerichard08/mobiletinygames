@@ -175,7 +175,7 @@ export function creerVie() {
           suivants.push(a);
         };
         if (c.type === 'ferme') for (let i = 0; i < Math.min(3, c.niveau + 1); i++) ajouter('mouton');
-        if (['fleurs', 'tulipes', 'rosiers'].includes(c.type) && empreinte(k) < 0.45) ajouter('papillon');
+        if (['fleurs', 'tulipes', 'rosiers'].includes(c.type) && empreinte(k) < 0.12 && !suivants.some((a) => a.genre === 'papillon' && a.n === n)) ajouter('papillon'); // un seul par île : ceux du jour doivent se remarquer
         if (c.type === 'maison' && n === 0 && !suivants.some((a) => a.genre === 'chat')) ajouter('chat'); // Biscuit, le chat de Rose
         if ((c.type === 'maison' || c.type === 'hameau') && empreinte(k) < 0.6) ajouter('poule');
       }

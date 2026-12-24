@@ -15,7 +15,8 @@ export const portrait = (humeur = 'calme', taille = 64, parle = false) => `<span
 /** Les questions fréquentes : courtes, et toujours avec le geste à faire. */
 const AIDE = [
   ['Comment gagner des étoiles ?', 'En jouant ! Chaque partie en rapporte, même perdue. L’Aventure et les missions du jour en donnent davantage. Touchez « Jouer ».', 'jouer'],
-  ['Je n’ai plus de bois, de pierre ou de blé', 'Une bulle apparaît au-dessus d’un bâtiment quand sa réserve est pleine. Sans attendre, touchez-le, puis « Ramasser ». Abattre une forêt ou casser des rochers en donne aussi. Et les bateaux échangent ce que vous avez en trop.', 'troc', 'Voir le troc'],
+  ['Je n’ai plus de bois, de pierre ou de blé', 'Une bulle apparaît au-dessus d’un bâtiment quand sa réserve est pleine. Sans attendre, touchez-le, puis « Ramasser ». Abattre une forêt ou casser des rochers en donne aussi. Et les bateaux échangent ce que vous avez en trop, même contre des étoiles.', 'troc', 'Voir le troc'],
+  ['Ma carrière ne donne pas de pierre', 'Il lui faut des rochers à deux cases au plus. S’il n’y en a plus, touchez une case d’herbe à côté, puis « Rochers » : on vous en apporte.', null],
   ['C’est long, un chantier…', 'Chaque partie gagnée fait avancer vos chantiers de 30 minutes. Vous pouvez aussi toucher le bâtiment puis « Finir », contre quelques étoiles.', 'jouer'],
   ['À quoi sert le savoir ?', 'Chaque partie jouée en donne. Dans la Maison des savants, il devient des découvertes : de nouveaux bâtiments, des récoltes plus rapides… Quand tout est découvert, la ville change d’ère !', 'recherche', 'Voir les découvertes'],
   ['Comment relier les chemins ?', 'Posez-les côte à côte : ils se joignent tout seuls, comme les pavés, les haies et les étangs. Une barrière, une haie ou un muret posé sur un chemin en suit les bords. Vous pouvez aussi bâtir sur un chemin : il reste dessous, et reparaît si vous déplacez le bâtiment.', 'chemins', 'Voir les chemins'],
