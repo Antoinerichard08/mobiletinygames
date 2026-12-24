@@ -233,3 +233,14 @@ test('une partie bloquée : l’indice ramène au dernier bon endroit', async ()
   const bon = { stock: [], waste: [C(0, 13)], moves: 3, tirage: 1, found: [complet(12).map((r) => C(0, r)), complet(13).map((r) => C(1, r)), complet(13).map((r) => C(2, r)), complet(13).map((r) => C(3, r))], tab: [[], [], [], [], [], [], []] };
   assert.deepEqual(conseiller(bloque, [bon, bloque]), { retour: 2 });
 });
+
+test('dans l’Aventure, même une donne difficile peut se gagner', async () => {
+  const { calculer, preparerDonne } = await import('../src/games/solitaire/donne.js');
+  const { estGagnable } = await import('../src/games/solitaire/solveur.js');
+  for (let n = 0; n < 4; n++) {
+    const { etat } = calculer({ niveau: 'difficile', route: true });
+    assert.equal(etat.tirage, 3);
+    assert.equal(estGagnable(etat, { tirage: 3, limite: 3000 }), true);
+  }
+  assert.equal(preparerDonne('difficile').tirage, 3);
+});

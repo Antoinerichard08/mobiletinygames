@@ -74,9 +74,11 @@ const parent = (id) => (id.startsWith('niveau/') ? 'niveaux' : parcours[parcours
 const profondeur = (id) => (!id ? 0 : id.startsWith('niveau/') ? 2 : 1);
 
 /** Revenir à un écran : en reculant dans l'historique si on en vient, sinon en remplaçant l'adresse. */
+let attendu = null; // l'écran où ce recul doit mener
 function revenirA(cible) {
   if (cible === '' && parent(idDepuisAdresse()) === 'ile') cible = 'ile';
   if (parcours.length >= 2 && parcours[parcours.length - 2] === cible) {
+    attendu = cible;
     history.back();
   } else {
     history.replaceState(null, '', cible ? `#/${cible}` : location.pathname + location.search);
@@ -118,7 +120,10 @@ function route() {
     actif.demonter();
     actif = null;
   }
-  const id = idDepuisAdresse();
+  let id = idDepuisAdresse();
+  // l'historique du téléphone ne suivait pas le nôtre : on va quand même où c'était prévu
+  if (attendu !== null && attendu !== id) history.replaceState(null, '', (id = attendu) ? `#/${id}` : location.pathname + location.search);
+  attendu = null;
   const precedent = parcours[parcours.length - 1];
   if (parcours.length >= 2 && parcours[parcours.length - 2] === id) parcours.pop();
   else if (precedent !== id) parcours.push(id);

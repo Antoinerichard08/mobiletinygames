@@ -86,8 +86,9 @@ function dire(texte, bouton = null) {
 // ---------- Préparation des donnes ----------
 
 function commanderDonne(niveau) {
-  if (!prochaine || prochaine.niveau !== niveau) {
-    prochaine = { niveau, promesse: fabrique.calculer({ niveau }).then((r) => r.etat) };
+  const route = Boolean(options.defi); // un jour de l'Aventure doit toujours pouvoir se gagner
+  if (!prochaine || prochaine.niveau !== niveau || prochaine.route !== route) {
+    prochaine = { niveau, route, promesse: fabrique.calculer({ niveau, route }).then((r) => r.etat) };
   }
   return prochaine;
 }
