@@ -6,17 +6,19 @@ import { lire, ecrire } from './stockage.js';
 
 /**
  * Mettre true pour que le mode développeur soit TOUJOURS actif, sur tous les téléphones (tests plus faciles).
- * Attention : tout y est ouvert et gratuit, l'histoire de l'île (un an de jeu) n'a alors plus de sens.
+ * Attention : tout y est ouvert et gratuit, l'histoire de l'île (un an de jeu) n'a alors plus de sens. Coupé depuis la version 1.0.0.
  */
-export const DEV_TOUJOURS = true;
+export const DEV_TOUJOURS = false;
+// (pas « dev » : avant la 1.0.0, un téléphone avait pu le garder allumé sous ce nom)
+const CLE = 'essais';
 
 export function modeDev() {
   if (DEV_TOUJOURS && typeof document !== 'undefined') return true;
-  return lire('dev', false) === true;
+  return lire(CLE, false) === true;
 }
 
 export function definirModeDev(actif) {
-  ecrire('dev', Boolean(actif));
+  ecrire(CLE, Boolean(actif));
 }
 
 /** À appeler au démarrage : lit ?dev=1 / ?dev=0 dans l'adresse. */

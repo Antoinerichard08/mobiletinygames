@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { viderMemoire, ecrire, lire } from '../src/core/stockage.js';
 import { solde, ajouterEtoiles } from '../src/core/etoiles.js';
 import { recompenser } from '../src/core/partie.js';
+import { definirModeDev } from '../src/core/config.js';
 import {
   niveau, etoilesObtenues, etat, niveauCourant, statut, enregistrer, ouvrirDemain, vautLeJour, conditionDuJour, avancerAuPassage, estPasse, passerLeJour, PRIX_PASSER, themeDuJour, PAR_THEME, THEMES, JOURS_PREVUS,
 } from '../src/progression/niveaux.js';
@@ -69,8 +70,7 @@ test('rythme : un seul nouveau jour par jour, les autres sont fermés, rejouer r
 });
 
 test('le mode développeur n’ouvre pas les jours, il peut seulement avancer à demain', () => {
-  const avant = globalThis.document;
-  globalThis.document = {}; // comme sur un téléphone : DEV_TOUJOURS s'applique
+  definirModeDev(true);
   try {
     assert.equal(statut(2, etat()), 'verrouille');
     enregistrer(niveau(1), victoire());
@@ -78,7 +78,7 @@ test('le mode développeur n’ouvre pas les jours, il peut seulement avancer à
     ouvrirDemain();
     assert.equal(statut(2), 'ouvert');
     assert.equal(statut(3), 'verrouille');
-  } finally { if (avant === undefined) delete globalThis.document; else globalThis.document = avant; }
+  } finally { definirModeDev(false); }
 });
 
 test('une ancienne sauvegarde (trois niveaux par jour) reprend où elle en était', () => {

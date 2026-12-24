@@ -26,6 +26,17 @@ test('le service worker met en cache tous les fichiers de l’appli', () => {
   assert.deepEqual(liste, listerFichiersAppli(), 'lancer « npm run nouvelle-version » pour remettre la liste à jour');
 });
 
+test('le mode développeur est coupé dans ce qu’on publie, même si un téléphone l’avait gardé allumé sous son ancien nom', async () => {
+  const { modeDev, definirModeDev, DEV_TOUJOURS } = await import('../src/core/config.js');
+  const { ecrire } = await import('../src/core/stockage.js');
+  assert.equal(DEV_TOUJOURS, false);
+  ecrire('dev', true);
+  assert.equal(modeDev(), false);
+  definirModeDev(true);
+  assert.equal(modeDev(), true, 'on peut toujours l’allumer sur son propre téléphone, avec ?dev=1');
+  definirModeDev(false);
+});
+
 test('le numéro de version est le même partout', () => {
   const version = JSON.parse(lireTexte('package.json')).version;
   assert.match(lireTexte('sw.js'), new RegExp(`const VERSION = '${version.replace(/\./g, '\\.')}'`));

@@ -32,13 +32,14 @@ test('une copie rend tout, sur un autre téléphone', () => {
 test('le mode développeur et la date de copie restent propres au téléphone', () => {
   remplir();
   ecrire('dev', true);
+  ecrire('essais', true);
   ecrire('copie', '2026-01-01');
   const texte = creerCopie('1.0.0');
-  assert.ok(!/"dev"|"copie"/.test(texte));
+  assert.ok(!/"dev"|"essais"|"copie"/.test(texte));
   viderMemoire();
-  ecrire('dev', false);
-  restaurer(lireCopie(texte.replace('"donnees":{', '"donnees":{"dev":true,')).copie);
-  assert.equal(lire('dev', null), false);
+  ecrire('essais', false);
+  restaurer(lireCopie(texte.replace('"donnees":{', '"donnees":{"essais":true,')).copie);
+  assert.equal(lire('essais', null), false);
 });
 
 test('les mauvais fichiers sont refusés, avec la raison', () => {

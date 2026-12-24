@@ -94,11 +94,17 @@ const etoilesTexte = () => (modeDev() ? '∞' : String(solde()));
 const payerEtoiles = (n) => depenserEtoiles(n);
 const vibrer = (ms = 12) => { if (lireAmbiance().vibrations) try { navigator.vibrate?.(ms); } catch { /* rien */ } };
 
+/** Une fête ou un temps à l'essai s'arrêtent avec le mode développeur. */
+function oublierEssais(e) {
+  if (modeDev()) return;
+  essayerFete(e, null);
+  delete e.meteo.essai;
+}
 function charger() {
   E = migrer(lire(CLE, null), maintenant());
   ressourcesReelles = { ...E.ressources };
   savoirReel = E.science.savoir;
-  if (!modeDev()) essayerFete(E, null); // une fête à l'essai s'arrête avec le mode développeur
+  oublierEssais(E);
   ouvrirTout(modeDev());
   remplirSiDev();
   disposer(E);
@@ -2194,6 +2200,7 @@ function accueillir() {
  */
 export function apercuIle() {
   const etat = migrer(JSON.parse(JSON.stringify(lire(CLE, null))), maintenant());
+  oublierEssais(etat);
   const t = maintenant();
   actualiser(etat, t); // une copie : rien n'est enregistré
   const ile = etat.iles[0], { x0, y0, x1, y1 } = ile.ext;
