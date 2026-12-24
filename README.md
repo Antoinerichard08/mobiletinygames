@@ -324,6 +324,8 @@ une appli légère, rapide sur un vieux téléphone et sous licence MIT, leurs t
   saute dessus. Il suit le réglage « sons ». L'appli installée le joue toute seule ; un navigateur exige d'abord un toucher, d'où le bouton « Jouer » à la fin du chargement.
 - **Nuages de la route** (`src/progression/brume.js`) : `limites` dit jusqu'où l'on peut remonter, `peindreNuages` les dessine (différents chaque jour, à la couleur du paysage).
 - **Aventure** : le modèle de la « carte saga » popularisé par Candy Crush, avec un rythme quotidien.
+  - Une partie gagnée **depuis l'accueil ou l'île** valide aussi le jour, si c'est le bon jeu et au moins la difficulté demandée
+    (`avancerAuPassage` dans `niveaux.js`) ; l'étiquette « Aventure » du jeu dit quoi choisir.
   - Le paysage est **calculé** (bruit et graines fixes) : la même colline est toujours au même endroit, et seules les bandes
     proches de l'écran sont peintes. Après le jour 370, la route repart de la plage, sans fin.
   - **Ajouter un paysage** : une ligne dans `THEMES` (`niveaux.js`), puis son sol, sa rive, son chemin et sa scène dans

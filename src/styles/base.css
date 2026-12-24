@@ -188,11 +188,9 @@ button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 }
 
 /* ---------- Mouvement : boutons, accueil, transitions d'écran ---------- */
-.home-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.star-chip {
-  flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px;
-  background: var(--surface); border: 2px solid var(--gold); font-weight: 700; font-size: 1.2rem; color: var(--ink);
-}
+/* en haut de l'accueil, juste vos étoiles et les options, sans se faire remarquer */
+.home-top { display: flex; align-items: center; justify-content: space-between; margin-block: -6px -10px; }
+.star-chip { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 4px 6px; border-radius: 999px; font-weight: 700; font-size: 1rem; color: var(--muted); }
 .star-chip::first-letter { color: var(--gold); }
 .defi-banner {
   background: var(--soft); border: 2px solid var(--brand); border-radius: 14px; padding: 10px 14px; font-weight: 700; text-align: center;
@@ -322,15 +320,11 @@ button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 }
 .dev-bandeau .btn { min-height: 44px; background: #fff; }
 
-/* Logo de l'accueil */
-.home-top { align-items: center; }
-.home-top .logo { width: 64px; height: 64px; border-radius: 16px; flex: none; box-shadow: 0 3px 8px rgba(0, 0, 0, .15); }
-.home-droite { display: grid; justify-items: end; gap: 6px; }
-.bouton-options { min-height: 44px; padding: 0 12px; border-radius: 999px; font-size: 1rem; gap: 6px; }
-.bouton-options svg { width: 22px; height: 22px; }
-.home-top .titre { flex: 1; min-width: 0; }
-.home-top .lede { font-size: min(1.15rem, 5.1vw); line-height: 1.3; }
-.home-top h1 { font-size: min(1.9rem, 6.4vw); white-space: nowrap; }
+.bouton-options { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 1rem; cursor: pointer; }
+.bouton-options svg { width: 18px; height: 18px; }
+.bouton-options:active { background: var(--soft); }
+/* lu par les lecteurs d'écran, sans prendre de place */
+.hors-vue { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .sprite {
   display: block; width: var(--ts); height: var(--ts); flex: none;
   background-image: url('../../assets/ile/sprites.png'); background-repeat: no-repeat;
@@ -365,5 +359,6 @@ button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .attentes .rose { background: #f9d3e0; color: #7a1f45; }
 .attentes .voisin { background: #ffe1b0; color: #6b3d00; }
 .attentes .mission { background: #d3ecd9; color: #14502f; }
+.attentes .aventure { background: #cfe2ff; color: #173f86; }
 .jeu .attentes { justify-content: center; margin-top: 2px; }
 .jeu .attentes i { font-size: .82rem; padding: 4px 7px; }

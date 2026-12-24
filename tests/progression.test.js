@@ -4,7 +4,7 @@ import { viderMemoire, ecrire, lire } from '../src/core/stockage.js';
 import { solde } from '../src/core/etoiles.js';
 import { recompenser } from '../src/core/partie.js';
 import {
-  niveau, etoilesObtenues, etat, niveauCourant, statut, enregistrer, ouvrirDemain, themeDuJour, PAR_THEME, THEMES, JOURS_PREVUS,
+  niveau, etoilesObtenues, etat, niveauCourant, statut, enregistrer, ouvrirDemain, vautLeJour, conditionDuJour, avancerAuPassage, themeDuJour, PAR_THEME, THEMES, JOURS_PREVUS,
 } from '../src/progression/niveaux.js';
 import { missionsDuJour, jeuPrecis, signaler, liste, BONUS_COFFRE } from '../src/progression/missions.js';
 import '../src/progression/branchement.js';
@@ -187,5 +187,60 @@ test('qui attend quel jeu : Rose, le voisin et les missions', () => {
   assert.equal(missions, liste().filter((m) => m.id === 'niveau' || jeuPrecis(m)).length);
   e.services.parties.dames = 1;
   assert.ok(!(attentes(e).dames || []).some((x) => x.genre === 'voisin'), 'c’est joué');
-  assert.deepEqual(Object.values(attentes()).flat().filter((x) => x.genre !== 'mission'), [], 'sans île, rien que les missions');
+  assert.deepEqual(Object.values(attentes()).flat().filter((x) => !['mission', 'aventure'].includes(x.genre)), [], 'sans île, rien que les missions et l’Aventure');
+  assert.deepEqual(attentes().sudoku.filter((x) => x.genre === 'aventure'), [{ genre: 'aventure', texte: 'Aventure' }], 'le jour 1 demande un Sudoku');
+  enregistrer(niveau(1), victoire());
+  assert.ok(!Object.values(attentes()).flat().some((x) => x.genre === 'aventure'), 'le jour 2 n’ouvre que demain');
+});
+
+test('une partie libre gagnée fait avancer la route toute seule, si elle vaut l’objectif du jour', () => {
+  const libre = (plus = {}) => recompenser({ jeu: 'sudoku', difficulte: 'facile', ...victoire(), ...plus });
+  assert.equal(niveau(1).jeu, 'sudoku');
+  libre({ gagne: false });
+  libre({ jeu: 'memory' });
+  assert.equal(niveauCourant(), 1, 'perdue, ou un autre jeu : la route attend');
+
+  const avant = solde(), r = libre();
+  const ligne = r.bonus.find((b) => b.genre === 'aventure');
+  assert.equal(niveauCourant(), 2);
+  assert.equal(etat().etoiles[1], 3, 'les étoiles du jour comptent comme sur la route');
+  assert.match(ligne.texte, /jour 1 réussi, 3 étoiles sur 3/);
+  assert.equal(r.etoiles, 2, 'l’écran montre la partie d’un côté, la route de l’autre');
+  assert.equal(solde() - avant, r.etoiles + r.bonus.reduce((s, b) => s + b.etoiles, 0), 'tout ce qui est annoncé est versé, une seule fois');
+  assert.equal(etat().derniere.numero, 1, 'et la route s’animera à la prochaine visite');
+
+  libre({ jeu: niveau(2).jeu, difficulte: 'difficile' });
+  assert.equal(niveauCourant(), 2, 'un seul nouveau jour par jour');
+});
+
+test('une partie libre plus facile ou plus courte que l’objectif du jour ne le remplace pas', () => {
+  const jours = Array.from({ length: 365 }, (_, i) => niveau(i + 1));
+  const partie = (def, plus = {}) => ({ jeu: def.jeu, gagne: true, difficulte: def.niveau, details: { taille: def.jeu === 'dames' ? def.taille : undefined, longueur: def.longueur }, ...plus });
+  for (const def of jours) assert.ok(vautLeJour(def, partie(def)), `jour ${def.numero}`);
+  const dur = jours.find((d) => d.jeu === 'sudoku' && d.niveau === 'difficile'), grand = jours.find((d) => d.taille === 10), match = jours.find((d) => d.longueur === 3);
+  assert.ok(!vautLeJour(dur, partie(dur, { difficulte: 'moyen' })));
+  assert.ok(vautLeJour(jours[0], partie(jours[0], { difficulte: 'difficile' })), 'plus difficile, c’est bien aussi');
+  assert.ok(!vautLeJour(grand, partie(grand, { details: { taille: 8 } })));
+  assert.ok(!vautLeJour(match, partie(match, { details: { longueur: 1 } })));
+  assert.deepEqual([dur, grand, match].map((d) => conditionDuJour(d).length > 0), [true, true, true], 'et l’étiquette du jeu le dit');
+});
+
+test('le bon jeu mais trop facile : la route attend, et l’écran de fin dit quoi choisir', () => {
+  const n = Array.from({ length: 60 }, (_, i) => niveau(i + 1)).find((d) => d.jeu === 'memory' && d.niveau === 'moyen').numero;
+  ecrire('progression', { etoiles: Object.fromEntries(Array.from({ length: n - 1 }, (_, i) => [i + 1, 1])), derniere: null, gagneLe: null });
+  const jouer = (difficulte) => recompenser({ jeu: 'memory', difficulte, gagne: true, details: { indices: 0, essais: 10 } }).bonus.find((b) => b.genre === 'aventure');
+  const mot = jouer('facile');
+  assert.match(mot.texte, /choisissez « moyen »/);
+  assert.equal(mot.etoiles, 0);
+  assert.equal(niveauCourant(), n);
+  assert.match(jouer('moyen').texte, /réussi/);
+  assert.equal(niveauCourant(), n + 1);
+});
+
+test('la mission « un jour de l’Aventure » se fait aussi avec une partie libre, et l’île la compte', () => {
+  const jour = Array.from({ length: 40 }, (_, i) => `2026-10-${String(i + 1).padStart(2, '0')}`).slice(0, 31).find((j) => missionsDuJour(j).some((m) => m.id === 'niveau'));
+  const route = avancerAuPassage({ jeu: 'sudoku', difficulte: 'facile', ...victoire() }, jour);
+  const r = { jeu: 'sudoku', difficulte: 'facile', ...victoire(), etoiles: 2 };
+  assert.ok(!signaler(r, jour).some((b) => /Aventure/.test(b.texte)), 'une partie ordinaire ne suffit pas');
+  assert.ok(signaler({ ...r, defi: route.defi }, jour).some((b) => /Aventure/.test(b.texte)));
 });

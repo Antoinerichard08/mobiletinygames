@@ -21,9 +21,10 @@ export const FONDS_ROUTE = {
 // ---------- De quoi fabriquer les couches ----------
 
 const tampons = {};
-/** Six secondes de bruit qui bouclent sans raccord : « brun » (la mer, le vent) ou « gouttes » (la pluie, les braises). */
+/** Six secondes de bruit qui bouclent sans raccord : « brun » (la mer, le vent), « gouttes » (les braises) ou « averse » (la pluie). */
 function tampon(ctx, genre) {
   if (tampons[genre]) return tampons[genre];
+  if (genre === 'averse') return (tampons.averse = averse(ctx));
   const n = ctx.sampleRate * 6, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
   if (genre === 'gouttes') {
     for (let k = 0; k < 420; k++) { // de tout petits chocs, un peu partout
@@ -38,6 +39,19 @@ function tampon(ctx, genre) {
     b.fin = fin / ctx.sampleRate;
   }
   return (tampons[genre] = b);
+}
+/** La pluie, à gauche et à droite : des milliers de gouttes feutrées (du bruit très court et assourdi, jamais une note : cela grésillerait). */
+function averse(ctx) {
+  const sr = ctx.sampleRate, n = sr * 6, b = ctx.createBuffer(2, n, sr);
+  for (let cote = 0; cote < 2; cote++) {
+    const d = b.getChannelData(cote);
+    for (let k = 0; k < 1500; k++) {
+      const long = Math.floor(sr * (0.004 + Math.random() * 0.012)), sourd = 0.06 + Math.random() * 0.14, chute = Math.exp(-4 / long);
+      let i = Math.floor(Math.random() * n), v = 0.2 + Math.random() ** 5, bas = 0;
+      for (let j = 0; j < long; j++) { bas += sourd * (Math.random() * 2 - 1 - bas); d[i] += bas * v; v *= chute; if (++i === n) i = 0; }
+    }
+  }
+  return b;
 }
 /** Un souffle qui ne s'arrête pas. houle : [fréquence (Hz), force de 0 à 1] ; derive : [Hz, ± hauteur du filtre]. */
 function souffle(o, { genre = 'brun', type = 'lowpass', f = 500, q = 0.5, volume = 0.3, houle = null, derive = null }) {
@@ -86,7 +100,8 @@ export const COUCHES = {
   ruisseau: { fait(o) { souffle(o, { type: 'bandpass', f: 1000, q: 0.7, volume: 0.13, houle: [0.7, 0.3], derive: [0.4, 220] }); }, parfois: [0.15, 0.6, (o) => chant(o, h(500, 1300), { duree: 0.07, volume: h(0.008, 0.028), glisse: 1.6, cote: h(-0.6, 0.6) })] },
   brise: { fait(o) { souffle(o, { type: 'bandpass', f: 380, q: 0.5, volume: 0.1, houle: [0.06, 0.8], derive: [0.05, 120] }); } },
   vent: { fait(o) { souffle(o, { type: 'bandpass', f: 460, q: 1.6, volume: 0.24, houle: [0.07, 0.7], derive: [0.045, 190] }); } },
-  pluie: { fait(o) { souffle(o, { type: 'highpass', f: 1500, q: 0.3, volume: 0.42 }); souffle(o, { genre: 'gouttes', type: 'lowpass', f: 5200, volume: 0.13 }); } },
+  // une petite pluie sur les feuilles : elle reste derrière la musique, comme la mer et la brise
+  pluie: { fait(o) { souffle(o, { genre: 'averse', f: 2600, q: 0.3, volume: 0.1, houle: [0.07, 0.35] }); souffle(o, { type: 'bandpass', f: 650, q: 0.4, volume: 0.05, houle: [0.05, 0.5] }); }, parfois: [0.3, 1.4, (o) => chant(o, h(520, 980), { duree: 0.06, volume: h(0.004, 0.012), glisse: 1.35, cote: h(-0.8, 0.8) })] },
   jungle: { fait(o) { souffle(o, { type: 'bandpass', f: 700, q: 0.5, volume: 0.07, houle: [0.1, 0.5] }); }, parfois: [2.5, 7, (o) => { const f = h(620, 900), c = h(-0.8, 0.8); for (let i = 0; i < 4; i++) chant(o, f, { debut: i * 0.17, duree: 0.13, volume: 0.045, glisse: 1.35, cote: c, forme: 'triangle' }); }] },
   profondeurs: { fait(o) { souffle(o, { f: 220, volume: 0.075, houle: [0.05, 0.5] }); } },
   grondement: { fait(o) { souffle(o, { f: 170, volume: 0.085, houle: [0.12, 0.6] }); } },

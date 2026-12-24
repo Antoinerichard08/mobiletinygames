@@ -18,7 +18,7 @@ export const MODELES = [
   { id: 'gagner-memory', texte: 'Retrouver toutes les paires au Memory', but: 1, etoiles: 2, compte: (r) => r.jeu === 'memory' && r.gagne },
   { id: 'jouer-2', texte: 'Finir 2 parties, de n’importe quel jeu', but: 2, etoiles: 2, compte: () => true },
   { id: 'gagner-3', texte: 'Gagner 3 parties', but: 3, etoiles: 3, compte: (r) => r.gagne },
-  { id: 'niveau', texte: 'Gagner une partie sur la route', but: 1, etoiles: 2, compte: (r) => Boolean(r.defi) && r.gagne },
+  { id: 'niveau', texte: 'Réussir un jour de l’Aventure', but: 1, etoiles: 2, compte: (r) => Boolean(r.defi) && r.gagne },
   { id: 'sans-indice', texte: 'Gagner une partie sans indice', but: 1, etoiles: 2, compte: (r) => r.gagne && (r.details?.indices ?? 0) === 0 },
   { id: 'moyen', texte: 'Gagner une partie en niveau Moyen ou Difficile', but: 1, etoiles: 3, compte: (r) => r.gagne && r.difficulte !== 'facile' },
   { id: 'etoiles-5', texte: 'Gagner 6 étoiles en jouant', but: 6, etoiles: 2, compte: (r) => r.etoiles || 0 },

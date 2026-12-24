@@ -1,7 +1,7 @@
 // Fin de partie commune à tous les jeux : calcul des étoiles, victoires, missions, écran de résultat.
 // Les jeux appellent conclure() dès que la partie est jouée : tout est gagné et enregistré tout de suite, même si l'on
 // quitte pendant l'animation ; puis ils montrent l'écran de résultat quand ils veulent (ou finirPartie(), les deux d'un coup).
-// La route et les missions s'y branchent avec definirGestionDefi() et
+// La route et les missions s'y branchent avec definirGestionDefi(), definirAuPassage() et
 // ajouterAnalyse(), sans que les jeux aient à les connaître.
 import { ajouterVictoire } from './stockage.js';
 import { ajouterEtoiles, etoilesPartie } from './etoiles.js';
@@ -9,10 +9,14 @@ import { annoncer } from './evenements.js';
 import { revenir } from './navigation.js';
 
 let gestionDefi = null; // (resultat) => { etoilesGagnees, etoilesNiveau, titre, texte }
+let auPassage = null; // (resultat) => null | { defi, etoiles, texte } : la partie, lancée d'ailleurs, valait aussi le jour de la route
 const analyses = []; // (resultat, bonusDejaObtenus) => [{ texte, etoiles, genre? }] : récompenses supplémentaires (missions…)
 
 export function definirGestionDefi(f) {
   gestionDefi = f;
+}
+export function definirAuPassage(f) {
+  auPassage = f;
 }
 export function ajouterAnalyse(f) {
   analyses.push(f);
@@ -33,16 +37,22 @@ export function recompenser(r) {
   }
   if (r.gagne) ajouterVictoire(r.jeu);
   if (etoiles > 0) ajouterEtoiles(etoiles, r.jeu);
-  const bonus = [];
-  const complet = { ...r, etoiles };
+  const bonus = [], route = auPassage?.(r); // (même un ancien jour rejoué ; le jour de la route, lui, vient d'être compté)
+  if (route) {
+    bonus.push({ texte: route.texte, etoiles: route.etoiles, genre: 'aventure' });
+    ajouterEtoiles(route.etoiles, 'aventure');
+    etoiles += route.etoiles;
+  }
+  // pour les missions et l'île, c'est une partie de l'Aventure comme une autre
+  const complet = { ...r, etoiles, defi: r.defi || route?.defi };
   for (const a of analyses) {
     for (const b of a(complet, bonus) || []) {
       bonus.push(b);
       if (b.etoiles > 0) ajouterEtoiles(b.etoiles, 'bonus');
     }
   }
-  annoncer('partie-terminee', { ...r, etoiles });
-  return { etoiles, bonus, niveau };
+  annoncer('partie-terminee', complet);
+  return { etoiles: route ? etoiles - route.etoiles : etoiles, bonus, niveau };
 }
 
 /**

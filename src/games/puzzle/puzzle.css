@@ -92,9 +92,29 @@
 .pz-cadre img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pz-cadre .pz-vignette { filter: blur(4px); }
 .pz-cadre .pz-nette { filter: none; transform: none; }
-.pz-visionneuse img { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 8px; box-shadow: 0 0 0 5px #8b5a2b; }
-.pz-visionneuse img.floue { filter: blur(6px); }
-.pz-visionneuse .petit { color: var(--muted); font-size: .95rem; }
+
+/* le tableau en grand, seul sur son mur (terminé, ou rouvert depuis la bibliothèque) */
+.pz-contempler { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 0; background: #33261f radial-gradient(ellipse 90% 70% at 50% 38%, #6b5242, transparent 75%); color: #fff6e6; }
+.pz-mur { flex: 1; min-width: 0; min-height: 0; display: flex; overflow: hidden; padding: max(26px, env(safe-area-inset-top)) 24px 22px; }
+.pz-mur img {
+  display: block; margin: auto; max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; border-radius: 2px; cursor: zoom-in;
+  box-shadow: 0 0 0 3px #e9c46a, 0 0 0 11px #8b5a2b, 0 0 0 14px #593411, 0 22px 40px 8px rgba(0, 0, 0, .55);
+}
+.pz-mur img.floue { filter: blur(6px); cursor: default; width: 100%; }
+.pz-mur.pres { overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.pz-mur.pres img { flex: none; max-width: none; max-height: none; cursor: zoom-out; }
+.pz-cartel { flex: none; display: flex; align-items: center; gap: 14px; padding: 12px 18px calc(14px + env(safe-area-inset-bottom)); background: rgba(24, 16, 12, .55); }
+.pz-cartel p { flex: 1; min-width: 0; margin: 0; display: grid; gap: 2px; line-height: 1.3; }
+.pz-cartel b { font-family: var(--font-display); font-weight: 400; font-size: 1.25rem; }
+.pz-cartel span { color: #ead9c0; font-size: 1rem; }
+.pz-cartel small { color: #cdb798; font-size: .9rem; }
+.pz-cartel .btn { flex: none; min-height: 54px; padding-inline: 20px; background: #ffd77a; border-color: #ffd77a; color: #3a2600; }
+@media (orientation: landscape) and (max-height: 560px) { /* téléphone couché : le mur prend toute la hauteur, le cartel est à côté */
+  .pz-contempler { flex-direction: row; }
+  .pz-mur { padding: 24px; }
+  .pz-cartel { flex-direction: column; justify-content: flex-end; align-items: stretch; width: 210px; padding: 18px 16px; }
+  .pz-cartel p { flex: none; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .pz-barre i { transition: width .5s cubic-bezier(.2, .8, .2, 1); }

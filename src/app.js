@@ -183,13 +183,9 @@ function afficherAccueil() {
   app.innerHTML = `
     <section id="home" class="screen">
       <div class="home-top">
-        <img class="logo" src="assets/icons/logo-256.png" alt="" width="64" height="64">
-        <div class="titre">
-          <h1>Mom's games</h1>
-          <p class="lede">Vos jeux préférés, sans publicité.</p>
-        </div>
-        <div class="home-droite"><span class="star-chip" aria-label="Vos étoiles">★ <b>${soldeTexte()}</b></span>
-          <button class="btn bouton-options" id="options">${ICONES.reglages}Options</button></div>
+        <h1 class="hors-vue">Mom's games</h1>
+        <span class="star-chip" aria-label="Vos étoiles">★ <b>${soldeTexte()}</b></span>
+        <button class="bouton-options" id="options">${ICONES.reglages}Options</button>
       </div>
       ${modeDev() ? `<div class="dev-bandeau"><span><b>Mode développeur</b> : étoiles et ressources illimitées.</span>${DEV_TOUJOURS ? '' : '<button class="btn" id="dev-quitter">Quitter ce mode</button>'}</div>` : ''}
       <div class="install-zone">
@@ -209,7 +205,7 @@ function afficherAccueil() {
       </button>
       <div class="tiles grandes">
         <button class="tile mode" data-aller="niveaux">${ICONE_AVENTURE}<span><span class="t-name">Aventure</span>
-          <span class="t-desc">${ouvert ? `Jour ${courant} : ${themeDuJour(courant).nom}. À vous de jouer !` : `Le jour ${courant} s’ouvre demain. Rejouez un jour passé pour plus d’étoiles !`}</span></span></button>
+          <span class="t-desc">${ouvert ? `Jour ${courant}, ${themeDuJour(courant).nom}. ${niveau(courant).objectif}.` : `Le jour ${courant} s’ouvre demain. Rejouez un jour passé pour plus d’étoiles !`}</span></span></button>
       </div>
       <div class="missions-accueil">
         <p class="titre-section">Missions du jour <b>${faites}/3</b></p>
@@ -282,7 +278,7 @@ async function tutoriel() {
       etape('.ile-heros', 'Avec vos étoiles, bâtissez votre île ! Je vous y attends : c’est là que j’habite.'),
       etape('.tile.mode', 'L’Aventure : une longue route, de la plage jusqu’aux étoiles. Un nouveau jour s’ouvre chaque jour.'),
       etape('.missions-accueil', 'Et trois petites missions par jour, pour quelques étoiles de plus.'),
-      { texte: 'Vos jeux sont ici. Une étiquette « Mission », « Voisin » ou « Rose » ? C’est qu’on attend une partie de ce jeu !', cible: tuile, avant: () => { tuile()?.scrollIntoView({ block: 'center', behavior: 'instant' }); } },
+      { texte: 'Vos jeux sont ici. Une étiquette « Aventure », « Mission », « Voisin » ou « Rose » ? C’est qu’on attend une partie de ce jeu !', cible: tuile, avant: () => { tuile()?.scrollIntoView({ block: 'center', behavior: 'instant' }); } },
       etape('.tile[data-jeu="puzzle"]', 'Au Puzzle, des tableaux célèbres se révèlent pièce après pièce. Les pièces se gagnent un peu partout, et la boutique en vend contre des étoiles.'),
       etape('#options', 'La taille des textes, les sons, une copie de sauvegarde, et ce tutoriel : tout est dans les options. Amusez-vous bien !', { humeur: 'rit' }),
     ],

@@ -498,6 +498,9 @@ async function finir(a) {
   await animer(revele, [{ opacity: 0, filter: 'brightness(1.4)' }, { opacity: 1, filter: 'brightness(1)' }], { duration: 1200, fill: 'forwards' });
   if (assemblage !== a || !racine) return;
   $$('.pz-piece', plateau).forEach((p) => p.remove());
+  // on le regarde aussi longtemps qu'on veut ; les étoiles et la suite n'arrivent qu'après
+  await contempler(a.t, a.image.src, { bouton: 'Continuer', depuis: plateau.getBoundingClientRect() });
+  if (assemblage !== a || !racine) return;
   const choix = await a.montrer();
   if (assemblage !== a || !racine) return;
   assemblage = null;
@@ -538,20 +541,55 @@ async function dessinerBibliotheque() {
 async function voirTableau(t) {
   const ecran = racine, url = await urlNette(t, true);
   if (racine !== ecran || vue !== 'bibliotheque') return;
+  contempler(t, url || t.vignette, { floue: !url, depuis: $(`.pz-oeuvre[data-id="${t.id}"] .pz-cadre`, racine)?.getBoundingClientRect() });
+}
+
+const APPROCHER = 'Touchez le tableau pour vous approcher.', RECULER = 'Touchez encore pour reculer.';
+/**
+ * Le tableau en grand, seul sur son mur, sans rien par-dessus : on le regarde aussi longtemps qu'on veut.
+ * Un toucher s'en approche (et l'on s'y promène du doigt), un autre recule.
+ * @param {object} o { bouton, floue : l'image nette n'est pas sur le téléphone, depuis : d'où il vient à l'écran }
+ * @returns {Promise<void>} quand on s'en va
+ */
+function contempler(t, src, { bouton = 'Fermer', floue = false, depuis = null } = {}) {
   const fond = document.createElement('div');
-  fond.className = 'sheet temp pz-visionneuse';
+  fond.className = 'sheet temp pz-contempler';
+  fond.setAttribute('role', 'dialog');
+  fond.setAttribute('aria-modal', 'true');
+  fond.setAttribute('aria-label', t.titre);
   fond.innerHTML = `
-    <div class="sheet-box" role="dialog" aria-modal="true" aria-label="${t.titre}">
-      <img src="${url || t.vignette}" alt="${t.titre}" class="${url ? '' : 'floue'}">
-      <h3>${t.titre}</h3>
-      <p>${t.artiste}, ${t.date}</p>
-      <p class="petit">Licence ${t.licence}. ${t.source}.</p>
-      <div class="sheet-actions"><button class="btn primary">Fermer</button></div>
-    </div>`;
+    <div class="pz-mur"><img src="${src}" alt="${t.titre}" class="${floue ? 'floue' : ''}"></div>
+    <div class="pz-cartel"><p><b>${t.titre}</b><span>${t.artiste}, ${t.date}</span><small ${floue ? 'hidden' : ''}>${APPROCHER}</small></p><button class="btn primary">${bouton}</button></div>`;
   document.body.append(fond);
-  retourFerme(fond, () => fond.remove());
-  animer(fond.firstElementChild, [{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280 });
-  fond.addEventListener('click', (ev) => { if (ev.target === fond || ev.target.closest('button')) fond.remove(); });
+  const mur = $('.pz-mur', fond), img = $('img', mur), aide = $('small', fond), cartel = $('.pz-cartel', fond);
+  animer(fond, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+  animer(cartel, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 400, delay: 350, fill: 'backwards' });
+  img.decode().catch(() => {}).then(() => { // il quitte sa place et vient à nous
+    const r = img.getBoundingClientRect();
+    if (!depuis?.width || !r.width) return;
+    const dx = depuis.left + depuis.width / 2 - r.left - r.width / 2, dy = depuis.top + depuis.height / 2 - r.top - r.height / 2;
+    animer(img, [{ transform: `translate(${dx}px, ${dy}px) scale(${depuis.width / r.width})` }, { transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.3, .7, .2, 1)' });
+  });
+  img.addEventListener('click', (ev) => {
+    if (floue) return;
+    const r = img.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
+    const pres = mur.classList.toggle('pres');
+    aide.textContent = pres ? RECULER : APPROCHER;
+    // de près, il remplit le mur, et fait au moins deux fois et demie sa taille
+    img.style.width = pres ? `${Math.round(r.width * Math.max(2.5, mur.clientWidth / r.width, mur.clientHeight / r.height))}px` : '';
+    if (pres) { // l'endroit touché vient au milieu
+      const q = img.getBoundingClientRect(), m = mur.getBoundingClientRect();
+      mur.scrollTo(q.left - m.left + mur.scrollLeft + x * q.width - mur.clientWidth / 2, q.top - m.top + mur.scrollTop + y * q.height - mur.clientHeight / 2);
+    }
+    const fin = img.getBoundingClientRect(), transformOrigin = `${x * 100}% ${y * 100}%`;
+    const dx = r.left + x * r.width - fin.left - x * fin.width, dy = r.top + y * r.height - fin.top - y * fin.height;
+    animer(img, [{ transformOrigin, transform: `translate(${dx}px, ${dy}px) scale(${r.width / fin.width})` }, { transformOrigin, transform: 'none' }], { duration: 380 });
+  });
+  return new Promise((ok) => {
+    const partir = () => { fond.remove(); ok(); };
+    retourFerme(fond, partir);
+    $('button', fond).addEventListener('click', partir);
+  });
 }
 
 // ---------- Module ----------

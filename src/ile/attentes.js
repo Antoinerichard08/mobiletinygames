@@ -5,8 +5,9 @@ import { liste as missions, jeuPrecis } from '../progression/missions.js';
 import { migrer } from './regles.js';
 import { buts } from './campagne.js';
 import { avancementService } from './services.js';
+import { jourOuvert, conditionDuJour } from '../progression/niveaux.js';
 
-/** { jeu | 'niveaux' (la route) : [{ genre: 'rose' | 'voisin' | 'mission', texte }] } ; `e` : l'état de l'île (celui qui est affiché, ou la sauvegarde). */
+/** { jeu | 'niveaux' (la route) : [{ genre: 'rose' | 'voisin' | 'aventure' | 'mission', texte }] } ; `e` : l'état de l'île (celui qui est affiché, ou la sauvegarde). */
 export function attentes(e = null) {
   const out = {}, noter = (jeu, genre, texte) => { (out[jeu] ||= []).push({ genre, texte }); };
   e ||= lire('ile', null) && migrer(lire('ile', null), Date.now());
@@ -17,6 +18,8 @@ export function attentes(e = null) {
     }
     for (const x of e.services?.liste || []) if (x.t === 'jouer' && !x.fait && !avancementService(e, x).pret) noter(x.jeu, 'voisin', 'Voisin');
   }
+  const jour = jourOuvert();
+  if (jour) noter(jour.jeu, 'aventure', ['Aventure', conditionDuJour(jour)].filter(Boolean).join(' : '));
   for (const m of missions()) {
     const jeu = m.id === 'niveau' ? 'niveaux' : jeuPrecis(m);
     if (jeu && !m.faite) noter(jeu, 'mission', 'Mission');

@@ -296,7 +296,7 @@ async function ouvrirJour(n) {
   const jeu = JEUX.find((j) => j.id === def.jeu);
   const r = await fenetre(`<div class="rt-entete">${jeu?.icone || ''}<div>${tete}</div></div>
     <p class="rt-objectif">${def.objectif}</p>
-    <ul class="rt-criteres">${criteres}</ul>${promesse}
+    <ul class="rt-criteres">${criteres}</ul>${promesse}${st === 'ouvert' ? '<p class="rt-note">Une partie lancée depuis l’accueil ou l’île compte aussi.</p>' : ''}
     <div class="sheet-actions"><button class="btn" data-r="">Fermer</button><button class="btn primary" data-r="jouer">${st === 'gagne' ? 'Rejouer' : 'Jouer'}</button></div>`);
   if (r === 'jouer') location.hash = `#/niveau/${n}`;
 }

@@ -209,12 +209,12 @@ export function enregistrer(def, resultat, aujourdhui = jourDe()) {
   const avant = e.etoiles[def.numero] || 0;
   const obtenues = etoilesObtenues(def, resultat);
   const nouveau = avant === 0 && obtenues > 0;
-  let gain = etoilesPartie({ ...resultat, jeu: def.jeu, difficulte: def.niveau, details: { longueur: def.longueur } }) + Math.max(0, obtenues - Math.max(avant, 1));
+  let enPlus = Math.max(0, obtenues - Math.max(avant, 1)); // ce que la route ajoute à une partie ordinaire
   let cadeau = 0;
   if (nouveau) {
     e.gagneLe = aujourdhui;
     cadeau = def.etoilesCadeau;
-    gain += cadeau;
+    enPlus += cadeau;
     if (def.pieces) ajouterPieces(def.pieces, 'aventure');
   }
   if (obtenues > avant) e.etoiles[def.numero] = obtenues;
@@ -233,8 +233,36 @@ export function enregistrer(def, resultat, aujourdhui = jourDe()) {
     if (cadeau) texte += ` Et un ${def.cadeau === 'coffre' ? 'coffre' : 'cadeau'} : +${cadeau} ★ !`;
     if (nouveau && def.pieces) texte += ` Et un lot de ${def.pieces} pièces de puzzle !`;
   }
-  return { etoilesNiveau: obtenues, etoilesGagnees: gain, nouveau, cadeau, pieces: nouveau ? def.pieces : 0, titre, texte };
+  const partie = etoilesPartie({ ...resultat, jeu: def.jeu, difficulte: def.niveau, details: { longueur: def.longueur } });
+  return { etoilesNiveau: obtenues, etoilesGagnees: partie + enPlus, enPlus, nouveau, cadeau, pieces: nouveau ? def.pieces : 0, titre, texte };
 }
+
+const RANGS = { facile: 0, moyen: 1, difficile: 2 };
+/** Le jour à jouer en ce moment, ou null s'il s'ouvre demain. */
+export function jourOuvert(e = etat()) {
+  const n = niveauCourant(e);
+  return statut(n, e) === 'ouvert' ? niveau(n) : null;
+}
+/** Une partie lancée d'ailleurs vaut-elle l'objectif de ce jour ? Le même jeu, au moins aussi difficile. (Les Bulles libres n'ont pas de difficulté.) */
+export function vautLeJour(def, { jeu, gagne, difficulte, details = {} }) {
+  return Boolean(gagne) && jeu === def.jeu && (jeu === 'bulles' || (RANGS[difficulte] ?? 0) >= RANGS[def.niveau])
+    && (details.taille || 8) >= (def.taille || 8) && (details.longueur || 1) >= (def.longueur || 1);
+}
+/**
+ * Une partie libre est gagnée (depuis l'accueil ou l'île) : si c'est l'objectif du jour, la route avance toute seule.
+ * @returns {null | { defi, etoiles, texte }} etoiles : ce qui s'ajoute à celles de la partie ; defi : null si elle ne suffisait pas
+ */
+export function avancerAuPassage(resultat, aujourdhui = jourDe()) {
+  const def = jourOuvert(etat(aujourdhui));
+  if (!def || !resultat.gagne || resultat.jeu !== def.jeu) return null;
+  // le bon jeu, mais trop facile : on dit ce qu'il fallait choisir, plutôt que de laisser chercher
+  if (!vautLeJour(def, resultat)) return { defi: null, etoiles: 0, texte: `Pour avancer dans l’Aventure, choisissez « ${conditionDuJour(def)} »` };
+  const r = enregistrer(def, resultat, aujourdhui), n = r.etoilesNiveau;
+  const plus = [r.cadeau ? `un ${def.cadeau}` : '', r.pieces ? `${r.pieces} pièces de puzzle` : ''].filter(Boolean).join(' et ');
+  return { defi: { id: def.id, numero: def.numero }, etoiles: r.enPlus, texte: `Aventure : jour ${def.numero} réussi, ${n} étoile${n > 1 ? 's' : ''} sur 3${plus ? `, avec ${plus}` : ''}` };
+}
+/** Ce qu'il faut choisir dans un jeu libre pour que la partie compte : « », « moyen », « difficile, 10 × 10 »… */
+export const conditionDuJour = (def) => [def.niveau === 'facile' || def.jeu === 'bulles' ? '' : def.niveau, def.taille === 10 ? '10 × 10' : '', def.longueur > 1 ? `${def.longueur} points` : ''].filter(Boolean).join(', ');
 
 /** Pour l'animation de la route : la dernière progression, une seule fois. */
 export function prendreDerniere() {
