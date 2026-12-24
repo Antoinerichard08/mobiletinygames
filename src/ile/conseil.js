@@ -10,7 +10,7 @@ import { DECOUVERTES, ere, restantes, empechement, ERES } from './science.js';
 import {
   BATIMENTS, DECORS, ORDRE_BATIMENTS, ORDRE_DECORS, quantite, cle, coord, estDebloque, peutPayer, apercu, alEssai,
   stock, plafond, recoltePrete, produit, batisseursLibres, chantiers, niveauMax, ilesOuvertes, terrainDe,
-  dejaConstruit, verrouNiveau, trouver, estCadeau,
+  dejaConstruit, verrouNiveau, trouver, estCadeau, BORDURES,
 } from './regles.js';
 
 const duree = (ms) => {
@@ -44,7 +44,7 @@ export function meilleureCase(ile, type) {
     if (prod?.besoin) {
       if (!alEssai(ile, cle(x, y), { type, niveau: 1 }, () => produit(ile, x, y))) gain -= 100;
     }
-    if (ile.cases[cle(x, y)]) gain -= 20; // sur un chemin : seulement s'il n'y a plus d'herbe
+    if (ile.cases[cle(x, y)] && !BORDURES.includes(type)) gain -= 20; // sur un chemin : seulement s'il n'y a plus d'herbe
     if (!mieux || gain > mieux.gain) mieux = { cle: cle(x, y), gain };
   }
   return mieux && mieux.gain > -50 ? mieux : null;

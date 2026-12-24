@@ -23,6 +23,19 @@ export function masqueVoisins(pareil, x, y) {
 }
 export const tuileVoisins = (masque) => [masque & 3, (masque & 15) >> 2];
 
+/**
+ * Une bordure le long d'un chemin (barriere-bord.png…) : un morceau par quart de case. La colonne dit la forme (0 : longe
+ * le nord ou le sud, 1 : longe l'est ou l'ouest, 2 : tourne autour du coin, 3 : l'angle rentrant), le rang dit le quart
+ * (0 : nord-ouest, 1 : nord-est, 2 : sud-ouest, 3 : sud-est).
+ * @param ferme les côtés fermés { n, s, e, o }  @param angle (dx, dy) => faut-il un angle rentrant dans ce coin ?
+ */
+export function quartsBordure(ferme, angle) {
+  return [['n', 'o', -1, -1], ['n', 'e', 1, -1], ['s', 'o', -1, 1], ['s', 'e', 1, 1]].flatMap(([v, h, dx, dy], rang) => {
+    const forme = ferme[v] ? (ferme[h] ? 2 : 0) : ferme[h] ? 1 : angle(dx, dy) ? 3 : -1;
+    return forme < 0 ? [] : [[forme, rang]];
+  });
+}
+
 /** Toutes les tuiles d'une matière sur un rectangle de cases : [{ x, y (coin de la case), tuile }]. */
 export function pavage(plein, { x0, y0, x1, y1 }) {
   const out = [];

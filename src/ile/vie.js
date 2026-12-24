@@ -1,7 +1,7 @@
 // La vie sur l'archipel : villageois qui vont travailler (bâtisseurs sur les chantiers, bûcherons, paysannes),
 // animaux, fumée des cheminées, bateaux et mouettes. Purement décoratif : la production se calcule dans
 // regles.js, avec l'heure. Simulation sans DOM : `maj(dt)` avance tout, le rendu (monde.js) dessine `entites`.
-import { BATIMENTS, cle, coord, estTerre, terrainDe, ilesOuvertes } from './regles.js';
+import { BATIMENTS, cle, coord, estTerre, terrainDe, ilesOuvertes, bordsFermes, passeEncore } from './regles.js';
 import { COULOIRS, origine } from './plan.js';
 import { BATIS } from '../core/tuiles.js';
 import { ere } from './science.js';
@@ -52,9 +52,15 @@ function lieux(ile) {
 const marchable = (ile, x, y) => {
   if (!estTerre(ile, x, y) || ile.travaux[cle(x, y)]) return false;
   const c = ile.cases[cle(x, y)];
-  if (c && !PASSAGE.has(c.type)) return false;
+  if (c && !PASSAGE.has(c.type) && !passeEncore(ile, x, y)) return false;
   if (c?.type === 'pont') return true;
   return ['herbe', 'foret', 'buisson', 'caillou'].includes(terrainDe(ile, x, y));
+};
+
+/** Une barrière, une haie ou un muret entre deux cases voisines ? On fait le tour. */
+const barre = (ile, x, y, nx, ny) => {
+  const [de, vers] = nx > x ? ['e', 'o'] : nx < x ? ['o', 'e'] : ny > y ? ['s', 'n'] : ['n', 's'];
+  return Boolean(bordsFermes(ile, x, y)?.[de] || bordsFermes(ile, nx, ny)?.[vers]);
 };
 
 /** Chemin de case en case (largeur d'abord) ; la dernière case peut être un bâtiment. Sinon : en ligne brisée. */
@@ -69,7 +75,7 @@ function chemin(ile, de, vers) {
       const k = cle(nx, ny);
       if (precedent.has(k)) continue;
       const arrivee = nx === vx && ny === vy;
-      if (!arrivee && !marchable(ile, nx, ny)) continue;
+      if ((!arrivee && !marchable(ile, nx, ny)) || barre(ile, x, y, nx, ny)) continue;
       precedent.set(k, [x, y]);
       if (arrivee) {
         const out = [];

@@ -25,7 +25,7 @@ import {
   ilesOuvertes, estDebloque, apercu, habitants, peutPayer, manque, niveauMax, pointsCase, ouvrirTout, batisseurs,
   batisseursLibres, chantiers, prixBatisseur, engagerBatisseur, prixFinir, finir, peutDeplacer, apercuDeplacement,
   deplacer, ramasserTresor, paliers, progressionIle, dureeChantier, voisinsDe, dejaConstruit, quantite,
-  estCadeau, peutPoser, alleeEn, DECORS_NIVEAU, niveauIle, verrouNiveau, teindre, teinteOuverte, TEINTES, TEINTABLES, troquer, trocMax, tauxTroc, cadeauNiveau, cadeauxEnReserve, chapitre, toutEstOuvert, trouver, prixAcceleration, MODERNISABLES,
+  estCadeau, peutPoser, alleeEn, DECORS_NIVEAU, niveauIle, verrouNiveau, teindre, teinteOuverte, TEINTES, TEINTABLES, troquer, trocMax, tauxTroc, cadeauNiveau, cadeauxEnReserve, chapitre, toutEstOuvert, trouver, prixAcceleration, MODERNISABLES, BORDURES, alEssai,
 } from './regles.js';
 import { ERES, NB_ERES, DECOUVERTES, DECOUVERTE_DE, decouvertesDe, restantes, connait, ere, nbConnues, empechement, chercher, actualiserScience } from './science.js';
 import { conseil } from './conseil.js';
@@ -267,7 +267,7 @@ function etatDessin() {
     const p = ui.pose;
     propositions = { n: p.n, gains: p.gains, meilleur: p.meilleur };
     const gain = p.gains.get(p.cle);
-    fantome = { n: p.n, cle: p.cle, image: p.image, valide: p.gains.has(p.cle), gain: gain ?? null };
+    fantome = { n: p.n, cle: p.cle, image: imagePose(p), valide: p.gains.has(p.cle), gain: gain ?? null };
     if (ui.mode === 'deplacer') deplacement = { n: p.n, de: p.de };
   }
   return {
@@ -970,10 +970,21 @@ function meilleureDe(n, gains, preferee = null, type = null) {
   let mieux = null, score = -Infinity;
   for (const [k, g] of gains) {
     const c = centreCase(ile, n, ...coord(k));
-    const s = (g + prolonge(ile, k, type)) * 10 - Math.hypot(c.x - centre.x, c.y - centre.y) - (ile.cases[k] ? 200 : 0); // sur un chemin : possible, mais jamais proposé d'abord
+    const s = (g + prolonge(ile, k, type)) * 10 - Math.hypot(c.x - centre.x, c.y - centre.y) + (!ile.cases[k] ? 0 : BORDURES.includes(type) ? 60 : -200); // sur un chemin : une bordure y va d'abord, le reste en dernier
     if (s > score) { score = s; mieux = k; }
   }
   return mieux;
+}
+
+/** Le décor qu'on pose, tel qu'il sera sur cette case : relié à ses voisins, ou rangé au bord du chemin. */
+function imagePose(p) {
+  if (!DECORS[p.type] || !p.gains.has(p.cle)) return p.image;
+  if (p.vue !== p.cle) {
+    const ile = E.iles[p.n], [x, y] = coord(p.cle);
+    p.vue = p.cle;
+    p.imageVue = alEssai(ile, p.cle, { type: p.type, niveau: 1, chantier: null, sous: p.cle === p.de ? ile.cases[p.de].sous : alleeEn(ile, p.cle) || undefined }, () => imageCase(ile, x, y, maintenant()));
+  }
+  return p.imageVue;
 }
 
 function entrerModePose(pose) {
@@ -1030,6 +1041,7 @@ async function commencerPose(genre, type, cible = null) {
   if (!gains.size) {
     for (let m = 0; m < ouvertes() && !gains.size; m++) { gains = gainsPour(m, type); if (gains.size) n = m; }
   }
+  if (!gains.size && type === 'barriere') return dire('Il faut d’abord un chemin : la barrière se pose sur ses bords.');
   if (!gains.size) return DECORS[type]?.sur ? dire('Il faut d’abord un étang : touchez une case d’herbe, puis « Creuser ».') : plusDePlace(BATIMENTS[type]?.cote);
   const meilleur = Math.max(...gains.values());
   entrerModePose({ genre, type, n, gains, meilleur, cle: meilleureDe(n, gains, cible?.cle, type), image: imageType(type) });
@@ -1049,6 +1061,7 @@ async function plusDePlace(cote) {
 function commencerDeplacement(n, k) {
   const c = E.iles[n].cases[k];
   const gains = gainsDeplacement(n, k);
+  if (c.type === 'barriere' && gains.size < 2) return dire('Il faut d’abord un chemin libre : la barrière se pose sur ses bords.');
   const img = imageCase(E.iles[n], ...coord(k), maintenant());
   entrerModePose({ genre: 'deplacer', type: c.type, n, de: k, gains, meilleur: Math.max(...gains.values()), cle: k, image: img });
 }

@@ -388,7 +388,7 @@ test('bâtir sur un chemin : il reste dessous, relié, et reparaît quand on dé
   assert.equal(peutPoser(ile, x + 1, y, 'chemin'), false);
   assert.equal(peutPoser(ile, x + 1, y, 'banc'), false);
   assert.equal(peutPoser(ile, x, y, 'paves'), false, 'ni un chemin sur un chemin');
-  assert.equal(peutPoser(ile, x, y, 'haie'), false, 'ni une haie en travers');
+  assert.equal(peutPoser(ile, x, y, 'rails'), false, 'ni une voie ferrée en travers');
 
   // déplacer de chemin en chemin, puis dans l'herbe : le chemin est toujours là
   assert.equal(peutDeplacer(ile, milieu, x, y), true);

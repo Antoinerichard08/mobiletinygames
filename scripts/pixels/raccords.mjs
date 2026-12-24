@@ -4,6 +4,8 @@
 //    64 × 64. Chaque tuile se choisit d'après les quatre cases qu'elle touche. C'est la disposition standard à
 //    15 morceaux (la même que les tilesets de SpriteCook) : on peut remplacer un de ces PNG par un autre dessin.
 // 2. « Quatre voisins » (barrière, haie, muret) : une planche de 4 × 4, la colonne et le rang donnent les voisins reliés.
+// 3. « Bordures » (barriere-bord, haie-bord, muret-bord) : les mêmes, le long d'un chemin, un morceau par quart de case
+//    (colonne : la forme, rang : le quart ; voir quartsBordure dans src/ile/raccords.js).
 import { Planche } from './outils.mjs';
 import { CADRE_MASQUE } from '../../src/ile/raccords.js';
 
@@ -57,6 +59,24 @@ function quatreVoisins(fichier, dessin) {
   p.ecrire(fichier);
 }
 
+/**
+ * Une planche de bordures. dessin(pinceau, { h, v, est, sud }) : h, le bout qui longe le nord (ou le sud) ; v, celui qui longe
+ * l'ouest (ou l'est) ; chacun est un intervalle [de, à] dans la case. Le pinceau ne déborde pas du quart.
+ */
+function bordures(fichier, dessin) {
+  const p = new Planche(4, 4);
+  for (let quart = 0; quart < 4; quart++) for (let forme = 0; forme < 4; forme++) {
+    const est = quart % 2 === 1, sud = quart > 1, c = p.case(forme, quart);
+    const g = { point(x, y, coul) { if ((x > 7) === est && (y > 7) === sud) c.point(x, y, coul); return g; }, rect(x, y, l, h, coul) { for (let j = 0; j < h; j++) for (let i = 0; i < l; i++) g.point(x + i, y + j, coul); return g; } };
+    // droit : tout le quart ; coin : du coin vers le milieu ; angle rentrant : juste un bout, jusqu'aux voisines
+    const X = [est ? 8 : 0, est ? 15 : 7], Y = [sud ? 8 : 0, sud ? 15 : 7];
+    const h = forme === 0 ? X : forme === 2 ? (est ? [8, 14] : [1, 7]) : forme === 3 ? (est ? [14, 15] : [0, 1]) : null;
+    const v = forme === 1 ? Y : forme === 2 ? (sud ? [8, 14] : [1, 7]) : forme === 3 ? (sud ? [12, 15] : [0, 3]) : null;
+    dessin(g, { h, v, est, sud, coin: forme > 1 });
+  }
+  p.ecrire(fichier);
+}
+
 export function dessinerRaccords() {
   // un chemin de terre : bord sombre en haut (il est un peu creusé), clair au milieu, quelques cailloux
   doubleGrille('chemin.png', 5, ({ x, y, haut, bas, gauche, droite }) => {
@@ -104,6 +124,13 @@ export function dessinerRaccords() {
     if (e) { g.rect(9, 6, 7, 1, 'i').rect(9, 9, 7, 1, 'f'); g.rect(13, 5, 1, 6, 'f'); }
     g.rect(7, 4, 2, 8, 'f').rect(8, 4, 1, 7, 'j').rect(7, 3, 2, 1, 'i');
   });
+  // les mêmes, au bord d'un chemin : la lisse du haut est claire, les poteaux dépassent un peu
+  bordures('barriere-bord.png', (g, { h, v, est, sud, coin }) => {
+    const x0 = est ? 13 : 1, y0 = sud ? 11 : 0, poteau = (x, y) => g.rect(x, y, 2, 5, 'f').rect(x + 1, y, 1, 4, 'j').rect(x, y, 2, 1, 'i');
+    if (v) g.rect(x0, v[0], 1, v[1] - v[0] + 1, 'f').rect(x0 + 1, v[0], 1, v[1] - v[0] + 1, 'i');
+    if (h) g.rect(h[0], y0 + 1, h[1] - h[0] + 1, 1, 'i').rect(h[0], y0 + 3, h[1] - h[0] + 1, 1, 'f');
+    if (coin) poteau(x0, y0); else if (h) poteau(est ? 11 : 3, y0); else g.rect(x0, sud ? 12 : 3, 2, 1, 'g');
+  });
   // haie taillée, avec quelques fleurs blanches
   quatreVoisins('haie.png', (g, { n, s, e, o }) => {
     const x0 = o ? 0 : 4, x1 = e ? 15 : 11, bloc = (a, b, c, d, face) => { for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) g.point(x, y, y > d - 3 && face ? '#24501f' : (x * 5 + y * 3) % 7 === 0 ? '#5f9a35' : (x * 3 + y * 7) % 5 === 0 ? '#2e5e2b' : '#417a2a'); };
@@ -111,6 +138,12 @@ export function dessinerRaccords() {
     bloc(x0, 3, x1, 12, !s);
     if (s) { bloc(4, 9, 11, 15, false); if (o) g.rect(0, 10, 4, 3, '#24501f'); if (e) g.rect(12, 10, 4, 3, '#24501f'); }
     g.point(6, 5, 'v').point(9, 8, 'v'); if (e) g.point(13, 5, 'v'); if (o) g.point(2, 7, 'v');
+  });
+  bordures('haie-bord.png', (g, { h, v, est, sud, coin }) => {
+    const x0 = est ? 12 : 0, y0 = sud ? 11 : 0, feuille = (x, y) => ((x * 5 + y * 3) % 7 === 0 ? '#5f9a35' : (x * 3 + y * 7) % 5 === 0 ? '#2e5e2b' : '#417a2a');
+    if (v) for (let y = v[0]; y <= v[1]; y++) for (let x = x0; x < x0 + 4; x++) g.point(x, y, feuille(x, y));
+    if (h) for (let x = coin ? (est ? h[0] : 0) : h[0]; x <= (coin && est ? 15 : h[1]); x++) for (let y = y0; y < y0 + 5; y++) g.point(x, y, y > y0 + 2 ? '#24501f' : feuille(x, y));
+    if (h && !coin) g.point(est ? 13 : 2, y0 + 1, 'v'); else if (v && !coin) g.point(x0 + 1, sud ? 13 : 2, 'v');
   });
   // la voie ferrée : traverses de bois, deux rails ; elle tourne et se croise toute seule
   quatreVoisins('rails.png', (g, { n, s, e, o }) => {
@@ -128,5 +161,11 @@ export function dessinerRaccords() {
     g.rect(o ? 0 : 6, 8, (e ? 16 : 10) - (o ? 0 : 6), 3, 'n'); for (let x = o ? 1 : 7; x < (e ? 16 : 10); x += 4) g.point(x, 9, 'o');
     if (s) pierre(6, 8, 4, 8);
     g.rect(6, 3, 4, 2, 'a').rect(6, 5, 4, 1, 'l');
+  });
+  bordures('muret-bord.png', (g, { h, v, est, sud, coin }) => {
+    const x0 = est ? 12 : 1, y0 = sud ? 11 : 0;
+    if (v) for (let y = v[0]; y <= v[1]; y++) for (let i = 0; i < 3; i++) g.point(x0 + i, y, i === 0 ? 'n' : (i + y * 2) % 5 === 0 ? 'n' : 'l');
+    if (h) for (let x = h[0]; x <= h[1]; x++) { g.rect(x, y0, 1, 1, 'a').rect(x, y0 + 1, 1, 1, 'l').rect(x, y0 + 2, 1, 2, 'n'); if (x % 4 === 1) g.point(x, y0 + 3, 'o'); }
+    if (coin) g.rect(x0, y0, 3, 2, 'a').rect(x0, y0 + 2, 3, 2, 'l');
   });
 }

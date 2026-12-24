@@ -3,7 +3,7 @@
 // Tout est dessiné à chaque image, à partir de l'état du jeu (regles.js), de la caméra et de la vie (vie.js).
 // Graphismes : « Tiny Islands » (Majadroid, CC0), le reste dessiné pour l'appli dans le même style.
 import { T, S, BATIS } from '../core/tuiles.js';
-import { BATIMENTS, ILES, cle, coord, recoltePrete, casesAchetables } from './regles.js';
+import { BATIMENTS, ILES, cle, coord, recoltePrete, casesAchetables, auBord } from './regles.js';
 import { origine, rectIle, disposer, ROCHER } from './plan.js';
 import { creerCiel } from './ciel.js';
 import { mursAuJardin } from './nature.js';
@@ -162,7 +162,14 @@ export function creerRendu(toile) {
       const ef = echelleEffet(`${n}:${k}`, s.temps);
       if (img.sol && ef.s === 1 && !ef.dy) continue;
       if (img.eau) continue;
-      liste.push({ y: wy + 0.55, f() {
+      if (img.bords) { // le long d'un chemin : le bord du fond passe derrière les promeneurs, celui de devant, devant eux
+        for (const devant of [false, true]) {
+          const bout = { ...img, bords: img.bords.filter(([, quart]) => (quart > 1) === devant) };
+          liste.push({ y: wy + (devant ? 0.96 : 0.2), f: () => caseMonde(bout, wx, wy, ef.s, ef.a, ef.dy) });
+        }
+        continue;
+      }
+      liste.push({ y: wy + (img.range?.dy ? 0.96 : 0.55), f() {
         caseMonde(img, wx, wy, ef.s, ef.a, ef.dy);
         if (img.f === 'b' && img.type === 'moulin' && !img.echafaudage && ef.s === 1) ailes(wx, wy, moyeu(img.niveau), s, img.niveau > 7);
         if (img.helice && ef.s === 1) ailes(wx, wy, MOYEU_EOLIENNE, s, true);
@@ -747,7 +754,7 @@ export function creerRendu(toile) {
         for (const k in ile.cases) {
           const c = ile.cases[k], l = c.niveau > 0 && LUEURS[c.type];
           if (!l) continue;
-          const [x, y] = coord(k), r = l[0] * z * 1.25, cx = X(ox + x + 0.5), cy = Y(oy + y + l[1]);
+          const [x, y] = coord(k), r = l[0] * z * 1.25, cx = X(ox + x + 0.5 + (c.sous ? (auBord(ile, x, y)?.dx || 0) / 16 : 0)), cy = Y(oy + y + l[1]);
           if (cx > -r && cy > -r && cx < toile.width + r && cy < toile.height + r) ctx.drawImage(lueur, cx - r, cy - r, r * 2, r * 2);
         }
       }

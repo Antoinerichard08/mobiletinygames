@@ -2,8 +2,8 @@
 // (herbe, prairies, étangs, chemins, côte) peint une fois pour toutes sur une toile à part.
 // Utilisé par le monde (monde.js) et par la miniature de l'accueil (index.js).
 import { T, S, BATIS } from '../core/tuiles.js';
-import { BATIMENTS, DECORS, cle, coord, terrainDe, estTerre, alleeEn } from './regles.js';
-import { pavage, masqueVoisins, tuileVoisins } from './raccords.js';
+import { BATIMENTS, DECORS, cle, coord, terrainDe, estTerre, alleeEn, bordureEn, bordsFermes, auBord } from './regles.js';
+import { pavage, masqueVoisins, tuileVoisins, quartsBordure } from './raccords.js';
 import { creerCotes, masqueCote } from './cote.js';
 import { SAISONS, FEUILLAGE } from './saisons.js';
 
@@ -13,7 +13,7 @@ export const hash = (i, j) => { let h = Math.imul(i, 374761393) + Math.imul(j, 6
 
 /**
  * Une image : { f, c: [colonne, rang] } ; f : 't' (tuiles.png), 's' (sprites.png), 'b' (batiments.png, 16 × 32),
- * 'r' (un raccord : `nom` de la planche). `pile` : plusieurs sprites [c, dx, dy], du fond vers l'avant.
+ * 'r' (un raccord : `nom` de la planche ; `bords` : ses morceaux le long d'un chemin). `pile` : plusieurs sprites [c, dx, dy], du fond vers l'avant.
  */
 export function imageType(type, niveau = 1, teinte = '') {
   const def = DECORS[type];
@@ -41,7 +41,13 @@ export function imageCase(ile, x, y, t) {
       return { f: 's', c: S.chantier[Math.min(2, Math.max(0, Math.floor(p * 3)))] };
     }
     const img = imageType(c.type, Math.max(1, c.niveau), c.teinte), def = DECORS[c.type];
-    if (def?.raccord === 'trait') img.c = tuileVoisins(masqueVoisins((a, b) => ile.cases[cle(a, b)]?.type === c.type, x, y));
+    const ferme = bordsFermes(ile, x, y);
+    if (ferme) { // le long du chemin ; dans un virage, l'angle rentrant relie les deux voisines
+      const angle = (dx, dy) => bordureEn(ile, cle(x + dx, y)) && bordureEn(ile, cle(x, y + dy)) && (dy < 0 ? bordsFermes(ile, x + dx, y).n : bordsFermes(ile, x + dx, y).s) && (dx < 0 ? bordsFermes(ile, x, y + dy).o : bordsFermes(ile, x, y + dy).e);
+      img.bords = quartsBordure(ferme, angle);
+    } else if (def?.raccord === 'trait') img.c = tuileVoisins(masqueVoisins((a, b) => ile.cases[cle(a, b)]?.type === c.type, x, y));
+    const range = def && auBord(ile, x, y);
+    if (range) Object.assign(img, { pile: [[img.c, range.dx, range.dy]], range });
     if (def?.raccord === 'sol') img.sol = true; // déjà peint avec le sol
     if (c.type === 'pont') { // on traverse l'eau : le pont relie les deux rives de terre
       const eau = (dx, dy) => ['etang', 'eau'].includes(terrainDe(ile, x + dx, y + dy));
@@ -66,7 +72,8 @@ export function morceaux(img, f, neige = false) {
     const sx = (img.niveau - 1) * 16, sy = BATIS[img.type].rang * 32;
     f(img.teinte ? `batiments-${img.teinte}` : 'batiments', sx, sy, 16, 32, 0, -16);
     if (neige) f('batiments-neige', sx, sy, 16, 32, 0, -16);
-  } else if (img.f === 'r') f(img.nom, img.c[0] * 16, img.c[1] * 16, 16, 16, 0, 0);
+  } else if (img.bords) for (const [forme, quart] of img.bords) f(`${img.nom}-bord`, forme * 16, quart * 16, 16, 16, 0, 0);
+  else if (img.f === 'r') f(img.nom, img.c[0] * 16, img.c[1] * 16, 16, 16, 0, 0);
   else if (img.pile) for (const [c, dx, dy] of img.pile) f('sprites', c[0] * 16, c[1] * 16, 16, 16, dx, dy);
   else f(img.f === 's' ? 'sprites' : 'tuiles', img.c[0] * 16, img.c[1] * 16, 16, 16, 0, 0);
 }
@@ -78,7 +85,7 @@ export const MOYEU_EOLIENNE = { x: 8, y: 4 };
 // ---------- Les planches ----------
 
 const fichier = (nom) => new URL(`../../assets/ile/${nom}.png`, import.meta.url).href;
-const NOMS = ['tuiles', 'sprites', 'batiments', 'batiments-neige', 'phare', 'chemin', 'paves', 'eau', 'prairie', 'lagon', 'ecume', 'barriere', 'haie', 'muret', 'rails'];
+const NOMS = ['tuiles', 'sprites', 'batiments', 'batiments-neige', 'phare', 'chemin', 'paves', 'eau', 'prairie', 'lagon', 'ecume', 'barriere', 'haie', 'muret', 'barriere-bord', 'haie-bord', 'muret-bord', 'rails'];
 
 const toile = (l, h) => { const c = document.createElement('canvas'); c.width = l; c.height = h; return c; };
 const rvb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -143,7 +150,7 @@ export function chargerPlanches() {
       if (saison === 'hiver') {
         propres.sprites = recolorer(images.get('sprites'), {}, { neige: ENNEIGES });
         propres.eau = recolorer(images.get('eau'), RIVE_BLANCHE);
-        propres.haie = recolorer(images.get('haie'), { '#5f9a35': '#f4f8fc', '#417a2a': '#4f7d4a' });
+        for (const n of ['haie', 'haie-bord']) propres[n] = recolorer(images.get(n), { '#5f9a35': '#f4f8fc', '#417a2a': '#4f7d4a' });
       }
       const tenue = {
         saison, couleurs: s, neige: saison === 'hiver',

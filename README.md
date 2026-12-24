@@ -109,7 +109,8 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
     **niveau 8**, un par ère moderne. Chaque jeu a sa **maison** (bibliothèque pour le Sudoku,
     salon de thé pour le Solitaire, maison des souvenirs pour le Memory au chapitre 9, pagode pour le Mahjong au chapitre 13…) :
     elles grandissent avec vos victoires et rapportent des étoiles.
-  - **Chemins, pavés, haies, barrières, murets et étangs se relient tout seuls** quand on les pose côte à côte.
+  - **Chemins, pavés, haies, murets et étangs se relient tout seuls** quand on les pose côte à côte. **Barrières, haies et murets
+    se posent sur un chemin** : ils en suivent les bords, tournent avec lui et s'ouvrent devant les maisons.
   - Touchez un bâtiment puis **Couleur** pour repeindre son toit. Dans « Construire », « L'île » : le **troc** avec les
     bateaux, et la **saison** (celle du calendrier, ou votre préférée). Le soir, les fenêtres s'allument.
   - **Les fêtes** : Nouvel An, Saint-Valentin, Pâques, 1er mai, fête des mères, fête de la musique, 14 juillet, Halloween et

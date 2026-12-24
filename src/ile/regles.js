@@ -257,10 +257,10 @@ export const DECORS = {
 
   // Les raccords : posés côte à côte, ils se joignent tout seuls (raccords.js). Prix doux : on en pose beaucoup.
   chemin: { nom: 'Chemin de terre', raccord: 'sol', beaute: 1, aime: {}, cout: { bois: 1 }, desc: 'Se relie tout seul aux autres chemins' },
-  barriere: { nom: 'Barrière', raccord: 'trait', beaute: 1, aime: { ferme: 1 }, cout: { bois: 2 }, chapitre: 2, desc: 'Se relie à ses voisines ; aime la ferme' },
+  barriere: { nom: 'Barrière', raccord: 'trait', beaute: 1, aime: { ferme: 1 }, cout: { bois: 2 }, chapitre: 2, desc: 'Se pose sur un chemin et en suit les bords ; aime la ferme' },
   paves: { nom: 'Allée pavée', raccord: 'sol', beaute: 2, aime: {}, cout: { pierre: 3 }, chapitre: 7, desc: 'Pour les rues et les places du village' },
-  haie: { nom: 'Haie fleurie', raccord: 'trait', beaute: 2, aime: { maison: 1 }, cout: { bois: 5, etoiles: 1 }, chapitre: 8, desc: 'Se relie à ses voisines ; aime les maisons' },
-  muret: { nom: 'Muret de pierre', raccord: 'trait', beaute: 2, aime: { chateau: 1 }, cout: { pierre: 5 }, chapitre: 11, desc: 'Se relie à ses voisins ; aime le château' },
+  haie: { nom: 'Haie fleurie', raccord: 'trait', beaute: 2, aime: { maison: 1 }, cout: { bois: 5, etoiles: 1 }, chapitre: 8, desc: 'Suit les bords d’un chemin, ou se relie à ses voisines ; aime les maisons' },
+  muret: { nom: 'Muret de pierre', raccord: 'trait', beaute: 2, aime: { chateau: 1 }, cout: { pierre: 5 }, chapitre: 11, desc: 'Suit les bords d’un chemin, ou se relie à ses voisins ; aime le château' },
   pont: { nom: 'Pont de bois', beaute: 6, sur: 'etang', aime: { chemin: 1, paves: 1 }, cout: { bois: 12, etoiles: 1 }, chapitre: 5, desc: 'Se pose sur un étang ou une rivière' },
   nenuphars: { nom: 'Nénuphars', beaute: 5, sur: 'etang', aime: {}, cout: { etoiles: 2 }, chapitre: 5, desc: 'Se posent sur un étang' },
 
@@ -608,7 +608,10 @@ export function pointsCase(ile, x, y) {
   if (!c || c.niveau === 0) return (BEAUTE_TERRAIN[terrainDe(ile, x, y)] || 0) + allee;
   const def = BATIMENTS[c.type] || DECORS[c.type];
   let p = allee + (BATIMENTS[c.type] ? def.base * c.niveau : def.beaute);
-  for (const [vx, vy] of voisinsDe(x, y)) p += def.aime[contenu(ile, vx, vy)] || 0;
+  for (const [vx, vy] of voisinsDe(x, y)) {
+    const k = cle(vx, vy);
+    p += (def.aime[contenu(ile, vx, vy)] || 0) + (bordureEn(ile, k) && def.aime[ile.cases[k].sous] || 0); // un chemin bordé reste un chemin
+  }
   return p;
 }
 
@@ -746,6 +749,41 @@ export function engagerBatisseur(e, payerEtoiles) {
 export const estAllee = (type) => DECORS[type]?.raccord === 'sol';
 /** Le chemin d'une case ('chemin', 'paves'), à découvert ou sous un bâtiment ; sinon null. */
 export const alleeEn = (ile, k) => { const c = ile.cases[k]; return (estAllee(c?.type) ? c.type : c?.sous) || null; };
+// Barrières, haies et murets se posent sur un chemin : ils en suivent les bords et laissent le passage libre.
+export const BORDURES = ['barriere', 'haie', 'muret'];
+/** Ce qui borde le chemin de cette case ('barriere', 'haie', 'muret'), ou null. */
+export const bordureEn = (ile, k) => { const c = ile.cases[k]; return c?.sous && BORDURES.includes(c.type) ? c.type : null; };
+/** On passe d'un chemin à cette case : un autre chemin, un bâtiment, un pont, une voie ferrée, une arche. */
+const passage = (ile, k) => { const c = ile.cases[k]; return Boolean(c && (alleeEn(ile, k) || BATIMENTS[c.type] || ['pont', 'rails', 'arche'].includes(c.type))); };
+/**
+ * Les côtés fermés d'une case de chemin bordée : { n, s, e, o }, ou null si rien ne la borde.
+ * Le bout d'un chemin reste ouvert : on ne ferme que les côtés, de part et d'autre du passage.
+ */
+export function bordsFermes(ile, x, y) {
+  if (!bordureEn(ile, cle(x, y))) return null;
+  const o = { n: passage(ile, cle(x, y - 1)), s: passage(ile, cle(x, y + 1)), e: passage(ile, cle(x + 1, y)), o: passage(ile, cle(x - 1, y)) };
+  const ouverts = Object.keys(o).filter((c) => o[c]);
+  if (!ouverts.length) o.e = o.o = true;
+  if (ouverts.length === 1) o[{ n: 's', s: 'n', e: 'o', o: 'e' }[ouverts[0]]] = true;
+  return { n: !o.n, s: !o.s, e: !o.e, o: !o.o };
+}
+// Un lampadaire, un banc, un arbre… posé sur un chemin se range au bord : on continue de passer. (Une statue, une fontaine,
+// un kiosque restent au milieu, comme sur une place ; et l'on passe sous l'arche.)
+const AU_BORD = new Set(['lampadaire', 'reverbere', 'banc', 'panneau', 'boite', 'nichoir', 'pots', 'vasque', 'topiaire', 'nain', 'moulinet', 'telegraphe', 'coq', 'epouvantail', 'muguet',
+  'longuevue', 'antenne', 'chevalet', 'parasol', 'ruche', 'champignons', 'buisson', 'arbre', 'automne', 'sapin', 'cerisier', 'palmier', 'lanternes', 'etoiles']);
+/** De combien décaler, en pixels, ce qui est posé sur le chemin de cette case : { dx, dy }, ou null s'il reste au milieu. */
+export function auBord(ile, x, y) {
+  const c = ile.cases[cle(x, y)];
+  if (!c?.sous || !AU_BORD.has(c.type)) return null;
+  const [n, s, e, o] = [[x, y - 1], [x, y + 1], [x + 1, y], [x - 1, y]].map(([a, b]) => passage(ile, cle(a, b)));
+  if ((n && s && e && o) || !(n || s || e || o)) return null; // un carrefour, une place, une case toute seule
+  const cotes = [[1, !e, x + 1], [-1, !o, x - 1]].filter(([, ferme]) => ferme);
+  const [cote] = cotes.find(([, , a]) => !ile.cases[cle(a, y)]) || cotes[0] || [0]; // de préférence là où il n'y a rien à côté
+  if ((e || o) && !s) return { dx: n ? cote * 5 : 0, dy: 1 }; // le chemin passe derrière
+  return { dx: cote * 6, dy: 0 };
+}
+/** On circule encore sur ce chemin ? (rien dessus, une bordure, ou un décor rangé au bord ; et sous l'arche) */
+export const passeEncore = (ile, x, y) => { const c = ile.cases[cle(x, y)]; return Boolean(c?.sous && (bordureEn(ile, cle(x, y)) || c.type === 'arche' || auBord(ile, x, y))); };
 function poserSur(ile, k, c) {
   const allee = alleeEn(ile, k);
   if (allee) c.sous = allee; else delete c.sous;
@@ -758,7 +796,8 @@ function enlever(ile, k) {
 
 export function peutPoser(ile, x, y, type) {
   const dessous = ile.cases[cle(x, y)];
-  if (ile.travaux[cle(x, y)] || (dessous && (!estAllee(dessous.type) || DECORS[type]?.raccord))) return false;
+  if (ile.travaux[cle(x, y)] || (dessous && (!estAllee(dessous.type) || (DECORS[type]?.raccord && !BORDURES.includes(type))))) return false;
+  if (type === 'barriere' && !dessous) return false; // toujours au bord d'un chemin
   if (BATIMENTS[type]?.cote) return estCote(ile, x, y);
   return estTerre(ile, x, y) && terrainDe(ile, x, y) === (DECORS[type]?.sur || 'herbe');
 }
