@@ -56,6 +56,10 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
   posé dessus et si son côté gauche ou droit est dégagé. Chaque donne peut se terminer ; plus de paire ? « Rebattre » mélange
   ce qui reste. Huit formes, de 36 à 96 tuiles.
 - **Memory** : retrouvez les paires parmi 16, 24 ou 36 cartes. Deux « coups d'œil » par partie montrent tout un instant.
+- **Vos parties sont gardées toutes seules** : le jeu en fait des copies sur le téléphone. Une mauvaise manipulation ? Accueil →
+  **Options** → **Sauvegarder ou transférer** → **Revenir en arrière**, puis choisissez le moment où tout allait bien. Après les
+  premières victoires, le jeu propose aussi de ranger **un fichier par semaine** dans les téléchargements : dites oui, c'est lui
+  qui sauve tout si les données du navigateur sont effacées (« Vous jouiez déjà ? Retrouver vos parties », sur l'accueil).
 - **Changer de téléphone** : Accueil → **Options** → **Sauvegarder ou transférer**. « Envoyer la copie » (ou « Enregistrer »)
   fait un petit fichier avec toute la progression ; sur le nouveau téléphone, « Choisir le fichier » la reprend.
 - **Textes trop petits ?** Accueil → **Options** → **Taille des textes** : Normal, Grand ou Très grand, partout dans l'appli.
@@ -186,7 +190,8 @@ src/core/retour.js                        le bouton Retour d'Android ferme d'abo
 src/core/doigt.js                         un toucher ne compte qu'une fois : le clic qui suit ne tombe pas sur ce qui vient d'apparaître
 src/core/visite.js                        le tutoriel (projecteur et bulle), à l'accueil et sur l'île
 src/installation.js                       installation sur le téléphone, mises à jour, partage par QR code
-src/transfert.js                          garder ou reprendre une copie de sa progression (règles : core/sauvegarde.js)
+src/transfert.js                          garder ou reprendre une copie de sa progression (règles : core/sauvegarde.js ; copies
+                                          automatiques : core/gardien.js)
 src/registre.js                           LA liste des jeux : l'accueil est généré depuis elle
 src/core/                                 outils, stockage, dialogues, animations (mouvement.js), étoiles,
                                           fin de partie commune (partie.js), calculs en arrière-plan (travail.js)
@@ -371,7 +376,9 @@ une appli légère, rapide sur un vieux téléphone et sous licence MIT, leurs t
   bâtiment touché → étiquette et boutons d'action, construction posée sur la carte (fantôme vert/rouge, ✓ / ✗),
   bâtisseurs limités, boutique en grandes cartes. Tout est dessiné sur un `<canvas>` (monde.js) ; l'interface est
   en HTML par-dessus. À la verticale, la scène est tournée d'un quart de tour : le jeu reste à l'horizontale
-  (et l'appli demande l'orientation paysage quand le téléphone le permet). Pas de `requestFullscreen` : le navigateur
+  (et l'appli demande l'orientation paysage quand le téléphone le permet ; `ile/orientation.js` fixe alors le sens, pour que
+  l'image ne se retourne pas au moindre mouvement). Le manifeste ne dit rien de l'orientation : « any » passerait outre
+  le verrou de rotation du téléphone. Pas de `requestFullscreen` : le navigateur
   afficherait à chaque ouverture « Pour quitter le plein écran… », un message qu'une page ne peut pas cacher.
 - **Graphismes de l'île et de la carte** : pack « Tiny Islands » de Majadroid (CC0), dans `assets/ile`. Les habitants,
   animaux, chantiers et terrains aménagés sont dessinés par `scripts/generer-sprites.mjs` dans la même palette ;

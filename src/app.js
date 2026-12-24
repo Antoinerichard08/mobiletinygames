@@ -32,7 +32,8 @@ import { garderLesTouchers } from './core/doigt.js';
 import { allerEcouter, demarrerMusique } from './core/musique.js';
 import { definirFond, demarrerFonds } from './core/fonds.js';
 import { appliquerTextes, rubriqueTextes } from './core/textes.js';
-import { ouvrirTransfert, transfertPossible } from './transfert.js';
+import { ouvrirTransfert, ouvrirReprise, proposerFichierAuto, demarrerCopies, transfertPossible } from './transfert.js';
+import { rienDeJoue } from './core/gardien.js';
 import { accueillir, demarrerCache, verifierMiseAJour, installer, majZoneInstallation, ouvrirInstallation, ouvrirPartage } from './installation.js';
 
 appliquerTextes(); // la taille choisie dans les options
@@ -197,6 +198,7 @@ function afficherAccueil() {
       <div class="install-zone">
         <button class="btn primary install" id="install" hidden>Installer sur le téléphone</button>
         <button class="btn install-aide" id="install-aide" hidden>Comment installer l’appli sur le téléphone ?</button>
+        ${transfertPossible && rienDeJoue() ? '<button class="btn install-aide" id="reprendre">Vous jouiez déjà ? Retrouver vos parties</button>' : ''}
         <p class="status" id="install-msg" aria-live="polite" hidden></p>
       </div>
       ${fete ? `<button class="fete-accueil" data-aller="ile">${sprite(S.decor[avancement(monIle.etat, fete).prochain?.type || fete.decors[0]], 56)}<span><b>${fete.salut}</b><span>${phraseFete(monIle.etat, fete)}</span></span></button>` : ''}
@@ -241,7 +243,9 @@ function afficherAccueil() {
   $('#install-aide', app).addEventListener('click', ouvrirInstallation);
   $('#partage', app).addEventListener('click', ouvrirPartage);
   $('#options', app).addEventListener('click', ouvrirOptions);
+  $('#reprendre', app)?.addEventListener('click', ouvrirReprise);
   if (!visiteVue('accueil')) proposerTutoriel();
+  else { const home = $('#home', app); setTimeout(() => { if (home.isConnected) proposerFichierAuto(() => home.isConnected); }, 1500); }
   majZoneInstallation();
 }
 
@@ -366,4 +370,5 @@ document.addEventListener('visibilitychange', () => {
   if ((!id || id === 'niveaux') && !document.querySelector('#demarrage, .rideau, .visite, .sheet:not([hidden])')) route();
 });
 route();
+demarrerCopies();
 accueillir(); // après l'affichage : arrivée par le QR code, ou annonce d'une mise à jour

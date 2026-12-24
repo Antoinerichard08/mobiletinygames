@@ -5,7 +5,7 @@ import { toutLire, toutRemplacer } from './stockage.js';
 const APPLI = 'moms-games', FORMAT = 1;
 const POIDS_MAX = 8e6;
 /** Ce qui appartient au téléphone, pas à la joueuse : ni copié, ni remplacé. */
-const DU_TELEPHONE = ['essais', 'dev', 'copie']; // (« dev » : l'ancien nom de « essais »)
+const DU_TELEPHONE = ['essais', 'dev', 'copie', 'copie-auto']; // (« dev » : l'ancien nom de « essais »)
 
 /** Le texte du fichier. */
 export function creerCopie(version, date = new Date()) {

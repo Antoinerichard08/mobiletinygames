@@ -12,7 +12,7 @@ test('le manifeste est complet', () => {
   for (const champ of ['name', 'short_name', 'start_url', 'theme_color', 'background_color']) assert.ok(m[champ], champ);
   assert.equal(m.lang, 'fr');
   assert.equal(m.display, 'standalone');
-  assert.equal(m.orientation, 'any', 'le Solitaire se joue aussi à l’horizontale');
+  assert.equal(m.orientation, undefined, 'l’appli suit le réglage de rotation du téléphone (« any » passe outre son verrou)');
   const icone = (taille, but) => m.icons.find((i) => i.sizes === taille && i.purpose === but);
   assert.ok(icone('192x192', 'any'));
   assert.ok(icone('512x512', 'any'));

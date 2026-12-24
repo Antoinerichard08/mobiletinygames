@@ -4,6 +4,7 @@
 // on pose les constructions directement sur l'île (un fantôme, puis ✓).
 // Règles : regles.js · plan de l'archipel : plan.js · rendu : monde.js · vie : vie.js · gestes : gestes.js.
 // Graphismes : « Tiny Islands » (Majadroid, CC0), le reste dessiné pour l'appli dans le même style.
+import { coucher, redresser } from './orientation.js';
 import { $, $$, chargerStyle, pluriel, typo } from '../core/outils.js';
 import { lire, ecrire } from '../core/stockage.js';
 import { solde, depenserEtoiles, ajouterEtoiles } from '../core/etoiles.js';
@@ -195,12 +196,13 @@ const MER = '#639BFF';
 async function coucherEcran() {
   if (barreDuTelephone) barreDuTelephone.content = MER; // la barre d'état se fond dans la mer
   if (!matchMedia('(pointer: coarse)').matches) return; // sur ordinateur, on reste dans la fenêtre
-  try { await screen.orientation?.lock?.('landscape'); } catch { /* le téléphone refuse : on tourne la scène nous-mêmes */ }
+  await coucher(); // si le téléphone refuse, on tourne la scène nous-mêmes
   orienter();
 }
+/** En quittant l'île, une fois le rideau baissé (demonter) : on ne voit pas l'écran tourner. */
 function redresserEcran() {
   if (barreDuTelephone) barreDuTelephone.content = couleurHabituelle;
-  try { screen.orientation?.unlock?.(); } catch { /* rien */ }
+  redresser();
 }
 
 /** Si le téléphone est tenu droit, la scène est tournée d'un quart de tour : le jeu reste à l'horizontale. */
@@ -1794,7 +1796,6 @@ function boutiquePieces() {
 
 /** Quitter l'île pour un jeu (ou l'accueil) ; le bouton Retour du jeu ramène ici. */
 function allerJouer(adresse) {
-  redresserEcran();
   const partir = () => { location.hash = `#/${adresse}`; };
   // une fenêtre vient de se fermer : son « retour » est encore en route, on part juste après lui
   if (popIgnores) {
@@ -1814,7 +1815,7 @@ function fenetreJouer() {
     const b = e.target.closest('[data-aller]');
     if (!b) return;
     const vers = b.dataset.aller;
-    ui.fermerFenetre('', { ensuite: () => { redresserEcran(); location.hash = `#/${vers}`; } });
+    ui.fermerFenetre('', { ensuite: () => { location.hash = `#/${vers}`; } });
   };
   fond.addEventListener('click', surClic);
   fenetre({ titre: 'Jouer pour gagner des étoiles', corps: `<p class="intro-jouer">Chaque partie rapporte des étoiles : revenez ensuite les dépenser sur l’île.</p><div class="jeux">${cartes}</div>`, large: true })
@@ -2067,7 +2068,7 @@ function brancher() {
     },
   });
   const sur = (id, f) => $(`#${id}`, scene).addEventListener('click', f);
-  sur('ile-accueil', () => { redresserEcran(); revenir(''); });
+  sur('ile-accueil', () => revenir(''));
   sur('ile-niveau', fenetreProgression);
   sur('ile-jouer', () => { fermerGuide(); fenetreJouer(); });
   // son portrait, sur le bouton comme dans la bulle quand elle parle

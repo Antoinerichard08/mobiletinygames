@@ -12,7 +12,7 @@ export const dansApk = Boolean(window.Capacitor);
 // En local (npm start), pas de cache pour voir ses modifications tout de suite ; ajouter ?sw=1 pour tester le hors-ligne.
 const enLocal = /^(localhost|127\.0\.0\.1|\[::1\]|192\.168\.)/.test(location.hostname) && !location.search.includes('sw=1');
 const avecCache = !dansApk && !enLocal && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol);
-const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 // Déjà ouvert comme une appli (icône de l'écran d'accueil, ou APK) : rien à installer.
 const dejaEnAppli = () => dansApk || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;

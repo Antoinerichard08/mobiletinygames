@@ -2,7 +2,7 @@
 // À chaque nouvelle version, « npm run nouvelle-version -- X.Y.Z » change VERSION (et la liste des fichiers) :
 // le navigateur voit que ce fichier a changé, télécharge la nouvelle version et efface l'ancienne.
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CACHE = `salon-de-jeux-${VERSION}`;
 
 // FICHIERS-DEBUT (liste générée par scripts/nouvelle-version.mjs, vérifiée par les tests)
@@ -54,6 +54,7 @@ const FICHIERS = [
   'src/core/evenements.js',
   'src/core/fete.js',
   'src/core/fonds.js',
+  'src/core/gardien.js',
   'src/core/icones.js',
   'src/core/jingle.js',
   'src/core/menu.js',
@@ -141,6 +142,7 @@ const FICHIERS = [
   'src/ile/monde.js',
   'src/ile/musee.js',
   'src/ile/nature.js',
+  'src/ile/orientation.js',
   'src/ile/peche.js',
   'src/ile/peintre.js',
   'src/ile/plan.js',
