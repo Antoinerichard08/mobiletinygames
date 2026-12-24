@@ -33,7 +33,7 @@ let partie = 0; // change à chaque grille et quand on quitte : ce qui attendait
 
 const cleSauvegarde = () => (options.defi ? `sudoku.defi.${options.defi.id}` : 'sudoku');
 
-function vierge(niveau = 'moyen') {
+function vierge(niveau = 'facile') {
   return { grille: null, solution: null, actuel: null, notes: null, niveau, gagne: false, historique: [], indices: 0, erreurs: 0, annulations: 0, duree: 0 };
 }
 

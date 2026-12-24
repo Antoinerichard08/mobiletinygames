@@ -61,25 +61,28 @@ function retourner(col) {
   if (!col.vis.length && col.cach.length) col.vis.push(col.cach.pop());
 }
 
-/** Joue d'office tous les coups sûrs vers les fondations. */
+/** Joue d'office tous les coups sûrs vers les fondations. Renvoie les cartes montées, dans l'ordre. */
 function coupsSurs(e) {
+  const montees = [];
   for (let encore = true; encore; ) {
     encore = false;
     for (const col of e.cols) {
       const c = col.vis[col.vis.length - 1];
       if (c !== undefined && vaFondation(e, c) && montéeSure(e, c)) {
-        col.vis.pop(); e.fond[couleurDe(c)]++; retourner(col); encore = true;
+        col.vis.pop(); e.fond[couleurDe(c)]++; retourner(col); montees.push(c); encore = true;
       }
     }
     if (e.p > 0) {
       const c = e.talon[e.p - 1];
       if (vaFondation(e, c) && montéeSure(e, c)) {
-        e.talon.splice(e.p - 1, 1); e.p--; e.fond[couleurDe(c)]++; encore = true;
+        e.talon.splice(e.p - 1, 1); e.p--; e.fond[couleurDe(c)]++; montees.push(c); encore = true;
       }
     }
   }
+  return montees;
 }
 
+/** Les positions qui suivent ; chacune retient son coup : { c: la carte, j: la colonne où elle va, ou -1 vers les fondations }. */
 function enfants(e, k) {
   const out = [];
   const n = e.talon.length;
@@ -89,11 +92,11 @@ function enfants(e, k) {
   e.cols.forEach((col, i) => {
     const c = col.vis[col.vis.length - 1];
     if (c !== undefined && vaFondation(e, c)) {
-      const f = cloner(e); f.cols[i].vis.pop(); f.fond[couleurDe(c)]++; retourner(f.cols[i]); out.push(f);
+      const f = cloner(e); f.cols[i].vis.pop(); f.fond[couleurDe(c)]++; retourner(f.cols[i]); f.coup = { c, j: -1 }; out.push(f);
     }
   });
   for (const i of acc) {
-    if (vaFondation(e, e.talon[i])) { const { f, c } = prendreTalon(i); f.fond[couleurDe(c)]++; out.push(f); }
+    if (vaFondation(e, e.talon[i])) { const { f, c } = prendreTalon(i); f.fond[couleurDe(c)]++; f.coup = { c, j: -1 }; out.push(f); }
   }
   // 2) déplacer toute la partie visible d'une colonne pour découvrir une carte cachée
   const vide = e.cols.findIndex((c) => !c.cach.length && !c.vis.length);
@@ -108,6 +111,7 @@ function enfants(e, k) {
       const f = cloner(e);
       f.cols[j].vis.push(...f.cols[i].vis.splice(0));
       retourner(f.cols[i]);
+      f.coup = { c: base, j };
       out.push(f);
     });
   });
@@ -120,6 +124,7 @@ function enfants(e, k) {
       if (!ok) return;
       const { f } = prendreTalon(i);
       f.cols[j].vis.push(c);
+      f.coup = { c, j };
       out.push(f);
     });
   }
@@ -167,25 +172,40 @@ class Tas {
  * La donne est-elle gagnable ?
  * @returns {true|false|null} null si la limite de recherche est atteinte sans conclure
  */
-export function estGagnable(etat, { tirage = 1, limite = 20000 } = {}) {
+export const estGagnable = (etat, o) => chercher(etat, o).gagnable;
+
+/**
+ * Le chemin jusqu'à la victoire, depuis n'importe quelle position : les cartes à jouer, dans l'ordre.
+ * @returns {{ s: number, r: number, j: number }[] | null}  j : la colonne où va la carte, ou -1 vers les fondations ; null si rien n'est trouvé
+ */
+export function chemin(etat, o) {
+  const { fin } = chercher(etat, o);
+  if (!fin) return null;
+  const etapes = [];
+  for (let e = fin; e; e = e.parent) etapes.unshift(...(e.coup ? [e.coup] : []), ...e.surs.map((c) => ({ c, j: -1 })));
+  return etapes.map(({ c, j }) => ({ s: couleurDe(c), r: rangDe(c), j }));
+}
+
+function chercher(etat, { tirage = 1, limite = 20000 } = {}) {
   const depart = convertir(etat);
-  coupsSurs(depart);
+  depart.surs = coupsSurs(depart);
   const vus = new Set();
   const file = new Tas();
   file.push(depart, note(depart));
   let noeuds = 0, ordre = 0;
   while (file.length) {
     const e = file.pop();
-    if (gagne(e)) return true;
+    if (gagne(e)) return { gagnable: true, fin: e };
     const k = cle(e);
     if (vus.has(k)) continue;
     vus.add(k);
-    if (++noeuds > limite) return null;
+    if (++noeuds > limite) return { gagnable: null };
     for (const s of enfants(e, tirage)) {
-      coupsSurs(s);
+      s.surs = coupsSurs(s);
+      s.parent = e;
       // à note égale, on préfère les positions les plus récentes (comme une recherche en profondeur)
       file.push(s, note(s) + (++ordre) * 1e-7);
     }
   }
-  return false;
+  return { gagnable: false };
 }

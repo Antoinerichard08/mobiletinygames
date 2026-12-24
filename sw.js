@@ -109,6 +109,7 @@ const FICHIERS = [
   'src/games/puzzle/puzzle.css',
   'src/games/solitaire/apparences.js',
   'src/games/solitaire/cascade.js',
+  'src/games/solitaire/conseil.js',
   'src/games/solitaire/dessins.js',
   'src/games/solitaire/donne-worker.js',
   'src/games/solitaire/donne.js',

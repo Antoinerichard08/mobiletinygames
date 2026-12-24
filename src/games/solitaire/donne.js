@@ -1,6 +1,10 @@
 // Fabrication des donnes selon le niveau. Sans dépendance au navigateur.
 import { NIVEAUX, nouvellePartie } from './moteur.js';
 import { estGagnable } from './solveur.js';
+import { conseiller } from './conseil.js';
+
+/** Le travail demandé à l'arrière-plan : un indice ({ jeu, historique }) ou une donne ({ niveau }). */
+export const calculer = (d) => (d.jeu ? conseiller(d.jeu, d.historique) : { etat: preparerDonne(d.niveau) });
 
 /**
  * Renvoie un état de départ. Pour les niveaux « gagnables », on mélange jusqu'à ce que le solveur

@@ -18,7 +18,8 @@ import {
   SYMBOLES, RANGS, NIVEAUX, estRouge, nomCarte, nomCarteAvecArticle, cloner, pile, estPermis, deplacer,
   piocher, destinationAuto, estGagne, indice, fondationPour, peutFinirSeul,
 } from './moteur.js';
-import { preparerDonne } from './donne.js';
+import { calculer } from './donne.js';
+import { versCoup, estFaite } from './conseil.js';
 import { APPARENCES, TAPIS, apparence, positionCss } from './apparences.js';
 import { FIGURES, figure, dosCss } from './dessins.js';
 import { cascade } from './cascade.js';
@@ -30,7 +31,7 @@ const DESCRIPTIONS = { facile: '1 carte, toujours gagnable', moyen: '3 cartes, t
 const MAX_HISTORIQUE = 200;
 const HISTORIQUE_SAUVE = 30;
 
-const fabrique = creerTravailleur(new URL('./donne-worker.js', import.meta.url), ({ niveau }) => ({ etat: preparerDonne(niveau) }));
+const fabrique = creerTravailleur(new URL('./donne-worker.js', import.meta.url), calculer);
 
 let E = null; // { jeu, niveau, gagne, historique, indices, annulations }
 let racine = null;
@@ -98,7 +99,7 @@ async function nouvelle(niveau = E?.niveau || options.defi?.niveau || 'facile') 
   const etat = await commanderDonne(niveau).promesse;
   if (ici !== partie) return; // on a quitté pendant le mélange : la donne servira la prochaine fois
   prochaine = null;
-  E = { jeu: etat, niveau, gagne: false, historique: [], indices: 0, annulations: 0, duree: 0 };
+  E = { jeu: etat, depart: cloner(etat), niveau, gagne: false, historique: [], indices: 0, annulations: 0, duree: 0 };
   chrono.demarrer(0);
   sel = null;
   conseil = null;
@@ -550,18 +551,58 @@ async function toucher(loc, i, k, el) {
   } else dire('');
 }
 
-function montrerIndice() {
+/** Le coup suivant du chemin en cours, ou d'un nouveau chemin (le solveur cherche en arrière-plan). */
+async function chercherIndice() {
+  const suite = () => {
+    while (E.plan?.length && estFaite(E.jeu, E.plan[0])) E.plan.shift();
+    return E.plan?.length ? versCoup(E.jeu, E.plan[0]) : null;
+  };
+  const connu = suite();
+  if (connu) return { coup: connu };
+  const reponse = await fabrique.calculer({ jeu: E.jeu, historique: E.depart ? [E.depart, ...E.historique] : E.historique });
+  E.plan = reponse.chemin || null; // le chemin suivi par les indices, gardé avec la partie
+  const coup = suite();
+  if (coup || reponse.retour) return coup ? { coup } : reponse;
+  return { coup: reponse.aucun ? null : indice(E.jeu) };
+}
+
+async function montrerIndice() {
   if (E.gagne || occupe) return;
   sel = null;
-  const c = indice(E.jeu);
+  const ici = partie, jeu = JSON.stringify(E.jeu), patience = setTimeout(() => ici === partie && dire('Je réfléchis…'), 250);
+  const { coup: c = null, retour } = await chercherIndice();
+  clearTimeout(patience);
+  if (ici !== partie || occupe || jeu !== JSON.stringify(E.jeu)) return; // on a quitté l'écran, ou joué sans attendre
   conseil = c;
+  if (retour) {
+    son.indice();
+    dessiner();
+    return dire(`Je ne vois plus comment gagner d’ici. Je vous ramène ${retour > E.historique.length ? 'au début de cette donne' : `au dernier bon endroit (${pluriel(retour, 'coup', 'coups')} en arrière)`} ?`, ['Oui, revenir', () => revenirEnArriere(retour)]);
+  }
   if (c) E.indices++;
-  if (!c) dire('Aucun coup possible. Vous pouvez commencer une nouvelle partie.');
+  if (!c) dire('Plus aucune carte ne peut bouger.', ['Nouvelle partie', () => nouvelle()]);
   else if (c.pioche) dire('Touchez la pioche, entourée en jaune.');
   else dire(`Déplacez ${nomCarteAvecArticle(pile(E.jeu, c.o)[0])} vers l’endroit entouré en jaune.`);
   son.indice();
   sauver();
   dessiner();
+}
+
+/** Annule plusieurs coups d'un seul geste (jusqu'au début de la partie s'il le faut). */
+function revenirEnArriere(n) {
+  if (occupe || E.gagne) return;
+  E.annulations++;
+  sel = null;
+  conseil = null;
+  avecAnimation(() => {
+    const debut = n > E.historique.length;
+    E.jeu = debut ? cloner(E.depart) : E.historique[E.historique.length - n];
+    E.historique.length = debut ? 0 : E.historique.length - n;
+  }, { duree: 320 });
+  son.carte();
+  vibrer();
+  sauver();
+  dire('Voilà ! D’ici, on peut encore gagner.');
 }
 
 function annuler() {

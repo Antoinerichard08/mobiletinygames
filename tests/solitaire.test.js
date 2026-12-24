@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  nouvellePartie, deplacer, estPermis, piocher, destinationAuto, monterCartes, estGagne, indice, cloner,
+  nouvellePartie, deplacer, estPermis, piocher, destinationAuto, monterCartes, estGagne, indice, cloner, peutFinirSeul,
 } from '../src/games/solitaire/moteur.js';
 import { aleaGraine } from '../src/core/outils.js';
 
@@ -201,4 +201,35 @@ test('niveau Difficile : donne au hasard, trois cartes à la fois', () => {
   const e = preparerDonne('difficile', { alea: aleaGraine(5) });
   assert.equal(e.tirage, 3);
   assert.equal(e.stock.length, 24);
+});
+
+test('en suivant les indices, une donne gagnable se gagne toujours', async () => {
+  const { conseiller, versCoup, estFaite, resteUnCoup } = await import('../src/games/solitaire/conseil.js');
+  const { preparerDonne } = await import('../src/games/solitaire/donne.js');
+  for (const [niveau, graine] of [['facile', 3], ['facile', 11], ['moyen', 5], ['moyen', 8]]) {
+    const jeu = preparerDonne(niveau, { alea: aleaGraine(graine) }), depart = cloner(jeu);
+    let plan = null, k = 0;
+    while (!estGagne(jeu) && !peutFinirSeul(jeu)) {
+      assert.ok(++k < 1200, `${niveau} : la partie avance`);
+      while (plan?.length && estFaite(jeu, plan[0])) plan.shift();
+      let c = plan?.length ? versCoup(jeu, plan[0]) : null;
+      if (!c) { plan = conseiller(jeu).chemin; assert.ok(plan, `${niveau} : toujours un chemin`); c = versCoup(jeu, plan[0]); }
+      if (c.pioche) piocher(jeu);
+      else assert.ok(deplacer(jeu, c.o, c.dest));
+      if (k % 70 === 0) plan = null; // comme si l'on avait joué autre chose entre-temps
+    }
+    assert.ok(resteUnCoup(depart));
+  }
+});
+
+test('une partie bloquée : l’indice ramène au dernier bon endroit', async () => {
+  const { conseiller, resteUnCoup } = await import('../src/games/solitaire/conseil.js');
+  const C = (s, r, up = true) => ({ s, r, up });
+  // rien ne peut bouger : l'as de pique est caché sous un roi, et les autres cartes ne s'emboîtent pas
+  const bloque = { stock: [], waste: [], moves: 9, tirage: 1, found: [[], [], [], []], tab: [[C(0, 1, false), C(1, 13)], [C(2, 2)], [C(1, 2)], [C(3, 9)], [C(0, 9)], [C(2, 5)], [C(1, 5)]] };
+  assert.equal(resteUnCoup(bloque), false);
+  assert.deepEqual(conseiller(bloque), { aucun: true });
+  const complet = (r) => Array.from({ length: r }, (_, k) => k + 1);
+  const bon = { stock: [], waste: [C(0, 13)], moves: 3, tirage: 1, found: [complet(12).map((r) => C(0, r)), complet(13).map((r) => C(1, r)), complet(13).map((r) => C(2, r)), complet(13).map((r) => C(3, r))], tab: [[], [], [], [], [], [], []] };
+  assert.deepEqual(conseiller(bloque, [bon, bloque]), { retour: 2 });
 });

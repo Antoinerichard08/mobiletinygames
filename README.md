@@ -311,6 +311,8 @@ une appli légère, rapide sur un vieux téléphone et sous licence MIT, leurs t
   primes, ancres) ; le niveau Difficile regarde la meilleure réponse adverse sur les 21 lancers possibles.
 - **Solitaire** : un solveur (recherche « meilleur d'abord » avec table de transposition, coups sûrs joués d'office,
   comme Solvitaire) ne distribue que des donnes gagnables en Facile et Moyen.
+  L'**indice** suit un vrai chemin vers la victoire trouvé par ce solveur (`src/games/solitaire/conseil.js`) : 60 donnes sur 60 gagnées en le suivant,
+  en Facile comme en Moyen (28 % et 7 % avec l'ancien, qui regardait un seul coup). Quand il ne voit plus comment gagner, il propose de revenir au dernier bon endroit.
 - **Bulles** : grille hexagonale à rangées décalées, rebonds, accrochage à la case la plus proche, éclatement par
   remplissage (3 bulles ou plus), chute de tout ce qui n'est plus relié au plafond. Niveaux **générés** (formes, grappes
   de couleurs, pierres, glace, bombes, poussins à libérer) puis **joués par un joueur automatique** : un niveau n'est

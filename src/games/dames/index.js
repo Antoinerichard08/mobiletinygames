@@ -77,7 +77,7 @@ function nouvelle(n, niveau) {
   const plateau = plateauInitial(N);
   D = {
     n: N, plateau, ids: idsDepuis(plateau), tour: BLANC,
-    niveau: defi?.niveau || niveau || (D && D.niveau) || 'moyen',
+    niveau: defi?.niveau || niveau || (D && D.niveau) || 'facile',
     dernier: [], calme: 0, fini: false, resultat: '', historique: [], indices: 0, annulations: 0, duree: 0, trace: null,
   };
   chrono.demarrer(0);
