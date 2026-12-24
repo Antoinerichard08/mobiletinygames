@@ -18,7 +18,7 @@ const AIDE = [
   ['Je n’ai plus de bois, de pierre ou de blé', 'Une bulle apparaît au-dessus d’un bâtiment quand sa réserve est pleine. Sans attendre, touchez-le, puis « Ramasser ». Abattre une forêt ou casser des rochers en donne aussi. Et les bateaux échangent ce que vous avez en trop.', 'troc', 'Voir le troc'],
   ['C’est long, un chantier…', 'Chaque partie gagnée fait avancer vos chantiers de 30 minutes. Vous pouvez aussi toucher le bâtiment puis « Finir », contre quelques étoiles.', 'jouer'],
   ['À quoi sert le savoir ?', 'Chaque partie jouée en donne. Dans la Maison des savants, il devient des découvertes : de nouveaux bâtiments, des récoltes plus rapides… Quand tout est découvert, la ville change d’ère !', 'recherche', 'Voir les découvertes'],
-  ['Comment relier les chemins ?', 'Posez-les côte à côte : ils se joignent tout seuls, comme les pavés, les haies, les barrières et les étangs. Un bâtiment au-dessus d’un chemin s’y raccorde aussi.', 'chemins', 'Voir les chemins'],
+  ['Comment relier les chemins ?', 'Posez-les côte à côte : ils se joignent tout seuls, comme les pavés, les haies, les barrières et les étangs. Vous pouvez aussi bâtir sur un chemin : il reste dessous, et reparaît si vous déplacez le bâtiment.', 'chemins', 'Voir les chemins'],
   ['Comment avoir plus de beauté ?', 'Chaque bâtiment aime certains voisins : touchez-le puis « Infos » pour savoir lesquels. Quand vous posez, le nombre sur la case est la beauté gagnée.', null],
   ['Comment revenir en arrière ?', 'Aucun souci : touchez le bâtiment, puis « Déplacer » (c’est gratuit) ou « Retirer » (tout vous est rendu).', null],
   ['Où trouver des pièces de puzzle ?', 'L’Atelier du puzzle en fabrique, même quand l’appli est fermée. L’Aventure, les voisins et le musée en offrent. Et la boutique en vend contre des étoiles, chaque jour.', 'pieces', 'La boutique'],
@@ -29,7 +29,8 @@ const AIDE = [
   ['Comment pêcher un gros poisson ?', 'Quand le bouchon plonge, touchez le plus vite possible : plus vous êtes rapide, plus il peut être gros. Puis tirez quand le trait passe dans le vert. S’il se décroche, votre appât n’est pas perdu ! Vos records sont dans le livre de pêche.', 'pecher', 'Aller pêcher'],
   ['Où trouver de nouvelles décorations ?', 'À chaque niveau de l’île, une nouvelle décoration se débloque : il y en a trente-huit ! Plus l’île est belle, plus vite elle grandit.', 'decors', 'Les voir'],
   ['À quoi sert le musée ?', 'Il expose vos poissons, vos papillons, les plantes de votre potager et les tableaux finis dans le Puzzle. Quand une salle se remplit, il vous offre un cadeau.', 'musee', 'Mes collections'],
-  ['Il n’y a plus de place', 'Touchez « Construire », puis « L’île » et « Agrandir l’île ». On peut aussi abattre une forêt, combler un étang, ou retirer une décoration : son prix vous est rendu.', 'agrandir', 'Agrandir l’île'],
+  ['Un jour de l’Aventure est trop difficile', 'Demandez des indices, ils sont faits pour ça. Et si ce jour résiste vraiment, touchez-le sur la route : on peut le passer contre beaucoup d’étoiles, et revenir le gagner plus tard.', null],
+  ['Il n’y a plus de place', 'Touchez « Construire », puis « L’île » et « Agrandir l’île » : chaque île peut grandir autant que vous voulez. On peut aussi abattre une forêt, combler un étang, ou retirer une décoration : son prix vous est rendu.', 'agrandir', 'Agrandir l’île'],
 ];
 
 /**

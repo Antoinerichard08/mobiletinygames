@@ -8,11 +8,11 @@ import {
   BATIMENTS, MINUTE, INTERVALLE_TRESOR, etatVide, cle, coord, terrainDe, estCote, construire, actualiser, decorer,
   batisseurs, batisseursLibres, chantiers, prixBatisseur, engagerBatisseur, prixFinir, finir, amenager,
   peutDeplacer, apercuDeplacement, deplacer, ramasserTresor, paliers, niveauIle, progressionIle, beauteIle, voisinsDe,
-  estTerre, majExt, PORTEE_MAX,
+  estTerre, majExt,
 } from '../src/ile/regles.js';
 import { conseil, meilleureCase } from '../src/ile/conseil.js';
 import { camera, versEcran, versMonde, borner, zoomAutour, zoomPourVoir, entre } from '../src/ile/camera.js';
-import { EMPLACEMENTS, origine, rectIle, rectMonde, caseSous, ileProche } from '../src/ile/plan.js';
+import { EMPLACEMENTS, PLACE, ROCHER, COULOIRS, disposer, origine, rectIle, rectMonde, caseSous, ileProche } from '../src/ile/plan.js';
 
 const T0 = 1_800_000_000_000;
 const bourse = (n) => {
@@ -200,15 +200,46 @@ test('caméra : écran ↔ monde, zoom autour du doigt, bornes', () => {
 
 // ---------- Plan de l'archipel ----------
 
-test('plan : les îles ne se chevauchent pas, même agrandies au maximum', () => {
-  const e = etatVide();
-  for (const ile of e.iles) {
-    // toute la place autour du centre de départ
-    for (let y = Math.ceil(ile.centre.y - PORTEE_MAX.y); y <= ile.centre.y + PORTEE_MAX.y; y++) {
-      for (let x = Math.ceil(ile.centre.x - PORTEE_MAX.x); x <= ile.centre.x + PORTEE_MAX.x; x++) ile.terre[cle(x, y)] = 1;
-    }
-    majExt(ile);
+/** Agrandit une île : tant de cases de plus que la place prévue, de chaque côté (gauche, droite, haut, bas). */
+function etendre(ile, [g, d, h, b]) {
+  for (let y = Math.ceil(ile.centre.y - PLACE.y) - h; y <= Math.floor(ile.centre.y + PLACE.y) + b; y++) {
+    for (let x = Math.ceil(ile.centre.x - PLACE.x) - g; x <= Math.floor(ile.centre.x + PLACE.x) + d; x++) ile.terre[cle(x, y)] = 1;
   }
+  majExt(ile);
+}
+/** Rien ne se touche : ni les îles entre elles, ni le rocher du phare, ni la route des bateaux. */
+function archipelEnOrdre(e, quoi) {
+  disposer(e);
+  const r = [...e.iles.map((ile, n) => rectIle(ile, n)), { x0: ROCHER.x, y0: ROCHER.y - 2.4, x1: ROCHER.x + ROCHER.l, y1: ROCHER.y + ROCHER.h }];
+  for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) {
+    assert.ok(r[i].x1 <= r[j].x0 || r[j].x1 <= r[i].x0 || r[i].y1 <= r[j].y0 || r[j].y1 <= r[i].y0, `${quoi} : ${i} et ${j}`);
+  }
+  for (const { de, vers } of COULOIRS) for (const a of r.slice(0, -1)) {
+    assert.ok(Math.max(de[0], vers[0]) < a.x0 || Math.min(de[0], vers[0]) > a.x1 || Math.max(de[1], vers[1]) < a.y0 || Math.min(de[1], vers[1]) > a.y1, `${quoi} : un bateau sur la terre`);
+  }
+}
+
+test('plan : une île peut grandir sans fin, l’archipel lui fait de la place', () => {
+  const alea = (() => { let a = 7; return (n) => { a = (a * 1103515245 + 12345) % 2147483648; return Math.floor((a / 2147483648) * n); }; })();
+  for (let k = 0; k < 60; k++) {
+    const e = etatVide();
+    for (const ile of e.iles) if (alea(3)) etendre(ile, [alea(25), alea(25), alea(25), alea(25)]);
+    archipelEnOrdre(e, `archipel ${k}`);
+    // la première île reste où elle est, et le doigt trouve la bonne case partout
+    assert.deepEqual(origine(e.iles[0], 0), origine(etatVide().iles[0], 0));
+    e.iles.forEach((ile, n) => {
+      const { ox, oy } = origine(ile, n), s = caseSous(e, 5, ox + ile.ext.x1 + 0.5, oy + ile.ext.y0 + 0.5);
+      assert.deepEqual([s?.n, s?.x, s?.y], [n, ile.ext.x1, ile.ext.y0]);
+    });
+  }
+});
+
+test('plan : tant que les îles tiennent dans leur place, personne ne bouge', () => {
+  const e = etatVide(), avant = e.iles.map((ile, n) => origine(ile, n));
+  for (const ile of e.iles) etendre(ile, [0, 0, 0, 0]);
+  archipelEnOrdre(e, 'îles pleines');
+  assert.deepEqual(e.iles.map((ile, n) => origine(ile, n)), avant);
+  assert.equal(ROCHER.x, -11);
   const r = e.iles.map((ile, n) => rectIle(ile, n));
   for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) {
     const separe = r[i].x1 <= r[j].x0 || r[j].x1 <= r[i].x0 || r[i].y1 <= r[j].y0 || r[j].y1 <= r[i].y0;

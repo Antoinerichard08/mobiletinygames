@@ -128,8 +128,11 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
     certains soirs (touchez-en une pour faire un vœu). On peut la couper dans « Saison et lumière ».
   - **Une nouvelle décoration à chaque niveau de l'île** : 38 en tout, des pots fleuris jusqu'à la licorne.
   - Chaque partie gagnée fait avancer les **chantiers** en cours de 30 minutes.
+  - **Sur un chemin** : on peut poser ou déplacer un bâtiment ou une décoration directement sur un chemin ou des pavés. Le chemin reste
+    dessous, relié à ses voisins, et reparaît quand on déplace ou retire ce qui le couvre.
   - **Agrandir** : dans « Construire », onglet « L'île ». Les cases d'eau au bord de l'île sont marquées d'un « + » :
-    touchez-en une, puis la coche ✓. Elle sort de l'eau, en herbe. Une case à la fois, comme on veut.
+    touchez-en une, puis la coche ✓. Elle sort de l'eau, en herbe. Une case à la fois, **autant qu'on veut** : les îles voisines,
+    le phare et la route des bateaux s'écartent pour laisser la place.
   - Quatre autres îles sortent de la brume au fil des chapitres.
 - **Bulles** : posez le doigt là où vous voulez envoyer la bulle (une ligne pointillée montre le début du chemin,
   de plus en plus courte au fil des niveaux ; « Ligne de visée : longue » dans la pause la rallonge), levez-le pour tirer.
@@ -300,7 +303,11 @@ Avant d'écrire les jeux, nous avons cherché les meilleurs projets libres. Les 
 une appli légère, rapide sur un vieux téléphone et sous licence MIT, leurs techniques ont été réécrites simplement :
 
 - **Dames** : négamax alpha-bêta, approfondissement progressif, table de transposition (hachage de Zobrist),
-  ordre des coups par historique, prolongement des prises ; calcul dans un Web Worker, limité à 2,5 s.
+  ordre des coups par historique, prolongement des prises ; calcul dans un Web Worker, limité à 1 s.
+  L'adversaire est **bridé exprès** (`NIVEAUX_IA` dans `ia.js` : peu de coups d'avance, un avis un peu flou, quelques étourderies), et les
+  **indices** viennent d'un cerveau bien plus fort (`conseil`). Victoires mesurées sur 240 parties simulées en 8 × 8, pour une débutante (voit
+  un coup, 18 % de coups au hasard) puis une joueuse ordinaire (voit deux coups, 10 %) : Facile 70 % et 92 %, Moyen 26 % et 58 %,
+  Difficile 3 % et 21 %. En suivant tous les indices, elles ont été gagnées sur toute la série, à chaque niveau.
 - **Backgammon** : évaluation inspirée de pubeval et gnubg (course, pions exposés et lancers qui les frappent,
   primes, ancres) ; le niveau Difficile regarde la meilleure réponse adverse sur les 21 lancers possibles.
 - **Solitaire** : un solveur (recherche « meilleur d'abord » avec table de transposition, coups sûrs joués d'office,
@@ -328,6 +335,8 @@ une appli légère, rapide sur un vieux téléphone et sous licence MIT, leurs t
 - **Aventure** : le modèle de la « carte saga » popularisé par Candy Crush, avec un rythme quotidien.
   - Une partie gagnée **depuis l'accueil ou l'île** valide aussi le jour, si c'est le bon jeu et au moins la difficulté demandée
     (`avancerAuPassage` dans `niveaux.js`) ; l'étiquette « Aventure » du jeu dit quoi choisir.
+  - Un jour trop difficile **se passe contre 200 étoiles** (`PRIX_PASSER`, environ une semaine de jeu : cher exprès) : touchez-le sur la route.
+    Le suivant s'ouvre tout de suite, et on peut revenir gagner le jour passé pour ses étoiles et son cadeau.
   - Le paysage est **calculé** (bruit et graines fixes) : la même colline est toujours au même endroit, et seules les bandes
     proches de l'écran sont peintes. Après le jour 370, la route repart de la plage, sans fin.
   - **Ajouter un paysage** : une ligne dans `THEMES` (`niveaux.js`), puis son sol, sa rive, son chemin et sa scène dans
@@ -343,6 +352,9 @@ une appli légère, rapide sur un vieux téléphone et sous licence MIT, leurs t
     2 à 3 jours et un grand en une dizaine de jours : c'est vérifié par un test (`tests/puzzle.test.js`).
   - Les pièces sont rangées à part (`src/core/pieces.js`), comme les étoiles. Les tailles des puzzles se règlent
     dans `src/games/puzzle/moteur.js` (`TAILLES`).
+  - **La découpe** (`src/games/puzzle/decoupe.js`) : dix familles de languettes (ronde, carrée, flèche, cœur, double…), chacune avec sa taille,
+    sa place et son inclinaison. Pour chaque bord, on retient parmi 24 dessins celui qui ressemble le moins à tous les autres : même à
+    48 pièces, deux pièces n'ont jamais la même forme (vérifié par `tests/puzzle.test.js`).
 - **Tableaux du Puzzle** : 194 œuvres du **Metropolitan Museum of Art**, publiées sous licence **CC0** (Open Access).
   Les 27 premières viennent de Wikimedia Commons : `node scripts/telecharger-puzzles.mjs` vérifie la licence de chaque fichier
   (il refuse tout ce qui n'est pas CC0), télécharge l'image en 960 px dans `assets/puzzles/` et une vignette de 20 px,
@@ -368,7 +380,8 @@ une appli légère, rapide sur un vieux téléphone et sous licence MIT, leurs t
   du centre en préférant les cases déjà bien entourées (forme ronde et pleine, avec des caps), sans lac fermé.
   Le pack Tiny Islands ne dessine que des îles rectangulaires : `cote.js` découpe ses bords et ses coins en calques
   et compose chaque case de côte selon ses voisines (256 combinaisons, mises en cache). On agrandit case par case,
-  jusqu'à 5 cases de part et d'autre du centre de départ (10 × 8 au plus) ; le prix monte doucement avec la taille.
+  sans limite ; le prix monte doucement avec la taille. Chaque île a sa place prévue (`PLACE`, 5 × 4 cases de part et d'autre
+  de son centre) ; au-delà, `disposer()` (`plan.js`) recule d'autant la colonne ou la rangée voisine, le phare et les couloirs des bateaux.
   Les anciennes îles déjà construites gardent leur terre ; les îles vierges prennent la nouvelle forme.
 - **Mon île, raccords** : chemins, pavés, étangs, prairies, lagon et écume utilisent une « double grille » (tuile décalée
   d'une demi-case, choisie d'après les quatre cases voisines ; 15 dessins). La disposition des planches est celle de

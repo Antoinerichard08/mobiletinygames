@@ -266,13 +266,15 @@ test('puzzle : la grille suit les proportions du tableau, les pièces s’emboî
   assert.deepEqual(m.grille(24, 1.4), { colonnes: 6, lignes: 4 });
   assert.deepEqual(m.grille(48, 1.33), { colonnes: 8, lignes: 6 });
   assert.deepEqual(m.grille(48, 1.94), { colonnes: 8, lignes: 6 }, 'un tableau très large');
-  const f = m.formes(4, 3, 'tournesols');
-  assert.deepEqual(m.formes(4, 3, 'tournesols'), f, 'toujours les mêmes formes pour un tableau');
-  // deux pièces voisines : l'ergot de l'une entre dans l'encoche de l'autre
+  const { formes, bordsPiece } = await import('../src/games/puzzle/decoupe.js');
+  const f = formes(4, 3, 'tournesols');
+  assert.deepEqual(formes(4, 3, 'tournesols'), f, 'toujours les mêmes formes pour un tableau');
+  // deux pièces voisines : la languette de l'une entre dans l'encoche de l'autre (même contour, longé dans l'autre sens)
+  const pareil = (a, b) => { assert.equal(a.s, -b.s); a.points.forEach(([t, k], i) => { const [u, q] = b.points.at(-1 - i); assert.ok(Math.abs(t + u - 1) < 1e-9 && k === q); }); };
   for (let l = 0; l < 3; l++) for (let c = 0; c < 4; c++) {
-    const b = m.bordsPiece(f, 4, 3, c, l);
-    if (c < 3) assert.equal(b.droite, -m.bordsPiece(f, 4, 3, c + 1, l).gauche);
-    if (l < 2) assert.equal(b.bas, -m.bordsPiece(f, 4, 3, c, l + 1).haut);
+    const b = bordsPiece(f, 4, 3, c, l);
+    if (c < 3) pareil(b.droite, bordsPiece(f, 4, 3, c + 1, l).gauche);
+    if (l < 2) pareil(b.bas, bordsPiece(f, 4, 3, c, l + 1).haut);
     if (l === 0) assert.equal(b.haut, 0, 'bord droit en haut du cadre');
     if (c === 3) assert.equal(b.droite, 0);
   }
@@ -302,4 +304,27 @@ test('équilibrage : un petit tableau en 2 à 3 jours, un grand en une dizaine d
   assert.ok(jours('petit', 4) >= 1, 'même au niveau 4, un petit tableau prend au moins une journée');
   // la réserve tient au moins une journée entière : passer une fois par jour suffit, rien ne se perd
   for (let n = 1; n <= 4; n++) assert.ok(plafond({ type: 'atelier', niveau: n }) * periode({ type: 'atelier', niveau: n }) >= 24 * 60 * MINUTE);
+});
+
+test('puzzle : même dans un grand tableau, deux pièces n’ont jamais la même découpe, et aucune languette n’en touche une autre', async () => {
+  const { formes, bordsPiece, difference, HAUTEUR_MAX } = await import('../src/games/puzzle/decoupe.js');
+  const { grille, TAILLES } = await import('../src/games/puzzle/moteur.js');
+  const { images } = JSON.parse((await import('node:fs')).readFileSync(new URL('../data/catalogue-puzzles.json', import.meta.url), 'utf8'));
+  const croise = (a, b, c, d) => { const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
+  for (const [i, image] of images.entries()) {
+    if (i % 4) continue; // un tableau sur quatre suffit, chacun découpé en grand
+    const ratio = (image.largeur || 4) / (image.hauteur || 3), { colonnes, lignes } = grille(TAILLES.grand, ratio), rapport = ratio / (colonnes / lignes);
+    const f = formes(colonnes, lignes, image.id, rapport), pieces = [];
+    for (const sens of [f.h.flat(), f.v.flat()]) sens.forEach((a, x) => sens.slice(x + 1).forEach((b) => assert.ok(difference(a, b) > 0.009, `${image.id} : deux languettes se ressemblent (${difference(a, b)})`)));
+    for (let l = 0; l < lignes; l++) for (let c = 0; c < colonnes; c++) pieces.push(bordsPiece(f, colonnes, lignes, c, l));
+    const cotes = ['haut', 'droite', 'bas', 'gauche'], ecart = (p, q) => cotes.reduce((s, k) => s + (p[k] && q[k] ? difference(p[k], q[k]) : p[k] || q[k] ? 0.04 : 0), 0);
+    pieces.forEach((p, x) => pieces.slice(x + 1).forEach((q, y) => assert.ok(ecart(p, q) > 0.06, `${image.id} : les pièces ${x + 1} et ${x + y + 2} se ressemblent`)));
+    // dans une pièce, les encoches ne se croisent pas (unité : sa largeur)
+    const H = 1 / rapport, coin = { haut: (t, k) => [t, k], droite: (t, k) => [1 - k * H, t * H], bas: (t, k) => [1 - t, H - k], gauche: (t, k) => [k * H, H - t * H] };
+    for (const p of pieces) {
+      const traits = cotes.filter((k) => p[k]?.s === -1).map((k) => p[k].points.map(([t, h]) => coin[k](t, h)));
+      traits.forEach((a, x) => traits.slice(x + 1).forEach((b) => { for (let m = 1; m < a.length; m++) for (let n = 1; n < b.length; n++) assert.ok(!croise(a[m - 1], a[m], b[n - 1], b[n]), `${image.id} : deux encoches se croisent`); }));
+      for (const k of cotes) if (p[k]) for (const [t, h] of p[k].points) assert.ok(t > 0.05 && t < 0.95 && h <= HAUTEUR_MAX, 'la languette reste sur son bord');
+    }
+  }
 });

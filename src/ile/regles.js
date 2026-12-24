@@ -41,8 +41,6 @@ export const ILES = [
   { nom: 'La Grande Île', l: 8, h: 6, surface: 30, seuil: 180, chapitre: 15 },
   { nom: 'L’Île aux Cerisiers', l: 8, h: 6, surface: 30, seuil: Infinity, chapitre: 20 },
 ];
-/** Jusqu'où l'île peut s'étendre autour de son centre de départ (en cases) : 10 × 8 au plus. */
-export const PORTEE_MAX = { x: 5, y: 4 };
 
 /** Victoires au jeu concerné pour chaque niveau d'une maison de jeux (la bâtir n'en demande pas). */
 export const VICTOIRES_NIVEAU = [0, 5, 16, 36, 65];
@@ -606,10 +604,10 @@ function reprendre(ancien, t) {
 // ---------- Beauté ----------
 
 export function pointsCase(ile, x, y) {
-  const c = ile.cases[cle(x, y)];
-  if (!c || c.niveau === 0) return BEAUTE_TERRAIN[terrainDe(ile, x, y)] || 0;
+  const c = ile.cases[cle(x, y)], allee = DECORS[c?.sous]?.beaute || 0; // un chemin sous un bâtiment compte toujours
+  if (!c || c.niveau === 0) return (BEAUTE_TERRAIN[terrainDe(ile, x, y)] || 0) + allee;
   const def = BATIMENTS[c.type] || DECORS[c.type];
-  let p = BATIMENTS[c.type] ? def.base * c.niveau : def.beaute;
+  let p = allee + (BATIMENTS[c.type] ? def.base * c.niveau : def.beaute);
   for (const [vx, vy] of voisinsDe(x, y)) p += def.aime[contenu(ile, vx, vy)] || 0;
   return p;
 }
@@ -676,11 +674,15 @@ export function prochainPalier(e) {
 export function apercu(ile, x, y, type) {
   if (!peutPoser(ile, x, y, type)) return null;
   const avant = beauteIle(ile);
-  const k = cle(x, y);
-  ile.cases[k] = { type, niveau: 1 };
-  const apres = beauteIle(ile);
-  delete ile.cases[k];
-  return apres - avant;
+  return alEssai(ile, cle(x, y), { type, niveau: 1, sous: alleeEn(ile, cle(x, y)) }, () => beauteIle(ile)) - avant;
+}
+/** Ce que donnerait `f` si `c` était posé sur la case `k` ; puis tout est remis comme avant. */
+export function alEssai(ile, k, c, f) {
+  const avant = ile.cases[k];
+  ile.cases[k] = c;
+  const r = f();
+  if (avant) ile.cases[k] = avant; else delete ile.cases[k];
+  return r;
 }
 
 // ---------- Habitants ----------
@@ -739,8 +741,24 @@ export function engagerBatisseur(e, payerEtoiles) {
 
 // ---------- Construire ----------
 
+// Un chemin ne gêne pas : on bâtit (ou on décore) dessus. Il reste sous le bâtiment, dans `sous`, toujours relié à ses
+// voisins, et reparaît quand on déplace ou retire ce qui le couvre. Sa beauté compte toujours.
+export const estAllee = (type) => DECORS[type]?.raccord === 'sol';
+/** Le chemin d'une case ('chemin', 'paves'), à découvert ou sous un bâtiment ; sinon null. */
+export const alleeEn = (ile, k) => { const c = ile.cases[k]; return (estAllee(c?.type) ? c.type : c?.sous) || null; };
+function poserSur(ile, k, c) {
+  const allee = alleeEn(ile, k);
+  if (allee) c.sous = allee; else delete c.sous;
+  ile.cases[k] = c;
+}
+function enlever(ile, k) {
+  const { sous } = ile.cases[k];
+  if (sous) ile.cases[k] = { type: sous, niveau: 1, chantier: null }; else delete ile.cases[k];
+}
+
 export function peutPoser(ile, x, y, type) {
-  if (ile.cases[cle(x, y)] || ile.travaux[cle(x, y)]) return false;
+  const dessous = ile.cases[cle(x, y)];
+  if (ile.travaux[cle(x, y)] || (dessous && (!estAllee(dessous.type) || DECORS[type]?.raccord))) return false;
   if (BATIMENTS[type]?.cote) return estCote(ile, x, y);
   return estTerre(ile, x, y) && terrainDe(ile, x, y) === (DECORS[type]?.sur || 'herbe');
 }
@@ -783,7 +801,7 @@ export function construire(e, n, x, y, type, etoiles, payerEtoiles, t) {
   if (!batisseursLibres(e)) return { ok: false, raison: 'batisseurs' };
   if (!peutPayer(e, etoiles, def.cout[0])) return { ok: false, raison: 'cout', manque: manque(e, etoiles, def.cout[0]) };
   if (!payer(e, def.cout[0], payerEtoiles)) return { ok: false, raison: 'cout' };
-  ile.cases[cle(x, y)] = { type, niveau: 0, chantier: { debut: t, fin: t + dureeChantier(type, 1, e), vers: 1 }, depuis: t };
+  poserSur(ile, cle(x, y), { type, niveau: 0, chantier: { debut: t, fin: t + dureeChantier(type, 1, e), vers: 1 }, depuis: t });
   return { ok: true };
 }
 
@@ -838,22 +856,15 @@ export function finir(e, n, x, y, payerEtoiles, t) {
 /** Peut-on déplacer ce qui est en `de` vers (x, y) ? (sa propre case compte comme libre) */
 export function peutDeplacer(ile, de, x, y) {
   const c = ile.cases[de];
-  if (!c) return false;
-  if (cle(x, y) === de) return true;
-  delete ile.cases[de];
-  const ok = peutPoser(ile, x, y, c.type);
-  ile.cases[de] = c;
-  return ok;
+  return Boolean(c) && (cle(x, y) === de || peutPoser(ile, x, y, c.type));
 }
 /** Beauté gagnée (ou perdue) si l'on déplace ce qui est en `de` vers (x, y) ; null si impossible. */
 export function apercuDeplacement(ile, de, x, y) {
   if (!peutDeplacer(ile, de, x, y)) return null;
   if (cle(x, y) === de) return 0;
   const avant = beauteIle(ile), c = ile.cases[de];
-  delete ile.cases[de];
-  ile.cases[cle(x, y)] = c;
-  const apres = beauteIle(ile);
-  delete ile.cases[cle(x, y)];
+  enlever(ile, de);
+  const apres = alEssai(ile, cle(x, y), { ...c, sous: alleeEn(ile, cle(x, y)) }, () => beauteIle(ile));
   ile.cases[de] = c;
   return apres - avant;
 }
@@ -863,8 +874,9 @@ export function deplacer(e, n, de, x, y) {
   if (!peutDeplacer(ile, de, x, y)) return { ok: false, raison: 'case' };
   const gain = apercuDeplacement(ile, de, x, y);
   if (cle(x, y) !== de) {
-    ile.cases[cle(x, y)] = ile.cases[de];
-    delete ile.cases[de];
+    const c = ile.cases[de];
+    enlever(ile, de);
+    poserSur(ile, cle(x, y), c);
   }
   return { ok: true, gain };
 }
@@ -990,7 +1002,7 @@ export function decorer(e, n, x, y, type, etoiles, payerEtoiles) {
   const avant = beauteIle(ile);
   if (!payer(e, def.cout, payerEtoiles)) return { ok: false, raison: 'cout' };
   if (estCadeau(type) && cadeauxEnReserve(e, type)) e.fetes.stock[type]--;
-  ile.cases[cle(x, y)] = { type, niveau: 1, chantier: null };
+  poserSur(ile, cle(x, y), { type, niveau: 1, chantier: null });
   return { ok: true, gain: beauteIle(ile) - avant };
 }
 
@@ -1008,7 +1020,7 @@ export function retirer(e, n, x, y) {
     for (let i = 0; i < niveauxPayes; i++) rendu = somme(rendu, BATIMENTS[c.type].cout[i]);
   }
   for (const r of RESSOURCES) e.ressources[r] += rendu[r] || 0;
-  delete ile.cases[k];
+  enlever(ile, k);
   return rendu; // les étoiles éventuelles (rendu.etoiles) sont à rendre par l'appelant
 }
 
@@ -1140,12 +1152,8 @@ export const coutCase = (ile) => {
   return { etoiles: 1 + Math.floor(n / 12), pierre: 2 + Math.floor(n / 8) };
 };
 
-/** Peut-on acheter cette case d'eau ? Il faut qu'elle touche la terre, qu'elle soit libre et pas trop loin. */
-export function peutAcheter(ile, x, y) {
-  if (!estCote(ile, x, y) || ile.cases[cle(x, y)]) return false;
-  const c = ile.centre || { x: (ile.ext.x0 + ile.ext.x1) / 2, y: (ile.ext.y0 + ile.ext.y1) / 2 };
-  return Math.abs(x - c.x) <= PORTEE_MAX.x && Math.abs(y - c.y) <= PORTEE_MAX.y;
-}
+/** Peut-on acheter cette case d'eau ? Il faut qu'elle touche la terre et qu'elle soit libre. Une île grandit autant qu'on veut (plan.js écarte ses voisines). */
+export const peutAcheter = (ile, x, y) => estCote(ile, x, y) && !ile.cases[cle(x, y)];
 
 /** Toutes les cases qu'on peut acheter autour d'une île. */
 export function casesAchetables(ile) {

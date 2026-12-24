@@ -80,27 +80,6 @@ export function graineDe(texte) {
   return () => { s = Math.imul(s ^ (s >>> 15), 2246822519) ^ Math.imul(s ^ (s >>> 13), 3266489917); s >>>= 0; return s / 4294967296; };
 }
 
-/**
- * Les ergots et encoches : pour chaque bord intérieur, +1 (l'ergot sort vers le bas / la droite) ou -1.
- * h[l][c] : entre la ligne l et l + 1, colonne c ; v[l][c] : entre la colonne c et c + 1, ligne l.
- */
-export function formes(colonnes, lignes, graine) {
-  const alea = graineDe(graine);
-  const h = Array.from({ length: lignes - 1 }, () => Array.from({ length: colonnes }, () => (alea() < 0.5 ? 1 : -1)));
-  const v = Array.from({ length: lignes }, () => Array.from({ length: colonnes - 1 }, () => (alea() < 0.5 ? 1 : -1)));
-  return { h, v };
-}
-
-/** Les quatre bords d'une pièce (haut, droite, bas, gauche) : 1 ergot, -1 encoche, 0 bord droit du cadre. */
-export function bordsPiece(f, colonnes, lignes, c, l) {
-  return {
-    haut: l === 0 ? 0 : -f.h[l - 1][c],
-    droite: c === colonnes - 1 ? 0 : f.v[l][c],
-    bas: l === lignes - 1 ? 0 : f.h[l][c],
-    gauche: c === 0 ? 0 : -f.v[l][c - 1],
-  };
-}
-
 /** La pièce est-elle assez près de sa place pour s'y aimanter ? (positions en cases) */
 export const aimantee = (x, y, cx, cy, tolerance = TOLERANCE) => Math.hypot(x - cx, y - cy) <= tolerance;
 

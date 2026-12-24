@@ -199,7 +199,7 @@ export function creerVie() {
     if (!suivants.some((a) => a.genre === 'bateau')) {
       COULOIRS.forEach((c, i) => suivants.push({ genre: 'bateau', modele: i === 0 ? 0 : 4, p: Math.random(), sens: 1, vitesse: hasard(0.35, 0.5), couloir: c, x: 0, y: 0 }));
     }
-    for (const a of suivants) { delete a.pris; if (a.genre === 'bateau') a.vapeur = a.modele !== 0 && ere(E) >= 4; }
+    for (const a of suivants) { delete a.pris; if (a.genre === 'bateau') { a.vapeur = a.modele !== 0 && ere(E) >= 4; majBateau(a, 0); } } // en mer tout de suite, même si les animations sont coupées
     entites = suivants;
   }
 

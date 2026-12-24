@@ -2,7 +2,7 @@
 // À chaque nouvelle version, « npm run nouvelle-version -- X.Y.Z » change VERSION (et la liste des fichiers) :
 // le navigateur voit que ce fichier a changé, télécharge la nouvelle version et efface l'ancienne.
 
-const VERSION = '3.17.1';
+const VERSION = '3.18.0';
 const CACHE = `salon-de-jeux-${VERSION}`;
 
 // FICHIERS-DEBUT (liste générée par scripts/nouvelle-version.mjs, vérifiée par les tests)
@@ -102,6 +102,7 @@ const FICHIERS = [
   'src/games/memory/memory.css',
   'src/games/memory/moteur.js',
   'src/games/puzzle/boutique.js',
+  'src/games/puzzle/decoupe.js',
   'src/games/puzzle/images.js',
   'src/games/puzzle/index.js',
   'src/games/puzzle/moteur.js',

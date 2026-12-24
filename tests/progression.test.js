@@ -1,10 +1,10 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { viderMemoire, ecrire, lire } from '../src/core/stockage.js';
-import { solde } from '../src/core/etoiles.js';
+import { solde, ajouterEtoiles } from '../src/core/etoiles.js';
 import { recompenser } from '../src/core/partie.js';
 import {
-  niveau, etoilesObtenues, etat, niveauCourant, statut, enregistrer, ouvrirDemain, vautLeJour, conditionDuJour, avancerAuPassage, themeDuJour, PAR_THEME, THEMES, JOURS_PREVUS,
+  niveau, etoilesObtenues, etat, niveauCourant, statut, enregistrer, ouvrirDemain, vautLeJour, conditionDuJour, avancerAuPassage, estPasse, passerLeJour, PRIX_PASSER, themeDuJour, PAR_THEME, THEMES, JOURS_PREVUS,
 } from '../src/progression/niveaux.js';
 import { missionsDuJour, jeuPrecis, signaler, liste, BONUS_COFFRE } from '../src/progression/missions.js';
 import '../src/progression/branchement.js';
@@ -243,4 +243,39 @@ test('la mission « un jour de l’Aventure » se fait aussi avec une partie lib
   const r = { jeu: 'sudoku', difficulte: 'facile', ...victoire(), etoiles: 2 };
   assert.ok(!signaler(r, jour).some((b) => /Aventure/.test(b.texte)), 'une partie ordinaire ne suffit pas');
   assert.ok(signaler({ ...r, defi: route.defi }, jour).some((b) => /Aventure/.test(b.texte)));
+});
+
+test('passer un jour trop difficile : cher, le suivant s’ouvre tout de suite, et on peut revenir le gagner', () => {
+  const jour = '2026-10-05';
+  ajouterEtoiles(PRIX_PASSER - 1, 'essai');
+  assert.equal(passerLeJour(jour), 0, 'il manque une étoile');
+  assert.equal(niveauCourant(), 1);
+  assert.equal(solde(), PRIX_PASSER - 1, 'rien n’est pris');
+
+  ajouterEtoiles(1, 'essai');
+  assert.equal(passerLeJour(jour), 1);
+  assert.equal(solde(), 0);
+  assert.deepEqual([niveauCourant(), statut(1, etat(jour)), statut(2, etat(jour)), estPasse(1)], [2, 'gagne', 'ouvert', true]);
+  assert.equal(etat().etoiles[1] || 0, 0, 'passé, pas gagné');
+
+  // revenir gagner le jour 1 : ses étoiles, sans fermer le jour 2 ni refaire marcher le personnage
+  const r = enregistrer(niveau(1), victoire(), jour);
+  assert.ok(r.etoilesGagnees > 0);
+  assert.equal(estPasse(1), false);
+  assert.equal(etat().derniere.nouveau, false);
+  assert.equal(statut(2, etat(jour)), 'ouvert');
+  assert.equal(niveauCourant(), 2);
+  // et le jour 2 gagné, le 3 attend demain comme d'habitude
+  enregistrer(niveau(2), victoire(), jour);
+  assert.equal(statut(3, etat(jour)), 'demain');
+  ajouterEtoiles(PRIX_PASSER, 'essai');
+  assert.equal(passerLeJour(jour), 0, 'un jour qui n’est pas ouvert ne se passe pas');
+});
+
+test('après deux défaites sur le jour en cours, l’écran rappelle qu’on peut le passer', () => {
+  const perdue = { gagne: false, details: {} };
+  assert.doesNotMatch(enregistrer(niveau(1), perdue).texte, /passer/);
+  assert.match(enregistrer(niveau(1), perdue).texte, /passer/);
+  enregistrer(niveau(1), victoire());
+  assert.doesNotMatch(enregistrer(niveau(2), perdue).texte, /passer/, 'le compte repart à chaque jour');
 });

@@ -6,7 +6,7 @@
 // rejouent à volonté, et rien ne se perd si l'on s'absente. Les autres jours sont fermés, même en mode développeur.
 import { lire, ecrire } from '../core/stockage.js';
 import { ajouterPieces } from '../core/pieces.js';
-import { etoilesPartie } from '../core/etoiles.js';
+import { etoilesPartie, depenserEtoiles } from '../core/etoiles.js';
 
 /** Un thème (un décor) tous les 10 jours. */
 export const PAR_THEME = 10;
@@ -176,14 +176,31 @@ export function etat(aujourdhui = jourDe()) {
 
 const sauver = (e) => ecrire(CLE, e);
 
-/** Le prochain jour jamais gagné. */
+/** Le prochain jour ni gagné, ni passé. */
 export function niveauCourant(e = etat()) {
   let n = 1;
-  while ((e.etoiles[n] || 0) > 0) n++;
+  while ((e.etoiles[n] || 0) > 0 || e.passes?.[n]) n++;
   return n;
 }
 
-/** 'gagne' (déjà réussi), 'ouvert' (à jouer maintenant), 'demain' (le suivant, il s'ouvre demain), 'verrouille'. */
+/** Passer un jour trop difficile : cher exprès (une bonne semaine de jeu, à quatre parties et trois missions par jour), pour que gagner reste le bon chemin. */
+export const PRIX_PASSER = 200;
+/** Un jour passé, qu'on n'est pas encore revenu gagner : ses étoiles et son cadeau l'attendent. */
+export const estPasse = (n, e = etat()) => Boolean(e.passes?.[n]) && !(e.etoiles[n] > 0);
+/**
+ * Passe le jour ouvert contre PRIX_PASSER étoiles. Rien n'a été gagné aujourd'hui : le jour suivant s'ouvre donc tout de suite.
+ * @returns {number} le jour passé, ou 0 (pas assez d'étoiles, ou rien à passer)
+ */
+export function passerLeJour(aujourdhui = jourDe()) {
+  const e = etat(aujourdhui), n = niveauCourant(e);
+  if (statut(n, e) !== 'ouvert' || !depenserEtoiles(PRIX_PASSER)) return 0;
+  e.passes = { ...e.passes, [n]: true };
+  e.derniere = { numero: n, avant: 0, apres: 0, nouveau: true };
+  sauver(e);
+  return n;
+}
+
+/** 'gagne' (déjà réussi, ou passé : voir estPasse), 'ouvert' (à jouer maintenant), 'demain' (le suivant, il s'ouvre demain), 'verrouille'. */
 export function statut(n, e = etat()) {
   const courant = niveauCourant(e);
   if (n < courant) return 'gagne';
@@ -208,22 +225,25 @@ export function enregistrer(def, resultat, aujourdhui = jourDe()) {
   const e = etat(aujourdhui);
   const avant = e.etoiles[def.numero] || 0;
   const obtenues = etoilesObtenues(def, resultat);
-  const nouveau = avant === 0 && obtenues > 0;
+  const nouveau = avant === 0 && obtenues > 0, passe = estPasse(def.numero, e);
   let enPlus = Math.max(0, obtenues - Math.max(avant, 1)); // ce que la route ajoute à une partie ordinaire
   let cadeau = 0;
   if (nouveau) {
-    e.gagneLe = aujourdhui;
+    if (!passe) e.gagneLe = aujourdhui; // revenir gagner un jour passé ne fait pas attendre le jour en cours
     cadeau = def.etoilesCadeau;
     enPlus += cadeau;
     if (def.pieces) ajouterPieces(def.pieces, 'aventure');
   }
   if (obtenues > avant) e.etoiles[def.numero] = obtenues;
-  e.derniere = nouveau || obtenues > avant ? { numero: def.numero, avant, apres: obtenues, nouveau } : null;
+  e.derniere = nouveau || obtenues > avant ? { numero: def.numero, avant, apres: obtenues, nouveau: nouveau && !passe } : null;
+  // deux défaites sur le jour en cours : on rappelle qu'il y a une sortie
+  const defaites = !resultat.gagne && avant === 0 && !passe ? (e.defaites?.n === def.numero ? e.defaites.fois : 0) + 1 : 0;
+  if (defaites) e.defaites = { n: def.numero, fois: defaites };
   sauver(e);
   let titre, texte;
   if (!resultat.gagne) {
     titre = 'Pas cette fois';
-    texte = 'Ce n’est que partie remise : réessayez quand vous voulez.';
+    texte = defaites > 1 ? 'Ce jour est coriace ! Les indices aident beaucoup. Et sur la route, on peut aussi le passer.' : 'Ce n’est que partie remise : réessayez quand vous voulez.';
   } else {
     titre = obtenues === 3 ? 'Parfait !' : `Jour ${def.numero} réussi !`;
     const manquants = def.bonus.filter((b) => !b.reussi(resultat.details || {})).map((b) => b.texte.toLowerCase());

@@ -133,6 +133,7 @@ html.rt-ouverte, html.rt-ouverte body { overflow: hidden; overscroll-behavior: n
 .rt-entete { display: flex; align-items: center; gap: 14px; }
 .rt-entete > svg { width: 64px; height: 64px; flex: none; }
 .rt-theme, .rt-note { color: var(--muted); }
+.rt-passer { display: block; width: 100%; min-height: 48px; margin-top: 6px; border: 0; background: none; color: var(--muted); font: inherit; font-size: .98rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .rt-objectif { font-size: 1.15rem; font-weight: 700; }
 .rt-ferme { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; }
 .rt-ferme i { width: 34px; height: 34px; color: var(--muted); }

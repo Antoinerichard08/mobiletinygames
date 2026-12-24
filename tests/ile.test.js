@@ -4,7 +4,7 @@ import {
   ILES, BATIMENTS, DECORS, MINUTE, PLAFOND_PAR_NIVEAU, etatVide, migrer, cle, coord, estTerre, estCote, terrainDe,
   peutPoser, construire, ameliorer, accelerer, prixAcceleration, actualiser, decorer, retirer, produit, stock,
   ramasser, recoltePrete, recoltesPretes, periode, plafond, toutRamasser, amenager, peutAmenager, acheterCase, coutCase, casesAchetables, peutAcheter, nbTerres, beauteIle, beauteTotale,
-  PORTEE_MAX, formeOrganique,
+  formeOrganique, deplacer, peutDeplacer, alleeEn, apercuDeplacement,
   ilesOuvertes, estDebloque, apercu, habitants, manque, pointsCase, voisinsDe,
 } from '../src/ile/regles.js';
 
@@ -228,20 +228,21 @@ test('agrandir l’île case par case : une case d’eau au bord devient de l’
   assert.equal(peutAcheter(ile, x, y), false, 'déjà de la terre');
 });
 
-test('l’île grandit jusqu’à 10 × 8 cases au plus, et jamais par-dessus un port', () => {
+test('l’île grandit autant qu’on veut, de plus en plus cher, et jamais par-dessus un port', () => {
   const e = etatVide();
   const ile = e.iles[0];
   const [px, py] = caseCote(ile);
   ile.cases[cle(px, py)] = { type: 'port', niveau: 1, chantier: null };
   assert.equal(peutAcheter(ile, px, py), false, 'le port reste sur l’eau');
   e.ressources.pierre = 1e6;
-  for (let tour = 0; tour < 200 && casesAchetables(ile).length; tour++) {
-    const [x, y] = coord(casesAchetables(ile)[0]);
+  const depart = nbTerres(ile), prix = coutCase(ile).etoiles;
+  for (let tour = 0; tour < 400; tour++) {
+    const libres = casesAchetables(ile), [x, y] = coord(libres[(tour * 7) % libres.length]);
     assert.equal(acheterCase(e, 0, x, y, 1e6, () => true).ok, true);
   }
-  assert.ok(ile.ext.x1 - ile.ext.x0 + 1 <= PORTEE_MAX.x * 2 + 1);
-  assert.ok(ile.ext.y1 - ile.ext.y0 + 1 <= PORTEE_MAX.y * 2 + 1);
-  assert.ok(nbTerres(ile) > 60, 'on peut beaucoup agrandir');
+  assert.equal(nbTerres(ile), depart + 400);
+  assert.ok(casesAchetables(ile).length > 20, 'il reste toujours de la mer à gagner');
+  assert.ok(coutCase(ile).etoiles > prix * 10, 'le prix suit la taille');
   assert.equal(ile.cases[cle(px, py)].type, 'port');
 });
 
@@ -363,4 +364,51 @@ test('la première récolte est offerte une seule fois par sorte de bâtiment', 
   delete ancienne.premieres;
   ancienne.iles[0].cases[k] = { type: 'champ', niveau: 2, depuis: T0 };
   assert.deepEqual(migrer(ancienne, T0).premieres, ['champ'], 'une île déjà commencée ne le reçoit pas');
+});
+
+test('bâtir sur un chemin : il reste dessous, relié, et reparaît quand on déplace ou retire', () => {
+  const e = etatVide(), ile = e.iles[0], payer = bourse(1e6);
+  for (const r of ['bois', 'pierre', 'ble']) e.ressources[r] = 1e5;
+  ile.terrain = {}; // toute l'île en herbe : trois cases à la suite, et une quatrième ailleurs
+  const [x, y] = caseHerbe(e, (a, b) => [1, 2].every((d) => terrainDe(ile, a + d, b) === 'herbe' && !ile.cases[cle(a + d, b)]));
+  for (const d of [0, 1, 2]) assert.equal(decorer(e, 0, x + d, y, 'chemin', 1e6, payer).ok, true);
+  const milieu = cle(x + 1, y), libre = caseHerbe(e, (a, b) => b !== y), relies = () => [0, 1, 2].filter((d) => alleeEn(ile, cle(x + d, y)) === 'chemin').length;
+  const avant = beauteIle(ile);
+
+  // l'aperçu ne change rien, et annonce la bonne beauté
+  const annonce = apercu(ile, x + 1, y, 'hameau');
+  assert.deepEqual([ile.cases[milieu].type, beauteIle(ile)], ['chemin', avant]);
+  assert.equal(construire(e, 0, x + 1, y, 'hameau', 1e6, payer, T0).ok, true);
+  assert.deepEqual([ile.cases[milieu].type, ile.cases[milieu].sous, relies()], ['hameau', 'chemin', 3]);
+  actualiser(e, T0 + 60 * MINUTE);
+  assert.equal(beauteIle(ile) - avant, annonce);
+  assert.equal(annonce, apercu(ile, ...libre, 'hameau'), 'couvrir un chemin ne coûte pas de beauté');
+
+  // un chemin ne se pose pas sur une maison, ni un bâtiment sur un autre
+  assert.equal(peutPoser(ile, x + 1, y, 'chemin'), false);
+  assert.equal(peutPoser(ile, x + 1, y, 'banc'), false);
+  assert.equal(peutPoser(ile, x, y, 'paves'), false, 'ni un chemin sur un chemin');
+  assert.equal(peutPoser(ile, x, y, 'haie'), false, 'ni une haie en travers');
+
+  // déplacer de chemin en chemin, puis dans l'herbe : le chemin est toujours là
+  assert.equal(peutDeplacer(ile, milieu, x, y), true);
+  const prevu = apercuDeplacement(ile, milieu, ...libre), b0 = beauteIle(ile);
+  assert.deepEqual([ile.cases[milieu].type, ile.cases[milieu].sous], ['hameau', 'chemin'], 'l’aperçu remet tout en place');
+  assert.equal(deplacer(e, 0, milieu, x, y).ok, true);
+  assert.deepEqual([ile.cases[milieu].type, ile.cases[cle(x, y)].sous, relies()], ['chemin', 'chemin', 3]);
+  assert.equal(deplacer(e, 0, cle(x, y), x + 1, y).ok, true);
+  assert.equal(deplacer(e, 0, milieu, ...libre).ok, true);
+  assert.equal(beauteIle(ile) - b0, prevu);
+  assert.equal(ile.cases[cle(...libre)].sous, undefined, 'plus rien dessous, dans l’herbe');
+  assert.equal(relies(), 3);
+  assert.equal(beauteIle(ile), beauteIle(migrer(JSON.parse(JSON.stringify(e)), T0).iles[0]), 'et la sauvegarde le garde');
+
+  // retirer une décoration posée dessus : le chemin reparaît, et n'est pas remboursé
+  assert.equal(decorer(e, 0, x, y, 'fleurs', 1e6, payer).ok, true);
+  const bois = e.ressources.bois;
+  const rendu = retirer(e, 0, x, y);
+  assert.deepEqual(ile.cases[cle(x, y)], { type: 'chemin', niveau: 1, chantier: null });
+  assert.equal(e.ressources.bois - bois, rendu.bois || 0);
+  assert.equal(retirer(e, 0, x, y).bois, DECORS.chemin.cout.bois, 'lui se retire ensuite, comme avant');
+  assert.equal(ile.cases[cle(x, y)], undefined);
 });

@@ -16,8 +16,9 @@ import { son, vibrer } from '../../core/ambiance.js';
 import { laisserArriver } from '../../core/doigt.js';
 import { sprite, S } from '../../core/tuiles.js';
 import {
-  TAILLES, NOMS_TAILLES, etatNeuf, investir, terminer, pret, manquantes, grille, formes, bordsPiece, aimantee, melangees,
+  TAILLES, NOMS_TAILLES, etatNeuf, investir, terminer, pret, manquantes, grille, aimantee, melangees,
 } from './moteur.js';
+import { formes, bordsPiece, tracer } from './decoupe.js';
 import { chargerCatalogue, obtenirImage, imageGardee, quandVisible } from './images.js';
 import { ouvrirBoutique } from './boutique.js';
 import { boutiqueDemandee, peutAcheter } from '../../progression/boutique.js';
@@ -187,28 +188,6 @@ function placer(i, combien) {
 
 // ---------- 2. L'assemblage ----------
 
-/** Dessine le contour d'une pièce (ergots et encoches) ; le chemin commence en haut à gauche, dans le sens des aiguilles. */
-function chemin(ctx, x, y, l, h, b) {
-  const cote = (ax, ay, bx, by, s) => {
-    if (!s) { ctx.lineTo(bx, by); return; }
-    const dx = bx - ax, dy = by - ay, nx = dy, ny = -dx; // la normale vers l'extérieur
-    const P = (t, k) => [ax + dx * t + nx * k * s, ay + dy * t + ny * k * s];
-    ctx.lineTo(...P(0.34, 0));
-    ctx.bezierCurveTo(...P(0.40, 0), ...P(0.43, 0.06), ...P(0.39, 0.12));
-    ctx.bezierCurveTo(...P(0.33, 0.22), ...P(0.43, 0.27), ...P(0.5, 0.27));
-    ctx.bezierCurveTo(...P(0.57, 0.27), ...P(0.67, 0.22), ...P(0.61, 0.12));
-    ctx.bezierCurveTo(...P(0.57, 0.06), ...P(0.60, 0), ...P(0.66, 0));
-    ctx.lineTo(bx, by);
-  };
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  cote(x, y, x + l, y, b.haut);
-  cote(x + l, y, x + l, y + h, b.droite);
-  cote(x + l, y + h, x, y + h, b.bas);
-  cote(x, y + h, x, y, b.gauche);
-  ctx.closePath();
-}
-
 async function ouvrirAssemblage(i) {
   const e = etat.emplacements[i], t = tableau(e.id);
   dire('');
@@ -225,7 +204,7 @@ async function ouvrirAssemblage(i) {
   if (racine !== ecran || vue !== 'accueil') return;
   const n = TAILLES[e.taille], { colonnes, lignes } = grille(n, image.naturalWidth / image.naturalHeight);
   etat.assemblages[e.id] ||= { places: [] };
-  assemblage = { i, e, t, image, n, colonnes, lignes, f: formes(colonnes, lignes, e.id), ordre: melangees(n, e.id), places: etat.assemblages[e.id].places, choisie: null };
+  assemblage = { i, e, t, image, n, colonnes, lignes, f: formes(colonnes, lignes, e.id, (image.naturalWidth / colonnes) / (image.naturalHeight / lignes)), ordre: melangees(n, e.id), places: etat.assemblages[e.id].places, choisie: null };
   vue = 'assemblage';
   dessinerAssemblage();
 }
@@ -262,7 +241,7 @@ function creerPiece(k, M) {
   toile.height = Math.round(H * dpr);
   const g = toile.getContext('2d');
   g.scale(dpr, dpr);
-  chemin(g, M.m, M.m, M.cw, M.ch, b);
+  tracer(g, M.m, M.m, M.cw, M.ch, b);
   g.save();
   g.clip();
   g.drawImage(a.image, M.m - c * M.cw, M.m - l * M.ch, M.l, M.h);
@@ -299,7 +278,7 @@ function dessinerAssemblage() {
   const M = mesures($('.pz-zone', racine), paysage);
   a.M = M;
   Object.assign($('.pz-plateau', racine).style, { width: `${M.l}px`, height: `${M.h}px` });
-  // le cadre : la forme de chaque pièce, en pointillés clairs (pour voir où vont les ergots, pas l'image)
+  // le cadre : la forme de chaque pièce, d'un trait clair (pour voir où vont les languettes, pas l'image)
   const fond = $('.pz-fond', racine), dpr = Math.min(2, window.devicePixelRatio || 1);
   fond.width = Math.round(M.l * dpr);
   fond.height = Math.round(M.h * dpr);
@@ -307,12 +286,11 @@ function dessinerAssemblage() {
   fond.style.height = `${M.h}px`;
   const g = fond.getContext('2d');
   g.scale(dpr, dpr);
-  g.setLineDash([5, 4]);
   g.lineWidth = 1.5;
-  g.strokeStyle = 'rgba(120, 95, 60, .45)';
+  g.strokeStyle = '#c9b48f'; // opaque : chaque bord est tracé deux fois, une par pièce
   for (let k = 0; k < a.n; k++) {
     const c = k % a.colonnes, l = Math.floor(k / a.colonnes);
-    chemin(g, c * M.cw, l * M.ch, M.cw, M.ch, bordsPiece(a.f, a.colonnes, a.lignes, c, l));
+    tracer(g, c * M.cw, l * M.ch, M.cw, M.ch, bordsPiece(a.f, a.colonnes, a.lignes, c, l));
     g.stroke();
   }
   const plateau = $('.pz-plateau', racine), reserve = $('.pz-reserve', racine);

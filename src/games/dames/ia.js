@@ -7,11 +7,18 @@
 import { coupsPermis, jouerCoup } from './moteur.js';
 import { melanger } from '../../core/outils.js';
 
+/**
+ * profondeur : coups calculés d'avance ; hasard : part de coups joués sans réfléchir ; bruit : à quel point il se trompe
+ * en jugeant une position (un pion vaut 100). Réglé en faisant jouer des adversaires simulés (voir README, « Dames »).
+ */
 export const NIVEAUX_IA = {
-  facile: { profondeur8: 2, profondeur10: 2, hasard: 0.3 },
-  moyen: { profondeur8: 4, profondeur10: 3, hasard: 0 },
-  difficile: { profondeur8: 10, profondeur10: 7, hasard: 0 },
+  facile: { profondeur8: 1, profondeur10: 1, hasard: 0.4, bruit: 60 },
+  moyen: { profondeur8: 2, profondeur10: 2, hasard: 0.14, bruit: 60 },
+  difficile: { profondeur8: 3, profondeur10: 3, hasard: 0.05, bruit: 50 },
+  conseil: { profondeur8: 8, profondeur10: 6, hasard: 0, bruit: 0 }, // celui qui donne les indices : bien plus fort que l'adversaire
 };
+/** Réflexion la plus longue, en millisecondes. Un indice s'attend le doigt levé : une seconde suffit (même écourté, il fait gagner). */
+export const TEMPS_MAX = 1000;
 export const NOMS_NIVEAUX = { facile: 'Facile', moyen: 'Moyen', difficile: 'Difficile' };
 
 const DEFAITE = 100000;
@@ -165,6 +172,8 @@ export function choisirCoup(b, camp, N, { niveau = 'moyen', limiteNoeuds, tempsM
   const reglage = NIVEAUX_IA[niveau] || NIVEAUX_IA.moyen;
   if (reglage.hasard && alea() < reglage.hasard) return coups[Math.floor(alea() * coups.length)];
   const profondeurMax = N === 10 ? reglage.profondeur10 : reglage.profondeur8;
+  // un joueur ordinaire juge à peu près : chaque coup lui paraît un peu meilleur ou moins bon qu'il n'est
+  const avis = new Map(coups.map((m) => [m, reglage.bruit ? (alea() * 2 - 1) * reglage.bruit : 0]));
   const ctx = {
     N,
     noeuds: 0,
@@ -180,7 +189,7 @@ export function choisirCoup(b, camp, N, { niveau = 'moyen', limiteNoeuds, tempsM
   for (let p = 1; p <= profondeurMax; p++) {
     let meilleurCoup = null, meilleurScore = -Infinity, alpha = -Infinity;
     for (const m of ordre) {
-      const score = -chercher(jouerCoup(b, m, N), -camp, p - 1, -Infinity, -alpha, ctx, 1);
+      const score = avis.get(m) - chercher(jouerCoup(b, m, N), -camp, p - 1, -Infinity, avis.get(m) - alpha, ctx, 1);
       if (ctx.interrompu) break;
       if (score > meilleurScore) { meilleurScore = score; meilleurCoup = m; }
       if (score > alpha) alpha = score;

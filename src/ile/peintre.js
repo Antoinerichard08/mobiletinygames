@@ -2,7 +2,7 @@
 // (herbe, prairies, étangs, chemins, côte) peint une fois pour toutes sur une toile à part.
 // Utilisé par le monde (monde.js) et par la miniature de l'accueil (index.js).
 import { T, S, BATIS } from '../core/tuiles.js';
-import { BATIMENTS, DECORS, cle, coord, terrainDe, estTerre } from './regles.js';
+import { BATIMENTS, DECORS, cle, coord, terrainDe, estTerre, alleeEn } from './regles.js';
 import { pavage, masqueVoisins, tuileVoisins } from './raccords.js';
 import { creerCotes, masqueCote } from './cote.js';
 import { SAISONS, FEUILLAGE } from './saisons.js';
@@ -172,7 +172,7 @@ export function signatureSol(ile, sauf = null) {
   let s = `${ile.ext.x0},${ile.ext.y0},${ile.ext.x1},${ile.ext.y1}|${Object.keys(ile.terre).length}|`;
   for (const k in ile.terrain) s += `${k}${ile.terrain[k][0]}${ile.terrain[k][1]};`;
   s += '|';
-  for (const k in ile.cases) if (k !== sauf) s += `${k}${DECORS[ile.cases[k].type]?.raccord === 'sol' ? ile.cases[k].type : ''};`;
+  for (const k in ile.cases) if (k !== sauf || ile.cases[k].sous) s += `${k}${k === sauf ? ile.cases[k].sous : alleeEn(ile, k) || ''}${ile.cases[k].sous && k !== sauf ? '+' : ''};`;
   return s;
 }
 
@@ -226,11 +226,11 @@ export function peindreSol(ile, tenue, graine = 0, sauf = null) {
   // l'eau douce, puis les chemins (ils passent sous les bâtiments qu'ils desservent)
   paver(g, 'eau', (x, y) => terre(x, y) && terrainDe(ile, x, y) === 'etang');
   for (const type of ['chemin', 'paves']) {
-    const est = (x, y) => cas(x, y)?.type === type;
+    const est = (x, y) => (cle(x, y) === sauf ? ile.cases[sauf]?.sous : alleeEn(ile, cle(x, y))) === type; // même sous un bâtiment
     paver(g, type, est);
     for (const k of Object.keys(ile.cases)) {
       const [x, y] = coord(k), c = cas(x, y);
-      if (!c || !BATIMENTS[c.type] || !est(x, y + 1) || !terre(x, y)) continue;
+      if (!c || !BATIMENTS[c.type] || c.sous === type || !est(x, y + 1) || !terre(x, y)) continue;
       const [bord, fond] = type === 'chemin' ? ['#a88353', '#c4a06a'] : ['#8d8677', '#cfc6b4'];
       g.fillStyle = bord; g.fillRect(px(x) + 4, py(y) + 10, 8, 10);
       g.fillStyle = fond; g.fillRect(px(x) + 5, py(y) + 10, 6, 11);

@@ -9,7 +9,7 @@ import { revenir } from '../../core/navigation.js';
 import { creerTravailleur } from '../../core/travail.js';
 import { animer, attendre, secouer, pop, mouvementReduit, COURBE_DOUCE } from '../../core/mouvement.js';
 import { BLANC, ROUGE, plateauInitial, coupsPermis, jouerCoup, compter } from './moteur.js';
-import { NOMS_NIVEAUX, choisirCoup } from './ia.js';
+import { NOMS_NIVEAUX, TEMPS_MAX, choisirCoup } from './ia.js';
 import { damier } from './bois.js';
 import { ICONES } from '../../core/icones.js';
 import { son, vibrer } from '../../core/ambiance.js';
@@ -26,7 +26,7 @@ const SEGMENT_ORDI = 400;
 
 const cerveau = creerTravailleur(
   new URL('./ia-worker.js', import.meta.url),
-  ({ plateau, camp, N, niveau }) => ({ coup: choisirCoup(plateau, camp, N, { niveau, tempsMax: 2500 }) }),
+  ({ plateau, camp, N, niveau }) => ({ coup: choisirCoup(plateau, camp, N, { niveau, tempsMax: TEMPS_MAX }) }),
 );
 
 let D = null; // état sauvegardé
@@ -546,7 +546,7 @@ async function montrerIndice() {
   chemin = [];
   const monJeton = jeton;
   dessiner('Je cherche un bon coup…');
-  const { coup } = await cerveau.calculer({ plateau: D.plateau, camp: BLANC, N: D.n, niveau: 'moyen' });
+  const { coup } = await cerveau.calculer({ plateau: D.plateau, camp: BLANC, N: D.n, niveau: 'conseil' });
   if (monJeton !== jeton || !racine || D.tour !== BLANC || !coup) return;
   conseil = coup;
   son.indice();

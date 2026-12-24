@@ -20,11 +20,11 @@ import { JEUX } from '../registre.js';
 import {
   ILES, BATIMENTS, DECORS, AMENAGEMENTS, ORDRE_BATIMENTS, ORDRE_DECORS, CHEMINS, FAMILLES, seSuivent, rayonDe, RESSOURCES, NOMS_RESSOURCES,
   MINUTE, migrer, cle, coord, estTerre, estCote, terrainDe, construire, ameliorer, decorer, retirer, produit, stock,
-  plafond, periode, recoltePrete, recoltesPretes, ramasser, toutRamasser, peutAmenager, amenager, acheterCase, coutCase, casesAchetables, peutAcheter, actualiser, beauteTotale,
+  plafond, periode, recoltePrete, recoltesPretes, ramasser, toutRamasser, peutAmenager, amenager, acheterCase, coutCase, peutAcheter, actualiser, beauteTotale,
   ilesOuvertes, estDebloque, apercu, habitants, peutPayer, manque, niveauMax, pointsCase, ouvrirTout, batisseurs,
   batisseursLibres, chantiers, prixBatisseur, engagerBatisseur, prixFinir, finir, peutDeplacer, apercuDeplacement,
   deplacer, ramasserTresor, paliers, progressionIle, dureeChantier, voisinsDe, dejaConstruit, quantite,
-  estCadeau, peutPoser, DECORS_NIVEAU, niveauIle, verrouNiveau, teindre, teinteOuverte, TEINTES, TEINTABLES, troquer, trocMax, tauxTroc, cadeauNiveau, cadeauxEnReserve, chapitre, toutEstOuvert, trouver, prixAcceleration, MODERNISABLES,
+  estCadeau, peutPoser, alleeEn, DECORS_NIVEAU, niveauIle, verrouNiveau, teindre, teinteOuverte, TEINTES, TEINTABLES, troquer, trocMax, tauxTroc, cadeauNiveau, cadeauxEnReserve, chapitre, toutEstOuvert, trouver, prixAcceleration, MODERNISABLES,
 } from './regles.js';
 import { ERES, NB_ERES, DECOUVERTES, DECOUVERTE_DE, decouvertesDe, restantes, connait, ere, nbConnues, empechement, chercher, actualiserScience } from './science.js';
 import { conseil } from './conseil.js';
@@ -42,7 +42,7 @@ import { attentes, etiquettes } from './attentes.js';
 import { feteDe, essayerFete } from './fetes.js';
 import { SAISONS, saisonDe, saisonDuJour, nuit } from './saisons.js';
 import { camera, versEcran, versMonde, borner, zoomAutour, zoomPourVoir, centrePourVoir, entre } from './camera.js';
-import { rectIle, rectMonde, caseSous, ileProche, centreCase, surRocher, ROCHER } from './plan.js';
+import { rectIle, rectMonde, caseSous, ileProche, centreCase, surRocher, disposer, origine, ROCHER } from './plan.js';
 import { creerRendu } from './monde.js';
 import { imageCase, imageType, morceaux, chargerPlanches, peindreSol, MARGE } from './peintre.js';
 import { creerVie, FLEURIS } from './vie.js';
@@ -101,6 +101,7 @@ function charger() {
   if (!modeDev()) essayerFete(E, null); // une fête à l'essai s'arrête avec le mode développeur
   ouvrirTout(modeDev());
   remplirSiDev();
+  disposer(E);
 }
 /** Mode développeur : ressources illimitées (on remplit le grenier à chaque action). */
 function remplirSiDev() {
@@ -231,7 +232,7 @@ function limitesZoom() {
 function cameraPourIle(n, marge = 0.2, cadre = CADRE) {
   const r = rectIle(E.iles[n], n);
   const b = { x0: r.x0 - marge, y0: r.y0 - marge, x1: r.x1 + marge, y1: r.y1 + marge };
-  const z = Math.min(96, zoomPourVoir(cam, b, cadre));
+  const z = Math.max(limitesZoom().min, Math.min(96, zoomPourVoir(cam, b, cadre))); // une île immense ne tient pas toujours à l'écran : on en voit le milieu
   return { ...cam, z, ...centrePourVoir(cam, b, z, cadre) };
 }
 function volerVers(cible, ms = 650) {
@@ -790,7 +791,7 @@ function montrerPapillon() {
 function decorerPres(type, bat) {
   for (let n = 0; n < ouvertes(); n++) for (const [k, c] of Object.entries(E.iles[n].cases)) {
     if (c.type !== bat) continue;
-    const place = voisinsDe(...coord(k)).find(([x, y]) => peutPoser(E.iles[n], x, y, type));
+    const places = voisinsDe(...coord(k)).filter(([x, y]) => peutPoser(E.iles[n], x, y, type)), place = places.find((p) => !E.iles[n].cases[cle(...p)]) || places[0];
     if (place) return commencerPose('decorer', type, { n, cle: cle(...place) });
   }
   return ouvrirBoutique({ onglet: rayonDe(type), montrer: type });
@@ -947,7 +948,7 @@ function gainsDeplacement(n, de) {
 }
 /** Chemins, haies, rails… : la case qui prolonge ce qui est déjà posé, bout à bout, plutôt que des morceaux épars. */
 function prolonge(ile, k, type) {
-  const genre = DECORS[type]?.raccord, [x, y] = coord(k), lie = ([a, b]) => DECORS[ile.cases[cle(a, b)]?.type]?.raccord === genre;
+  const genre = DECORS[type]?.raccord, [x, y] = coord(k), lie = ([a, b]) => DECORS[ile.cases[cle(a, b)]?.type]?.raccord === genre || (genre === 'sol' && Boolean(alleeEn(ile, cle(a, b))));
   if (!genre) return 0;
   const liens = voisinsDe(x, y).filter(lie);
   if (liens.length !== 1) return liens.length ? 4 : 0;
@@ -961,7 +962,7 @@ function meilleureDe(n, gains, preferee = null, type = null) {
   let mieux = null, score = -Infinity;
   for (const [k, g] of gains) {
     const c = centreCase(ile, n, ...coord(k));
-    const s = (g + prolonge(ile, k, type)) * 10 - Math.hypot(c.x - centre.x, c.y - centre.y);
+    const s = (g + prolonge(ile, k, type)) * 10 - Math.hypot(c.x - centre.x, c.y - centre.y) - (ile.cases[k] ? 200 : 0); // sur un chemin : possible, mais jamais proposé d'abord
     if (s > score) { score = s; mieux = k; }
   }
   return mieux;
@@ -1126,9 +1127,7 @@ async function confirmerPose() {
 
 function bandeauAgrandir() {
   const ile = E.iles[ui.agrandir];
-  $('#ile-bandeau', scene).innerHTML = casesAchetables(ile).length
-    ? `<b>Agrandir l’île</b><span>touchez une case marquée <b class="plus">+</b></span><span class="bandeau-prix">la case : ${coutHtml(coutCase(ile), 18)}</span>`
-    : '<b>Agrandir l’île</b><span>elle est déjà au plus grand</span>';
+  $('#ile-bandeau', scene).innerHTML = `<b>Agrandir l’île</b><span>touchez une case marquée <b class="plus">+</b></span><span class="bandeau-prix">la case : ${coutHtml(coutCase(ile), 18)}</span>`;
 }
 function commencerAgrandir() {
   fermerGuide();
@@ -1181,13 +1180,17 @@ async function acheter() {
   const n = ui.agrandir, k = ui.agrandirChoix;
   if (n === null || !k) return;
   const ile = E.iles[n], [x, y] = coord(k), cout = coutCase(ile);
-  const avant = deblocages();
+  const avant = deblocages(), place = origine(ile, n);
   const r = acheterCase(E, n, x, y, solde(), payerEtoiles);
   if (!r.ok) {
     return dire(r.manque
       ? `Il manque ${texteManque(r.manque)}. ${r.manque.etoiles ? 'Jouez une partie pour gagner des étoiles.' : 'Cassez des rochers ou ramassez des cailloux pour la pierre.'}`
       : 'Cette case ne peut pas être achetée.');
   }
+  // si l'archipel s'écarte pour lui faire de la place, on suit l'île : rien ne bouge sous le doigt
+  disposer(E);
+  const ici = origine(ile, n);
+  cam = { ...cam, x: cam.x + ici.ox - place.ox, y: cam.y + ici.oy - place.oy };
   sauver();
   son.eau();
   son.poser();
@@ -1414,7 +1417,7 @@ async function fenetreBatisseurs(occupes = false) {
   }
 }
 
-const combienSurLIle = (type) => E.iles.reduce((s, ile) => s + Object.values(ile.cases).filter((c) => c.type === type).length, 0);
+const combienSurLIle = (type) => E.iles.reduce((s, ile) => s + Object.values(ile.cases).filter((c) => c.type === type || c.sous === type).length, 0);
 /** Une petite case de la boutique (chemins et décorations) : l'image, le nom, la beauté, le prix. */
 function article(type) {
   const def = DECORS[type], ouvert = estDebloque(E, type), nb = combienSurLIle(type), reste = cadeauxEnReserve(E, type);
@@ -1475,7 +1478,7 @@ function rayonIle() {
   const menu = (id, image, nom, desc, cout = '') => carteBoutique({ attributs: `data-special="${id}"`, classe: 'menu', image, nom, desc, prix: cout });
   return menu('journee', sprite(S.habitant(4, 0), 64), 'Ma journée', 'Le temps qu’il fait, les services des voisins, la pêche et le potager.')
     + menu('musee', sprite(S.nature.paonjour, 64), 'Mes collections', 'Poissons, papillons, fleurs… et vos tableaux du Puzzle.')
-    + menu('agrandir', ICONE.agrandir, 'Agrandir l’île', 'Choisissez les cases d’eau qui deviennent de la terre, une à une.', `${coutHtml(coutCase(ile), 20)}<small>la case</small>`)
+    + menu('agrandir', ICONE.agrandir, 'Agrandir l’île', 'Choisissez les cases d’eau qui deviennent de la terre, une à une, autant que vous voulez.', `${coutHtml(coutCase(ile), 20)}<small>la case</small>`)
     + menu('batisseurs', sprite(S.habitant(3, 3), 64), 'Bâtisseurs', `${batisseurs(E)} au travail. Chacun mène un chantier à la fois.`, prix !== null ? `${coutHtml({ etoiles: prix }, 20)}<small>le suivant</small>` : '<b>Au complet</b>')
     + menu('progression', `<span class="or">${ICONE.etoile}</span>`, 'Ce qui vous attend', 'Tout ce que la beauté de l’île va débloquer.')
     + menu('troc', tuile(T.bateaux[0], 64), 'Troc des bateaux', 'Échangez ce que vous avez en trop contre ce qui vous manque.')
@@ -2195,7 +2198,7 @@ export function apercuIle() {
   actualiser(etat, t); // une copie : rien n'est enregistré
   const ile = etat.iles[0], { x0, y0, x1, y1 } = ile.ext;
   const L = x1 - x0 + 3, H = y1 - y0 + 3;
-  const taille = Math.max(10, Math.min(18, Math.floor(150 / L)));
+  const taille = Math.max(2, Math.min(18, Math.floor(150 / L), Math.floor(170 / H)));
   const miniature = `<canvas class="miniature" width="${L * 16}" height="${H * 16}" style="width:${L * taille}px;height:${H * taille}px" aria-hidden="true"></canvas>`;
   /** Dessine la miniature dans son canvas (les tuiles une à une, sans bavure entre elles). */
   function peindre(toileMini) {

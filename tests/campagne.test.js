@@ -6,7 +6,7 @@ import { aleaGraine } from '../src/core/outils.js';
 import {
   BATIMENTS, DECORS, MINUTE, RESSOURCES, etatVide, migrer, actualiser, toutRamasser, construire, ameliorer, decorer, amenager,
   acheterCase, casesAchetables, coord, cle, estTerre, terrainDe, peutPoser, ilesOuvertes, estDebloque, verrouNiveau, batisseursLibres, beauteTotale,
-  dejaConstruit, avancerChantiers, cadeauNiveau, engagerBatisseur, prixBatisseur, niveauMax, apercu, produit, voisinsDe, troquer, trocMax, trouver,
+  dejaConstruit, avancerChantiers, cadeauNiveau, engagerBatisseur, prixBatisseur, niveauMax, apercu, alEssai, produit, voisinsDe, troquer, trocMax, trouver,
 } from '../src/ile/regles.js';
 import {
   CHAPITRES, NB_CHAPITRES, buts, pret, finie, terminerChapitre, noterPartie, noterPuzzle, donner, etapePhare, nouveautes, texteBut, nommer,
@@ -30,7 +30,8 @@ export function simuler({ joursParSemaine = 6, parties = 4, visites = 2, chance 
     for (const [ile, n] of ouvertes()) for (let y = ile.ext.y0 - 1; y <= ile.ext.y1 + 1; y++) for (let x = ile.ext.x0 - 1; x <= ile.ext.x1 + 1; x++) {
       if (!peutPoser(ile, x, y, type)) continue;
       let g = apercu(ile, x, y, type);
-      if (BATIMENTS[type]?.prod?.besoin) { ile.cases[cle(x, y)] = { type, niveau: 1 }; if (!produit(ile, x, y)) g -= 50; delete ile.cases[cle(x, y)]; }
+      if (BATIMENTS[type]?.prod?.besoin) { if (!alEssai(ile, cle(x, y), { type, niveau: 1 }, () => produit(ile, x, y))) g -= 50; }
+      if (ile.cases[cle(x, y)]) g -= 20; // un chemin : elle préfère l'herbe
       if (DECORS[type]?.raccord && voisinsDe(x, y).some(([a, b]) => ile.cases[cle(a, b)]?.type === type)) g += 20;
       if (!mieux || g > mieux.g) mieux = { n, x, y, g };
     }

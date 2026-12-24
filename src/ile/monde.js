@@ -4,7 +4,7 @@
 // Graphismes : « Tiny Islands » (Majadroid, CC0), le reste dessiné pour l'appli dans le même style.
 import { T, S, BATIS } from '../core/tuiles.js';
 import { BATIMENTS, ILES, cle, coord, recoltePrete, casesAchetables } from './regles.js';
-import { origine, rectIle, ROCHER } from './plan.js';
+import { origine, rectIle, disposer, ROCHER } from './plan.js';
 import { creerCiel } from './ciel.js';
 import { mursAuJardin } from './nature.js';
 import { hash, imageCase, imageType, morceaux, moyeu, MOYEU_EOLIENNE, chargerPlanches, peindreSol, signatureSol, MARGE } from './peintre.js';
@@ -795,6 +795,7 @@ export function creerRendu(toile) {
     ctx.imageSmoothingEnabled = false;
     tenue = planches.tenue(s.saison);
     if (!tenue) { ctx.fillStyle = mer; ctx.fillRect(0, 0, toile.width, toile.height); return; }
+    disposer(s.E);
     const rects = s.E.iles.map((ile, n) => rectIle(ile, n));
     dessinerMer(s.reduit ? 0 : s.temps, [...rects, { x0: ROCHER.x - 1, y0: ROCHER.y - 1, x1: ROCHER.x + ROCHER.l + 1, y1: ROCHER.y + ROCHER.h + 1 }]);
     ciel.fond(s);

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BLANC, ROUGE, plateauInitial, coupsPermis, jouerCoup, memeCoup, compter, estFoncee } from '../src/games/dames/moteur.js';
-import { choisirCoup } from '../src/games/dames/ia.js';
+import { choisirCoup, NIVEAUX_IA } from '../src/games/dames/ia.js';
 import { aleaGraine } from '../src/core/outils.js';
 
 // Petit outil : plateau vide N × N avec des pièces posées en (ligne, colonne)
@@ -116,11 +116,11 @@ test('promotion : pas de dame si le pion ne fait que passer sur la dernière ran
   assert.equal(jouerCoup(b, coups[0], 8)[k(2, 5)], BLANC);
 });
 
-test('l’IA évite de se faire prendre bêtement', () => {
+test('le cerveau qui donne les indices évite de se faire prendre bêtement', () => {
   // Le pion rouge peut aller en (3,2) en sécurité, ou en (3,4) où le blanc le prend.
   const b = plateau(8, [[2, 3, ROUGE], [4, 5, BLANC], [7, 0, BLANC]]);
   for (let graine = 1; graine <= 5; graine++) {
-    const m = choisirCoup(b, ROUGE, 8, { niveau: 'moyen', alea: aleaGraine(graine) });
+    const m = choisirCoup(b, ROUGE, 8, { niveau: 'conseil', alea: aleaGraine(graine) });
     assert.equal(m.path[0], k(3, 2));
   }
 });
@@ -170,4 +170,16 @@ test('le niveau difficile bat le niveau facile le plus souvent', () => {
     if (r.gagnant === (blanc ? BLANC : ROUGE)) victoires++;
   }
   assert.ok(victoires >= 4, `${victoires} victoires sur 6`);
+});
+
+test('en suivant les indices, on bat l’ordinateur « moyen » et « difficile »', () => {
+  for (const [niveau, graine] of [['moyen', 11], ['moyen', 12], ['difficile', 13], ['difficile', 14]]) assert.equal(partie(8, 'conseil', niveau, graine).gagnant, BLANC, `${niveau}, partie ${graine}`);
+});
+
+test('« moyen » se laisse battre par quelqu’un qui voit les prises et se trompe un coup sur dix', () => {
+  NIVEAUX_IA.promeneuse = { profondeur8: 2, profondeur10: 2, hasard: 0.1 };
+  let gagnees = 0;
+  for (let g = 1; g <= 40; g++) if (partie(8, 'promeneuse', 'moyen', 900 + g).gagnant === BLANC) gagnees++;
+  delete NIVEAUX_IA.promeneuse;
+  assert.ok(gagnees >= 14 && gagnees <= 34, `${gagnees} parties gagnées sur 40`);
 });

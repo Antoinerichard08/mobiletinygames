@@ -235,8 +235,8 @@ function valeur(e, b) {
   switch (b.t) {
     case 'batir': return cases(e).filter(({ c }) => c.type === b.type && c.niveau >= b.niveau).length;
     case 'jeux': return cases(e).filter(({ c }) => BATIMENTS[c.type]?.jeu && c.niveau >= b.niveau).length;
-    case 'poser': return cases(e).filter(({ c }) => c.type === b.type).length;
-    case 'relier': return Math.max(0, ...e.iles.map((ile) => plusGrandGroupe(Object.entries(ile.cases).filter(([, c]) => b.types.includes(c.type)).map(([k]) => k))));
+    case 'poser': return cases(e).filter(({ c }) => c.type === b.type || c.sous === b.type).length;
+    case 'relier': return Math.max(0, ...e.iles.map((ile) => plusGrandGroupe(Object.entries(ile.cases).filter(([, c]) => b.types.includes(c.type) || b.types.includes(c.sous)).map(([k]) => k))));
     case 'eau': return Math.max(0, ...e.iles.map((ile) => plusGrandGroupe(Object.entries(ile.terrain).filter(([, t]) => t === 'etang').map(([k]) => k))));
     case 'beaute': return beauteTotale(e);
     case 'habitants': return habitants(e);

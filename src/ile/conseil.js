@@ -8,7 +8,7 @@
 import { pret, buts } from './campagne.js';
 import { DECOUVERTES, ere, restantes, empechement, ERES } from './science.js';
 import {
-  BATIMENTS, DECORS, ORDRE_BATIMENTS, ORDRE_DECORS, quantite, cle, coord, estDebloque, peutPayer, apercu,
+  BATIMENTS, DECORS, ORDRE_BATIMENTS, ORDRE_DECORS, quantite, cle, coord, estDebloque, peutPayer, apercu, alEssai,
   stock, plafond, recoltePrete, produit, batisseursLibres, chantiers, niveauMax, ilesOuvertes, terrainDe,
   dejaConstruit, verrouNiveau, trouver, estCadeau,
 } from './regles.js';
@@ -42,11 +42,9 @@ export function meilleureCase(ile, type) {
     // une cabane doit être près de la forêt, une carrière près des rochers : sinon elle ne produit rien
     const prod = BATIMENTS[type]?.prod;
     if (prod?.besoin) {
-      ile.cases[cle(x, y)] = { type, niveau: 1 };
-      const utile = produit(ile, x, y);
-      delete ile.cases[cle(x, y)];
-      if (!utile) gain -= 100;
+      if (!alEssai(ile, cle(x, y), { type, niveau: 1 }, () => produit(ile, x, y))) gain -= 100;
     }
+    if (ile.cases[cle(x, y)]) gain -= 20; // sur un chemin : seulement s'il n'y a plus d'herbe
     if (!mieux || gain > mieux.gain) mieux = { cle: cle(x, y), gain };
   }
   return mieux && mieux.gain > -50 ? mieux : null;

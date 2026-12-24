@@ -4,10 +4,11 @@
 // Le paysage est peint par bandes, seulement près de l'écran (paysage.js), et les étapes sont créées de même, dix par
 // dix : la route peut être aussi longue qu'on veut. Ce qui vole est dans ambiance.js, ce qui bouge sur place dans vivants.js.
 import { retourFerme } from '../core/retour.js';
+import { demander } from '../core/dialogue.js';
 import { $, chargerStyle } from '../core/outils.js';
 import { animer, attendre, pop, mouvementReduit, COURBE_REBOND } from '../core/mouvement.js';
 import { S, sprite } from '../core/tuiles.js';
-import { niveau, etat, niveauCourant, statut, prendreDerniere, ouvrirDemain, themeDuJour, totalEtoilesCarte, PAR_THEME, JOURS_PREVUS } from './niveaux.js';
+import { niveau, etat, niveauCourant, statut, prendreDerniere, ouvrirDemain, themeDuJour, totalEtoilesCarte, estPasse, passerLeJour, PRIX_PASSER, PAR_THEME, JOURS_PREVUS } from './niveaux.js';
 import { limites, bord, joursAvantPaysage, dessinerNuages, teinteNuages, TUILE, DESSUS } from './brume.js';
 import { son } from '../core/ambiance.js';
 import { laisserArriver } from '../core/doigt.js';
@@ -98,7 +99,7 @@ function poserNuages(courant) {
   }
   const mot = $('p', el);
   mot.textContent = n === 1 ? 'Un nouveau paysage, juste derrière !' : `Un nouveau paysage dans ${n} jours`;
-  mot.style.bottom = `${8 * M.px}px`;
+  mot.style.bottom = `${2 * M.px}px`; // au ras des nuages, pour ne pas passer sous la pancarte
 }
 
 /** Les dix étapes d'un thème et sa pancarte (rien de ce que les nuages cachent). */
@@ -107,16 +108,16 @@ function htmlLot(lot) {
   let html = '';
   for (let n = lot * PAR_THEME + 1; n <= Math.min(total, (lot + 1) * PAR_THEME); n++) {
     if (altitude(n) > M.bord) break;
-    const def = niveau(n), st = statut(n, e), best = st === 'gagne' ? e.etoiles[n] || 0 : 0;
+    const def = niveau(n), st = statut(n, e), best = st === 'gagne' ? e.etoiles[n] || 0 : 0, passe = estPasse(n, e);
     const genre = st === 'gagne' ? 'gagne' : st === 'ouvert' ? 'ouvert' : 'ferme';
     const pastille = DESSINS.etapes[def.grandDefi ? `grand${genre[0].toUpperCase()}${genre.slice(1)}` : genre];
     const jeu = JEUX.find((j) => j.id === def.jeu);
-    const etatTexte = { gagne: `réussi, ${best} étoile${best > 1 ? 's' : ''} sur 3`, ouvert: 'à jouer aujourd’hui', demain: 's’ouvre demain', verrouille: 'fermé' }[st];
+    const etatTexte = passe ? 'passé, à gagner quand vous voulez' : { gagne: `réussi, ${best} étoile${best > 1 ? 's' : ''} sur 3`, ouvert: 'à jouer aujourd’hui', demain: 's’ouvre demain', verrouille: 'fermé' }[st];
     html += `<button class="rt-jour ${st}" data-n="${n}" style="left:${xEcran(ecart(n, l))}px;top:${yEcran(altitude(n))}px" aria-label="Jour ${n}, ${etatTexte}${st === 'verrouille' ? '' : `, ${def.nomJeu}`}">
       ${dessinRoute(pastille)}<b>${n}</b>
       ${st === 'verrouille' || st === 'demain' ? `<i class="rt-cadenas">${ICONE.cadenas}</i>` : `<i class="rt-jeu">${jeu?.icone || ''}</i>`}
       ${st === 'gagne' ? `<span class="rt-etoiles">${[0, 1, 2].map((k) => `<i class="${k < best ? 'on' : ''}">${ETOILE}</i>`).join('')}</span>` : ''}
-      ${def.cadeau && st !== 'gagne' ? `<span class="rt-cadeau ${def.cadeau}" title="${def.etoilesCadeau} étoiles">${CADEAUX[def.cadeau]}</span>` : ''}
+      ${def.cadeau && (passe || st !== 'gagne') ? `<span class="rt-cadeau ${def.cadeau}" title="${def.etoilesCadeau} étoiles">${CADEAUX[def.cadeau]}</span>` : ''}
       ${st === 'ouvert' ? '<span class="rt-bulle">Jouer</span>' : st === 'demain' ? '<span class="rt-bulle demain">Demain</span>' : ''}
     </button>`;
     if ((n - 1) % PAR_THEME === 0) { // la pancarte du thème, au bord de la route, là où il y a de la place
@@ -274,10 +275,10 @@ function fenetre(html) {
 }
 
 async function ouvrirJour(n) {
-  const e = etat(), def = niveau(n), st = statut(n, e), best = st === 'gagne' ? e.etoiles[n] || 0 : 0;
+  const e = etat(), def = niveau(n), st = statut(n, e), best = st === 'gagne' ? e.etoiles[n] || 0 : 0, passe = estPasse(n, e);
   const tete = `<p class="rt-theme">${def.nomTheme}</p><h3>Jour ${n}${def.grandDefi ? ' · Grand défi' : ''}</h3>`;
   const cadeaux = [def.cadeau ? `${def.cadeau === 'coffre' ? 'un coffre' : 'un cadeau'} de ${def.etoilesCadeau} ★` : '', def.pieces ? `${def.pieces} pièces de puzzle` : ''].filter(Boolean).join(' et ');
-  const promesse = cadeaux && st !== 'gagne' ? `<p class="rt-note">Au bout : ${cadeaux} !</p>` : '';
+  const promesse = cadeaux && (passe || st !== 'gagne') ? `<p class="rt-note">Au bout : ${cadeaux} !</p>` : '';
   if (st === 'verrouille' || st === 'demain') son.ferme();
   if (st === 'verrouille') {
     const reste = n - M.courant;
@@ -298,9 +299,31 @@ async function ouvrirJour(n) {
   const jeu = JEUX.find((j) => j.id === def.jeu);
   const r = await fenetre(`<div class="rt-entete">${jeu?.icone || ''}<div>${tete}</div></div>
     <p class="rt-objectif">${def.objectif}</p>
-    <ul class="rt-criteres">${criteres}</ul>${promesse}${st === 'ouvert' ? '<p class="rt-note">Une partie lancée depuis l’accueil ou l’île compte aussi.</p>' : ''}
-    <div class="sheet-actions"><button class="btn" data-r="">Fermer</button><button class="btn primary" data-r="jouer">${st === 'gagne' ? 'Rejouer' : 'Jouer'}</button></div>`);
+    <ul class="rt-criteres">${criteres}</ul>${promesse}${st === 'ouvert' ? '<p class="rt-note">Une partie lancée depuis l’accueil ou l’île compte aussi.</p>' : passe ? '<p class="rt-note">Vous avez passé ce jour. Ses étoiles vous attendent : revenez le gagner quand vous voulez !</p>' : ''}
+    <div class="sheet-actions"><button class="btn" data-r="">Fermer</button><button class="btn primary" data-r="jouer">${st === 'gagne' && !passe ? 'Rejouer' : 'Jouer'}</button></div>
+    ${st === 'ouvert' ? `<button class="rt-passer" data-r="passer">Trop difficile ? Passer ce jour pour ${PRIX_PASSER} ★</button>` : ''}`);
   if (r === 'jouer') location.hash = `#/niveau/${n}`;
+  if (r === 'passer') proposerDePasser(n);
+}
+
+/** Un jour trop difficile : on le passe, mais cher, et jamais par mégarde. */
+async function proposerDePasser(n) {
+  const manque = PRIX_PASSER - solde();
+  if (manque > 0) {
+    await demander({ titre: `Il vous manque ${manque} ★`, texte: `Passer un jour coûte ${PRIX_PASSER} étoiles. Les parties, les missions et l’île en rapportent chaque jour. En attendant, les indices sont là pour vous aider !`, oui: 'D’accord' });
+    return;
+  }
+  const oui = await demander({
+    titre: `Passer le jour ${n} ?`,
+    texte: `Cela coûte ${PRIX_PASSER} étoiles${modeDev() ? '' : `, et vous en avez ${solde()}`}. Le jour ${n + 1} s’ouvre tout de suite. Vous pourrez revenir gagner celui-ci quand vous voudrez.`,
+    oui: `Passer pour ${PRIX_PASSER} ★`, non: 'Non, je réessaie',
+  });
+  if (!oui || !racine || !passerLeJour()) return;
+  son.nouveau();
+  const derniere = prendreDerniere();
+  reserve = DESSUS;
+  redessiner();
+  arriver(derniere);
 }
 
 async function montrerMissions() {
