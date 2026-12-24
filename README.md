@@ -177,7 +177,7 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
 ```
 index.html, manifest.webmanifest, sw.js   l'appli et sa partie PWA
 src/app.js                                accueil, navigation (#/jeu, #/niveaux, #/niveau/N, #/ile)
-src/demarrage.js                          l'écran de démarrage (paysage du jour, barre de chargement), puis app.js
+src/demarrage.js                          l'écran de démarrage (paysage du jour, barre de chargement, petit air), puis app.js
 src/core/rideau.js                        l'écran de passage aux couleurs de chaque jeu (moins d'une seconde)
 src/core/retour.js                        le bouton Retour d'Android ferme d'abord la fenêtre ouverte
 src/core/visite.js                        le tutoriel (projecteur et bulle), à l'accueil et sur l'île
@@ -320,6 +320,8 @@ une appli légère, rapide sur un vieux téléphone et sous licence MIT, leurs t
   Les effets et la nature sont **synthétisés** (`src/core/fonds.js` : une liste de couches par paysage, `FONDS_ROUTE`). Les **musiques** du propriétaire de l'appli sont
   dans `assets/musiques` (cinq, dont *Matin sur l'île* et *Grand large*) ; `src/core/musique.js` dit laquelle joue où (`MORCEAUX`, `LIEUX`), les fond l'une dans l'autre, reprend un morceau là où il s'était
   arrêté et le garde pour le hors-ligne. Pour en changer une : un **nouveau nom de fichier** (`accueil-2.mp3`) dans `MORCEAUX`, vers −16 LUFS, sans étiquettes ID3.
+- **Petit air du démarrage** (`src/core/jingle.js`) : quatre coups de cuivres, de timbales et de marimba, synthétisés ; `PARTITION` en donne les notes et le rythme, et le logo
+  saute dessus. Il suit le réglage « sons ». L'appli installée le joue toute seule ; un navigateur exige d'abord un toucher, d'où le bouton « Jouer » à la fin du chargement.
 - **Nuages de la route** (`src/progression/brume.js`) : `limites` dit jusqu'où l'on peut remonter, `peindreNuages` les dessine (différents chaque jour, à la couleur du paysage).
 - **Aventure** : le modèle de la « carte saga » popularisé par Candy Crush, avec un rythme quotidien.
   - Le paysage est **calculé** (bruit et graines fixes) : la même colline est toujours au même endroit, et seules les bandes

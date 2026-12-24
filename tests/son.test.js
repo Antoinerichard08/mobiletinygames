@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { MORCEAUX, LIEUX, suivant, allerEcouter, entrerDans, etatMusique } from '../src/core/musique.js';
+import { PARTITION, DUREE, pret, voulu } from '../src/core/jingle.js';
 import { FONDS_ROUTE, COUCHES, definirFond, fondsEnCours } from '../src/core/fonds.js';
 import { son, moteur, lireAmbiance } from '../src/core/ambiance.js';
 import { THEMES } from '../src/progression/niveaux.js';
@@ -37,6 +38,21 @@ test('chaque paysage de la route a ses bruits', () => {
   assert.deepEqual(Object.keys(FONDS_ROUTE).sort(), THEMES.map((t) => t.id).sort());
   for (const [id, liste] of Object.entries(FONDS_ROUTE)) { assert.ok(liste.length <= 3, id); for (const c of liste) assert.ok(COUCHES[c], `${id} : ${c}`); }
   for (const [nom, c] of Object.entries(COUCHES)) assert.ok(c.fait || (c.parfois[0] > 0 && c.parfois[1] > c.parfois[0]), nom);
+});
+
+test('l’air du démarrage : quatre coups, court, court, long, puis l’arrivée ; et il se tait quand il n’y a pas de son', async () => {
+  assert.equal(PARTITION.length, 4);
+  const ecarts = PARTITION.slice(1).map((n, i) => n.t - PARTITION[i].t);
+  assert.ok(ecarts[2] > 2.5 * ecarts[0] && ecarts[2] > 2.5 * ecarts[1], ecarts.join(' '));
+  PARTITION.forEach((n, i) => {
+    assert.ok(n.tenue > 0 && n.force > 0 && n.force <= 1 && n.accord.length >= 3);
+    if (i < 3) assert.ok(n.tenue < ecarts[i], `le coup ${i + 1} déborde sur le suivant`);
+  });
+  const fin = PARTITION.at(-1);
+  assert.ok(fin.t < 1.5 && fin.t + fin.tenue < DUREE, 'il ne doit pas faire attendre');
+  assert.equal(fin.accord[0] % 12, 0, 'il finit en do, comme la musique de l’accueil');
+  assert.equal(voulu(), true);
+  assert.equal(await pret(), false);
 });
 
 test('sans son (ou pas encore permis), tout reste silencieux et rien ne casse', () => {

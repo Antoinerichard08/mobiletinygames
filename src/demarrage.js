@@ -1,6 +1,6 @@
 // L'écran de démarrage : le paysage du jour, le nom de l'appli et une vraie barre de chargement.
 // Il est déjà dans index.html (il s'affiche tout de suite) ; ce module charge le reste, fait avancer la barre,
-// puis laisse la place à l'accueil. Ce qui manque (une image, une police) n'empêche jamais d'entrer.
+// puis laisse la place à l'accueil, au son d'un petit air (core/jingle.js). Ce qui manque (une image, une police) n'empêche jamais d'entrer.
 const ecran = document.getElementById('demarrage');
 const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DUREE = calme ? 400 : 1500; // le temps de voir le décor, même quand tout est déjà sur le téléphone
@@ -17,6 +17,41 @@ const taches = [
 ];
 let faites = 0;
 taches.forEach((t) => Promise.resolve(t).catch(() => {}).then(() => { faites++; }));
+
+// ---------- Le petit air du démarrage ----------
+
+const APPEL = 1100; // il part un peu avant la fin de la barre : la dernière note ouvre l'accueil
+const jingle = import('./core/jingle.js').catch(() => null);
+let salut = null, arrivee = 0; // salut : une promesse, fausse s'il faut d'abord un toucher ; arrivee : quand tombe la dernière note
+const attendre = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
+/** Le logo saute sur chaque coup ; le troisième, le long, le soulève. */
+function rythmer(coups) {
+  arrivee = coups.at(-1);
+  const logo = ecran.querySelector('.dm-panneau img');
+  if (calme) return;
+  logo.style.animation = 'none';
+  coups.forEach((quand, i) => logo.animate(i === 2 ? [{ transform: 'none' }, { transform: 'translateY(-16px) scale(1.2) rotate(-4deg)', offset: 0.22 }, { transform: 'translateY(-12px) scale(1.16) rotate(3deg)', offset: 0.75 }, { transform: 'none' }]
+    : [{ transform: 'none' }, { transform: 'translateY(-7px) scale(1.1)', offset: 0.35 }, { transform: 'none' }], { duration: i === 2 ? 700 : 180, delay: Math.max(0, quand - performance.now()), easing: 'ease-out' }));
+}
+async function saluer() {
+  const j = await jingle;
+  if (!j?.voulu()) return true;
+  if (!(await j.pret())) return false;
+  rythmer(j.jouer());
+  return true;
+}
+/** Un navigateur ne laisse rien sonner avant un premier toucher : on le demande, d'un gros bouton. */
+async function demanderUnToucher() {
+  const b = document.createElement('button');
+  b.className = 'btn primary dm-jouer';
+  b.textContent = 'Jouer';
+  ecran.querySelector('.dm-texte').textContent = 'Tout est prêt !';
+  barre.replaceWith(b);
+  // n'importe où sur l'écran, ou une touche du clavier
+  await new Promise((ok) => { ecran.addEventListener('click', ok, { once: true }); document.addEventListener('keydown', ok, { once: true }); });
+  ecran.classList.add('touche');
+  await saluer();
+}
 
 let ambiance = null;
 /** Le décor : le paysage de la route, là où on en est. */
@@ -48,6 +83,7 @@ function avancer(t) {
   barre.style.setProperty('--vu', vu);
   barre.setAttribute('aria-valuenow', Math.round(vu * 100));
   if (erreur) return echouer();
+  if (appli && faites === taches.length && temps > DUREE - APPEL) salut ||= saluer();
   if (vu >= 1 || (appli && temps > PATIENCE)) return entrer();
   requestAnimationFrame(avancer);
 }
@@ -55,8 +91,10 @@ requestAnimationFrame(avancer);
 
 async function entrer() {
   barre.style.setProperty('--vu', 1);
+  if (!(await (salut ||= saluer()))) await demanderUnToucher();
+  await attendre(arrivee - performance.now());
   if (!calme) {
-    await new Promise((r) => setTimeout(r, 160));
+    if (!arrivee) await attendre(160);
     // l'écran se referme en rond sur le nom de l'appli, et l'accueil apparaît autour
     ecran.style.pointerEvents = 'none';
     await ecran.animate([{ clipPath: 'circle(120% at 50% 42%)' }, { clipPath: 'circle(24% at 50% 42%)', offset: 0.6, easing: 'cubic-bezier(.6, 0, .9, .4)' }, { clipPath: 'circle(0% at 50% 42%)' }], { duration: 620, easing: 'cubic-bezier(.3, .7, .3, 1)', fill: 'forwards' }).finished.catch(() => {});

@@ -69,12 +69,12 @@ function audio() {
   return ctx.state === 'running' || dejaTouche() ? ctx : null;
 }
 
-/** La musique et la nature s'effacent un instant, le temps d'une fanfare. */
-function attenuer(secondes) {
+/** La musique et la nature s'effacent un instant (jusqu'à `reste`), le temps d'une fanfare. */
+export function attenuer(secondes, reste = 0.3, douceur = 0.07) {
   if (ctx?.state !== 'running') return;
   const g = canaux.retrait.gain, t = ctx.currentTime;
   g.cancelScheduledValues(t);
-  g.setTargetAtTime(0.3, t, 0.07);
+  g.setTargetAtTime(reste, t, douceur);
   g.setTargetAtTime(1, t + secondes, 0.6);
 }
 
