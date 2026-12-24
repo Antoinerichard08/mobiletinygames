@@ -165,7 +165,7 @@ test('conseil : sans étoiles ni bâtisseur libre, on propose de jouer', () => {
   assert.match(c.texte, /bâtisseurs/);
 });
 
-test('la meilleure case d’une cabane est près de la forêt', () => {
+test('la case conseillée pour une cabane est la plus jolie : près de la forêt', () => {
   const e = etatVide();
   const place = meilleureCase(e.iles[0], 'hameau');
   assert.ok(place);

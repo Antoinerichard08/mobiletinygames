@@ -8,8 +8,8 @@
 import { pret, buts } from './campagne.js';
 import { DECOUVERTES, ere, restantes, empechement, ERES } from './science.js';
 import {
-  BATIMENTS, DECORS, ORDRE_BATIMENTS, ORDRE_DECORS, quantite, cle, coord, estDebloque, peutPayer, apercu, alEssai,
-  stock, plafond, recoltePrete, produit, batisseursLibres, chantiers, niveauMax, ilesOuvertes, terrainDe,
+  BATIMENTS, DECORS, ORDRE_BATIMENTS, ORDRE_DECORS, quantite, cle, coord, estDebloque, peutPayer, apercu,
+  stock, plafond, recoltePrete, batisseursLibres, chantiers, niveauMax, ilesOuvertes, terrainDe,
   dejaConstruit, verrouNiveau, trouver, estCadeau, BORDURES,
 } from './regles.js';
 
@@ -39,11 +39,6 @@ export function meilleureCase(ile, type) {
   for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
     let gain = apercu(ile, x, y, type);
     if (gain === null) continue;
-    // une cabane doit être près de la forêt, une carrière près des rochers : sinon elle ne produit rien
-    const prod = BATIMENTS[type]?.prod;
-    if (prod?.besoin) {
-      if (!alEssai(ile, cle(x, y), { type, niveau: 1 }, () => produit(ile, x, y))) gain -= 100;
-    }
     if (ile.cases[cle(x, y)] && !BORDURES.includes(type)) gain -= 20; // sur un chemin : seulement s'il n'y a plus d'herbe
     if (!mieux || gain > mieux.gain) mieux = { cle: cle(x, y), gain };
   }
@@ -66,16 +61,6 @@ export function conseil(e, etoiles, t, n = 0) {
   if (recolte) {
     const def = BATIMENTS[recolte.c.type];
     return { texte: `${quantite(recolte.q, def.prod.res)} ${def.prod.res === 'pieces' && recolte.q > 1 ? 'vous attendent' : 'vous attend'} ${aLa(def.nom)}. Touchez-${pronom(def.nom)} pour le ramasser.`, cible: { genre: 'case', n: recolte.n, cle: recolte.cle } };
-  }
-
-  // 3. un bâtiment qui ne produit rien faute de voisin
-  let inutile = null;
-  parcourir(e, (ile, m, x, y, k, c) => {
-    if (!inutile && BATIMENTS[c.type]?.prod?.besoin && c.niveau > 0 && !produit(ile, x, y)) inutile = { n: m, cle: k, c };
-  });
-  if (inutile) {
-    const def = BATIMENTS[inutile.c.type];
-    return { texte: `${article(def.nom)[0].toUpperCase()}${article(def.nom).slice(1)} ne produit rien : il lui faut ${def.prod.besoin === 'foret' ? 'une forêt tout près' : 'des rochers à deux cases au plus'}. Touchez-la puis « Déplacer »${def.prod.besoin === 'foret' ? ', ou plantez des arbres' : ', ou touchez l’herbe à côté puis « Rochers »'}.`, cible: { genre: 'case', n: inutile.n, cle: inutile.cle } };
   }
 
   // 3 bis. de quoi donner pour le phare

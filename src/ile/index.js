@@ -20,8 +20,8 @@ import { modeDev } from '../core/config.js';
 import { JEUX } from '../registre.js';
 import {
   ILES, BATIMENTS, DECORS, AMENAGEMENTS, ORDRE_BATIMENTS, ORDRE_DECORS, CHEMINS, FAMILLES, seSuivent, rayonDe, RESSOURCES, NOMS_RESSOURCES,
-  MINUTE, migrer, cle, coord, estTerre, estCote, terrainDe, construire, ameliorer, decorer, retirer, produit, stock,
-  plafond, periode, recoltePrete, recoltesPretes, ramasser, toutRamasser, peutAmenager, amenager, dependants, prixVente, vendre, acheterCase, coutCase, peutAcheter, actualiser, beauteTotale,
+  MINUTE, migrer, cle, coord, estTerre, estCote, terrainDe, construire, ameliorer, decorer, retirer, stock,
+  plafond, periode, recoltePrete, recoltesPretes, ramasser, toutRamasser, peutAmenager, amenager, prixVente, vendre, acheterCase, coutCase, peutAcheter, actualiser, beauteTotale,
   ilesOuvertes, estDebloque, apercu, habitants, peutPayer, manque, niveauMax, pointsCase, ouvrirTout, batisseurs,
   batisseursLibres, chantiers, prixBatisseur, engagerBatisseur, prixFinir, finir, peutDeplacer, apercuDeplacement,
   deplacer, ramasserTresor, paliers, progressionIle, dureeChantier, voisinsDe, dejaConstruit, quantite,
@@ -55,7 +55,7 @@ import { ICONE } from './icones.js';
 chargerStyle(new URL('./ile.css', import.meta.url));
 
 const CLE = 'ile';
-const OUTILS = { abattre: S.outils.hache, casser: S.outils.pioche, planter: S.pousse, rochers: S.rochers[1], creuser: S.outils.pelle, combler: S.outils.seau, debroussailler: S.outils.fourche, cailloux: S.outils.seau };
+const OUTILS = { abattre: S.outils.hache, casser: S.outils.pioche, planter: S.pousse, creuser: S.outils.pelle, combler: S.outils.seau, debroussailler: S.outils.fourche, cailloux: S.outils.seau };
 const NOMS_TERRAIN = { herbe: 'Herbe libre', foret: 'Forêt', montagne: 'Rochers', etang: 'Étang', eau: 'Mer', buisson: 'Buisson sauvage', caillou: 'Cailloux' };
 /** De quoi bâtir tout de suite une cabane, une maison et un bout de chemin. */
 const BIENVENUE = { etoiles: 8, bois: 10 };
@@ -147,7 +147,7 @@ function direManque(m = {}) {
   let comment = 'Récoltez ou aménagez l’île.';
   if (m.etoiles) comment = 'Jouez une partie pour gagner des étoiles.';
   else if (RESSOURCES.some((x) => x !== res && !m[x] && trocMax(E, x) >= m[res])) comment = 'Les bateaux en échangent : « Construire », « L’île », « Troc ».';
-  else if (res === 'pierre') comment = dejaConstruit(E, 'carriere') ? 'Cassez des rochers, ou agrandissez votre carrière.' : 'Cassez des rochers, ou bâtissez une carrière à côté.';
+  else if (res === 'pierre') comment = dejaConstruit(E, 'carriere') ? 'Cassez des rochers, ou agrandissez votre carrière.' : 'Cassez des rochers, ou bâtissez une carrière.';
   else if (res === 'bois') comment = 'Abattez une forêt, ou agrandissez vos cabanes de bûcheron.';
   else if (res === 'ble') comment = 'Vos champs en donnent : agrandissez-les.';
   return `Il manque ${texteManque(m)}. ${comment}`;
@@ -430,7 +430,7 @@ function celebrer(ev) {
     son.fini();
     vibrer(20);
   } else {
-    const quoi = ['casser', 'cailloux', 'rochers'].includes(ev.action) ? 'cailloux' : ['creuser', 'combler'].includes(ev.action) ? 'eau' : 'feuilles';
+    const quoi = ['casser', 'cailloux'].includes(ev.action) ? 'cailloux' : ['creuser', 'combler'].includes(ev.action) ? 'eau' : 'feuilles';
     rendu.gerbe(c.x, c.y, quoi, temps);
     son[quoi]();
     const gain = Object.entries(ev.gain).map(([r, q]) => `+${q} ${NOMS_RESSOURCES[r]}`).join(' ');
@@ -638,7 +638,7 @@ function infosCase(n, k, dessus = false) {
   if (E.tresor && E.tresor.n === n && E.tresor.cle === k) return { nom: 'Une bouteille !', sous: 'Touchez-la' };
   const terrain = terrainDe(ile, x, y);
   if (terrain === 'eau') return { nom: estCote(ile, x, y) ? 'Bord de mer' : 'La mer', sous: estCote(ile, x, y) && estDebloque(E, 'port') ? 'On peut y construire un port' : '' };
-  const sous = { foret: 'Du bois pour les bûcherons', montagne: 'De la pierre pour la carrière', buisson: 'Il a poussé tout seul', caillou: 'Ils gênent un peu' }[terrain] || '';
+  const sous = { foret: 'Du bois à couper', montagne: 'De la pierre à casser', buisson: 'Il a poussé tout seul', caillou: 'Ils gênent un peu' }[terrain] || '';
   return { nom: NOMS_TERRAIN[terrain], sous };
 }
 
@@ -674,12 +674,11 @@ function actionsPour(n, k, dessus = false) {
     const a = AMENAGEMENTS[action];
     if (!peutAmenager(ile, x, y, action)) return;
     const gain = Object.entries(a.gain).map(([r, v]) => `+${v} ${NOMS_RESSOURCES[r]}`).join(' ');
-    out.push({ id: `amenager:${action}`, texte: a.bouton || a.nom.replace(/ (la forêt|les rochers|des arbres|un étang|l’étang|les cailloux)$/, ''), image: sprite(OUTILS[action], 40), couleur: 'bois', prix: Object.keys(a.cout).length ? a.cout : null, note: gain });
+    out.push({ id: `amenager:${action}`, texte: a.nom.replace(/ (la forêt|les rochers|des arbres|un étang|l’étang|les cailloux)$/, ''), image: sprite(OUTILS[action], 40), couleur: 'bois', prix: Object.keys(a.cout).length ? a.cout : null, note: gain });
   };
   if (terrain === 'herbe') {
     out.push({ id: 'construire-ici', texte: 'Construire', icone: ICONE.marteau, couleur: 'orange' });
     amenagement('planter');
-    amenagement('rochers');
     amenagement('creuser');
   } else if (terrain === 'foret') amenagement('abattre');
   else if (terrain === 'montagne') amenagement('casser');
@@ -858,15 +857,12 @@ async function action(id) {
   }
   if (id.startsWith('amenager:')) {
     const a = id.split(':')[1];
-    const arretes = ['abattre', 'casser'].includes(a) ? dependants(ile, x, y) : [];
-    if (arretes.length && !(await confirmer(a === 'casser' ? 'Casser ces rochers ?' : 'Abattre cette forêt ?',
-      `${a === 'casser' ? 'Ce sont les derniers près de votre carrière : elle ne donnerait plus de pierre.' : 'C’est la dernière près de votre cabane de bûcheron : elle ne donnerait plus de bois.'}`, a === 'casser' ? 'Casser quand même' : 'Abattre quand même', 'orange'))) return;
     const r = amenager(E, n, x, y, a, solde(), payerEtoiles, t);
     if (!r.ok) return dire(r.manque ? direManque(r.manque) : 'Ce n’est pas possible ici.');
     sauver();
     rendu.pop(n, k, 'pose', temps);
     const c = centreCase(ile, n, x, y);
-    rendu.gerbe(c.x, c.y, ['abattre', 'planter', 'debroussailler'].includes(a) ? 'feuilles' : ['casser', 'cailloux', 'rochers'].includes(a) ? 'cailloux' : 'poussiere', temps);
+    rendu.gerbe(c.x, c.y, ['abattre', 'planter', 'debroussailler'].includes(a) ? 'feuilles' : ['casser', 'cailloux'].includes(a) ? 'cailloux' : 'poussiere', temps);
     son[['abattre', 'planter', 'debroussailler'].includes(a) ? 'feuilles' : ['creuser', 'combler'].includes(a) ? 'eau' : 'cailloux']();
     vibrer(12);
     dire(`${AMENAGEMENTS[a].nom} : c’est parti, prêt dans ${duree(AMENAGEMENTS[a].minutes * MINUTE)}. Les habitants s’en occupent.`);
@@ -1376,9 +1372,7 @@ function fenetreInfo(n, k) {
     if (bat.jeu && c.niveau < niveauMax(c.type)) { const v = verrouNiveau(E, c.type, c.niveau + 1); if (v?.jeu) lignes.push(`<li><span>Pour l’agrandir</span><b>${v.faites} sur ${v.victoires} parties gagnées</b></li>`); }
     if (bat.habitants && c.niveau) lignes.push(`<li><span>Habitants</span><b>${bat.habitants * c.niveau}</b></li>`);
     if (bat.prod && c.niveau) {
-      lignes.push(produit(ile, x, y)
-        ? `<li><span>Production</span><b>${quantite(1, bat.prod.res)} toutes les ${duree(periode(c, ile))}</b></li><li><span>Réserve</span><b>${stock(ile, x, y, t)} sur ${plafond(c, ile)}</b></li>`
-        : `<li class="alerte"><span>Ne produit rien</span><b>Il faut ${bat.prod.besoin === 'foret' ? 'une forêt' : 'des rochers'} à deux cases au plus</b></li>`);
+      lignes.push(`<li><span>Production</span><b>${quantite(1, bat.prod.res)} toutes les ${duree(periode(c, ile))}</b></li><li><span>Réserve</span><b>${stock(ile, x, y, t)} sur ${plafond(c, ile)}</b></li>`);
     }
     if (c.chantier) lignes.push(`<li><span>${c.niveau === 0 ? 'Construction' : `Vers le niveau ${c.chantier.vers}`}</span><b>encore ${duree(c.chantier.fin - t)}</b></li>`);
   }
@@ -2152,8 +2146,8 @@ function brancher() {
   sur('ile-suiv', () => changerIle(1));
   // les étoiles ouvrent les réserves ; toucher une réserve explique d'où elle vient
   const ORIGINES = {
-    bois: ['Le bois vient des cabanes de bûcheron (près d’une forêt), des forêts qu’on abat et des buissons.', null],
-    pierre: ['La pierre vient de la carrière (près des rochers), des rochers qu’on casse et des cailloux. Plus de rochers ? Touchez l’herbe, puis « Rochers ». Les bateaux en échangent aussi : « Construire », « L’île », « Troc ».', null],
+    bois: ['Le bois vient des cabanes de bûcheron, des forêts qu’on abat et des buissons.', null],
+    pierre: ['La pierre vient de la carrière, des rochers qu’on casse et des cailloux. Les bateaux en échangent aussi : « Construire », « L’île », « Troc ».', null],
     ble: ['Le blé vient des champs et des fermes. Touchez leur bulle pour le ramasser.', null],
     pieces: ['Les pièces de puzzle viennent de l’Atelier du puzzle. Chaque partie gagnée et chaque mission le font avancer, et l’Aventure en offre tous les 10 jours. Sa boutique en vend aussi, dans le jeu Puzzle.', null],
     habitants: ['Les habitants vivent dans les maisons, les cabanes, les fermes et les villages. Ils travaillent tout seuls.', null],

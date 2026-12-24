@@ -61,14 +61,14 @@ export const CHAPITRE_NIVEAU = { 4: 7, 5: 14 };
 
 /**
  * Bâtiments. cout[n] : prix pour atteindre le niveau n + 1 ({ etoiles, bois, pierre, ble }).
- * prod : ressource produite, minutes par unité au niveau 1, et condition éventuelle (voisin nécessaire).
+ * prod : ressource produite, minutes par unité au niveau 1. Rien à avoir à côté : posé, il produit.
  */
 export const BATIMENTS = {
   hameau: {
     nom: 'Cabane de bûcheron', base: 2, debloque: 0, duree: 0.5, aime: { foret: 1, champ: 1, fleurs: 1 }, habitants: 1,
-    prod: { res: 'bois', minutes: 6, besoin: 'foret', portee: 2 },
+    prod: { res: 'bois', minutes: 6 },
     cout: [{ etoiles: 3 }, { etoiles: 2, bois: 5 }, { etoiles: 3, bois: 10, pierre: 3 }, { etoiles: 10, bois: 60, pierre: 40, ble: 30 }, { etoiles: 18, bois: 140, pierre: 110, ble: 80 }],
-    desc: 'Coupe du bois s’il y a une forêt tout près',
+    desc: 'Donne du bois',
   },
   champ: {
     nom: 'Champ de blé', base: 1, debloque: 0, duree: 0.5, aime: { ferme: 2, champ: 1, ruche: 1 }, habitants: 0,
@@ -78,9 +78,9 @@ export const BATIMENTS = {
   },
   carriere: {
     nom: 'Carrière', base: 1, debloque: 5, duree: 0.75, aime: { montagne: 1 }, habitants: 0,
-    prod: { res: 'pierre', minutes: 7, besoin: 'montagne', portee: 2 },
+    prod: { res: 'pierre', minutes: 7 },
     cout: [{ etoiles: 3, bois: 5 }, { etoiles: 2, bois: 8 }, { etoiles: 3, bois: 10, pierre: 5 }, { etoiles: 10, bois: 70, pierre: 30, ble: 30 }, { etoiles: 18, bois: 150, pierre: 90, ble: 80 }],
-    desc: 'Donne de la pierre s’il y a des rochers tout près', surMontagne: false,
+    desc: 'Donne de la pierre', surMontagne: false,
   },
   maison: {
     nom: 'Maison', base: 3, debloque: 0, duree: 0.75, aime: { hameau: 1, maison: 1, village: 1, fleurs: 1, puits: 1 }, habitants: 2,
@@ -163,7 +163,7 @@ export const BATIMENTS = {
   forge: {
     nom: 'Forge', base: 6, debloque: 0, duree: 2, aime: { carriere: 2, village: 1, hameau: 1 }, habitants: 1, prod: { res: 'pierre', minutes: 7 },
     cout: [{ etoiles: 8, bois: 50, pierre: 60 }, { etoiles: 9, bois: 80, pierre: 100, ble: 40 }, { etoiles: 12, bois: 120, pierre: 160, ble: 70 }, { etoiles: 18, bois: 160, pierre: 200, ble: 110 }, { etoiles: 28, bois: 240, pierre: 280, ble: 190 }],
-    desc: 'Le marteau chante, et la pierre arrive même sans rochers',
+    desc: 'Le marteau chante, et la pierre arrive',
   },
   serre: {
     nom: 'Serre', base: 7, debloque: 0, duree: 2.5, aime: { champ: 1, chateau: 2, rosiers: 1, tulipes: 1 }, habitants: 0, prod: { res: 'ble', minutes: 6 },
@@ -421,13 +421,12 @@ export const AMENAGEMENTS = {
   abattre: { nom: 'Abattre la forêt', de: 'foret', vers: 'herbe', minutes: 0.33, gain: { bois: 6 }, cout: {}, desc: 'Donne du bois, libère la place' },
   casser: { nom: 'Casser les rochers', de: 'montagne', vers: 'herbe', minutes: 0.66, gain: { pierre: 8 }, cout: {}, desc: 'Donne de la pierre, libère la place' },
   planter: { nom: 'Planter des arbres', de: 'herbe', vers: 'foret', minutes: 3, gain: {}, cout: { bois: 1 }, desc: 'Une forêt pousse en quelques minutes' },
-  rochers: { nom: 'Apporter des rochers', bouton: 'Rochers', de: 'herbe', vers: 'montagne', minutes: 1, gain: {}, cout: { bois: 10, ble: 10 }, desc: 'De quoi installer une carrière à côté' },
   creuser: { nom: 'Creuser un étang', de: 'herbe', vers: 'etang', minutes: 0.5, gain: {}, cout: { etoiles: 2 }, desc: 'Un étang embellit ses voisins' },
   combler: { nom: 'Combler l’étang', de: 'etang', vers: 'herbe', minutes: 0.25, gain: {}, cout: {}, desc: 'Rend la case constructible' },
   debroussailler: { nom: 'Débroussailler', de: 'buisson', vers: 'herbe', minutes: 0.15, gain: { bois: 3 }, cout: {}, desc: 'Un peu de bois, et la place est libre' },
   cailloux: { nom: 'Ramasser les cailloux', de: 'caillou', vers: 'herbe', minutes: 0.15, gain: { pierre: 3 }, cout: {}, desc: 'Un peu de pierre, et la place est libre' },
 };
-export const ORDRE_AMENAGEMENTS = ['abattre', 'casser', 'planter', 'rochers', 'creuser', 'combler', 'debroussailler', 'cailloux'];
+export const ORDRE_AMENAGEMENTS = ['abattre', 'casser', 'planter', 'creuser', 'combler', 'debroussailler', 'cailloux'];
 /** Ce qui repousse tout seul sur l'herbe libre (comme les arbustes des jeux de construction) : vite enlevé, un peu de ressources. */
 export const OBSTACLES = ['buisson', 'caillou'];
 export const INTERVALLE_POUSSE = 3 * 60 * MINUTE;
@@ -1081,19 +1080,8 @@ export function retirer(e, n, x, y) {
 
 // ---------- Production ----------
 
-/** Le bâtiment produit-il ? (une cabane a besoin d'une forêt proche, une carrière de rochers) */
-export function produit(ile, x, y) {
-  const c = ile.cases[cle(x, y)];
-  const def = c && BATIMENTS[c.type];
-  if (!def?.prod || c.niveau === 0) return false;
-  const { besoin, portee } = def.prod;
-  if (!besoin) return true;
-  for (let dy = -portee; dy <= portee; dy++) for (let dx = -portee; dx <= portee; dx++) {
-    if (Math.abs(dx) + Math.abs(dy) > portee || (!dx && !dy)) continue;
-    if (terrainDe(ile, x + dx, y + dy) === besoin && !ile.cases[cle(x + dx, y + dy)]) return true;
-  }
-  return false;
-}
+/** Le bâtiment produit-il ? Dès qu'il est posé et fini, où qu'il soit : on peut libérer la place autour et décorer. */
+export const produit = (ile, x, y) => { const c = ile.cases[cle(x, y)]; return Boolean(c && BATIMENTS[c.type]?.prod && c.niveau > 0); };
 
 /** `ile` : son île, pour compter les bonus des découvertes. Temps pour produire une unité (ms) ; l'Atelier a sa propre table, les autres vont plus vite à chaque niveau. */
 export function periode(c, ile = null) {
@@ -1188,17 +1176,6 @@ export function peutAmenager(ile, x, y, action) {
   const a = AMENAGEMENTS[action];
   if (!estTerre(ile, x, y) || ile.cases[cle(x, y)] || ile.travaux[cle(x, y)]) return false;
   return terrainDe(ile, x, y) === a.de;
-}
-
-/** Les bâtiments qui ne produiraient plus rien sans cette forêt ou ces rochers. */
-export function dependants(ile, x, y) {
-  const k = cle(x, y), terrain = ile.terrain[k];
-  if (!terrain) return [];
-  const actifs = Object.keys(ile.cases).filter((q) => BATIMENTS[ile.cases[q].type]?.prod?.besoin === terrain && produit(ile, ...coord(q)));
-  delete ile.terrain[k];
-  const arretes = actifs.filter((q) => !produit(ile, ...coord(q))).map((q) => ile.cases[q].type);
-  ile.terrain[k] = terrain;
-  return arretes;
 }
 
 export function amenager(e, n, x, y, action, etoiles, payerEtoiles, t) {

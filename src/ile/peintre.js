@@ -59,7 +59,7 @@ export function imageCase(ile, x, y, t) {
     if (c.chantier) img.echafaudage = true;
     return img;
   }
-  if (w) return { f: 's', c: { abattre: S.souche, casser: S.gravats, planter: S.pousse, rochers: S.gravats, creuser: S.chantier[0], combler: S.chantier[0], debroussailler: S.souche, cailloux: S.chantier[0] }[w.action] };
+  if (w) return { f: 's', c: { abattre: S.souche, casser: S.gravats, planter: S.pousse, creuser: S.chantier[0], combler: S.chantier[0], debroussailler: S.souche, cailloux: S.chantier[0] }[w.action] };
   if (terrain === 'foret') { const pile = bosquet(x, y); return { f: 's', c: S.pins[0], pile }; }
   if (terrain === 'montagne') return { f: 's', c: S.rochers[0], pile: rocaille(x, y) };
   if (terrain === 'etang') return { f: 's', c: S.etang, sol: true };

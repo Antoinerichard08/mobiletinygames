@@ -5,7 +5,7 @@ import {
   peutPoser, construire, ameliorer, accelerer, prixAcceleration, actualiser, decorer, retirer, produit, stock,
   ramasser, recoltePrete, recoltesPretes, periode, plafond, toutRamasser, amenager, peutAmenager, acheterCase, coutCase, casesAchetables, peutAcheter, nbTerres, beauteIle, beauteTotale,
   formeOrganique, deplacer, peutDeplacer, alleeEn, apercuDeplacement,
-  ilesOuvertes, estDebloque, apercu, habitants, manque, pointsCase, voisinsDe, PRIX_CASE_MAX, dependants, AMENAGEMENTS,
+  ilesOuvertes, estDebloque, apercu, habitants, manque, pointsCase, voisinsDe, PRIX_CASE_MAX,
 } from '../src/ile/regles.js';
 
 const T0 = 1_800_000_000_000;
@@ -23,7 +23,6 @@ function caseHerbe(e, condition = () => true) {
   }
   return null;
 }
-const pres = (e, terrain) => (x, y) => voisinsDe(x, y).some(([vx, vy]) => terrainDe(e.iles[0], vx, vy) === terrain);
 
 /** Une case d'eau qui touche la terre par un côté. */
 function caseCote(ile) {
@@ -121,22 +120,21 @@ test('production en temps réel, avec un plafond, même appli fermée', () => {
   assert.equal(stock(ile, x, y, fin + unite * 4), 1, 'l’unité en cours est conservée');
 });
 
-test('la cabane de bûcheron ne coupe du bois que près d’une forêt', () => {
-  const e = etatVide();
-  const payer = bourse(20);
-  const loin = caseHerbe(e, (x, y) => {
-    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) + Math.abs(dy) <= 2 && terrainDe(e.iles[0], x + dx, y + dy) === 'foret') return false;
-    return true;
-  });
-  const proche = caseHerbe(e, pres(e, 'foret'));
-  assert.ok(proche);
-  construire(e, 0, ...proche, 'hameau', 20, payer, T0);
-  if (loin) construire(e, 0, ...loin, 'hameau', 20, payer, T0);
+test('une cabane ou une carrière produit où qu’on la pose, même sans forêt ni rochers sur l’île', () => {
+  const e = etatVide(), ile = e.iles[0], payer = bourse(20);
+  for (const k of Object.keys(ile.terrain)) delete ile.terrain[k];
+  e.campagne.chapitre = 20;
+  e.ressources = { bois: 20, pierre: 0, ble: 0 };
+  const bois = caseHerbe(e);
+  assert.equal(construire(e, 0, ...bois, 'hameau', 20, payer, T0).ok, true);
   actualiser(e, T0 + 10 * MINUTE);
-  assert.equal(produit(e.iles[0], ...proche), true);
-  if (loin) assert.equal(produit(e.iles[0], ...loin), false);
-  const total = toutRamasser(e, T0 + 30 * MINUTE);
-  assert.ok(total.bois > 0);
+  const pierre = caseHerbe(e);
+  ile.cases[cle(...pierre)] = { type: 'carriere', niveau: 1, chantier: null, depuis: T0 + 10 * MINUTE };
+  assert.equal(produit(ile, ...bois), true);
+  assert.equal(produit(ile, ...pierre), true);
+  const total = toutRamasser(e, T0 + 60 * MINUTE);
+  assert.ok(total.bois > 0 && total.pierre > 0);
+  for (const [type, b] of Object.entries(BATIMENTS)) assert.ok(!b.prod?.besoin, `${type} : rien à avoir à côté`);
 });
 
 test('améliorer : nouveau chantier, coût du niveau suivant, accélération possible', () => {
@@ -175,30 +173,9 @@ test('aménager : abattre donne du bois, casser donne de la pierre, planter fait
   assert.equal(terrainDe(ile, ...coord(foret)), 'foret');
 });
 
-test('la pierre ne peut pas venir à manquer : on fait revenir des rochers, et la carrière repart', () => {
-  const e = etatVide(), ile = e.iles[0], [x, y] = caseHerbe(e);
-  for (const k of Object.keys(ile.terrain)) delete ile.terrain[k];
-  ile.cases[cle(x, y)] = { type: 'carriere', niveau: 1, chantier: null, depuis: T0 };
-  assert.equal(produit(ile, x, y), false, 'plus un rocher');
-  const [a, b] = [[x + 2, y], [x - 2, y], [x, y + 2], [x, y - 2], [x + 1, y + 1]].find(([u, v]) => peutAmenager(ile, u, v, 'rochers'));
-  assert.equal(amenager(e, 0, a, b, 'rochers', 0, () => true, T0).raison, 'cout');
-  e.ressources = { bois: 10, pierre: 0, ble: 10 };
-  assert.equal(amenager(e, 0, a, b, 'rochers', 0, () => true, T0).ok, true);
-  assert.deepEqual(e.ressources, { bois: 0, pierre: 0, ble: 0 });
-  actualiser(e, T0 + 2 * MINUTE);
-  assert.equal(terrainDe(ile, a, b), 'montagne');
-  assert.equal(produit(ile, x, y), true);
-  assert.deepEqual(dependants(ile, a, b), ['carriere'], 'casser ces rochers l’arrêterait : le jeu prévient');
-  assert.equal(terrainDe(ile, a, b), 'montagne', 'on n’a fait que regarder');
-  assert.deepEqual(dependants(ile, x, y), []);
-  // les faire venir puis les casser ne rapporte pas : c'est un dépannage, moins bon qu'une carrière
-  assert.ok(AMENAGEMENTS.casser.gain.pierre * 2 < AMENAGEMENTS.rochers.cout.bois + AMENAGEMENTS.rochers.cout.ble);
-});
-
 test('la pierre arrive aussi vite que le bois, à peu de chose près', () => {
   const minutes = (type) => BATIMENTS[type].prod.minutes;
   assert.ok(minutes('carriere') <= minutes('hameau') * 1.25);
-  assert.ok(BATIMENTS.carriere.prod.portee === BATIMENTS.hameau.prod.portee);
 });
 
 test('un étang embellit l’île et ses voisins', () => {

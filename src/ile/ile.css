@@ -409,7 +409,6 @@ html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior:
 .fiche-lignes li b { text-align: right; }
 .fiche-lignes li i { font-style: normal; color: #a07a4a; padding: 0 4px; }
 .fiche-lignes li em { font-style: normal; color: #2f8a16; }
-.fiche-lignes li.alerte { color: #c0261a; }
 .fiche-sous { font-weight: 700; margin-top: 6px; }
 .aime { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .aime li { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 12px; background: #fff; border: 2px solid #ecd6aa; }

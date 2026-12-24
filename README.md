@@ -118,8 +118,8 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
     décoration qu'on ne trouve nulle part ailleurs (après 2, 5, 9 et 14 parties ; à Noël, du 5 décembre au 20 janvier,
     huit cadeaux différents). Le sapin, le bonhomme de neige, les paquets et le traîneau ont quatre modèles chacun : le jeu
     les alterne, et **« Changer »** permet de choisir. Le calendrier est dans les options de l'île.
-  - **L'équilibre** : la pierre arrive à peu près au même rythme que le bois, et ne peut pas venir à manquer (l'herbe, puis
-    **« Rochers »**, en fait revenir près d'une carrière). Une case de terre coûte au plus 4 étoiles et 20 pierres. Les bateaux
+  - **L'équilibre** : la pierre arrive à peu près au même rythme que le bois, et une cabane de bûcheron
+    ou une carrière produit où qu'on la pose, sans forêt ni rochers autour : on peut libérer la place pour décorer. Une case de terre coûte au plus 4 étoiles et 20 pierres. Les bateaux
     du troc rachètent aussi le surplus contre des étoiles : 60 pour la première de la journée, puis le double à chaque fois.
   - **Les codes cadeaux** : dans les options de l'accueil, « J'ai un code » ouvre un cadeau (étoiles, bois, pierre, blé, pièces
     de puzzle, appâts, décorations de fête). On crée les codes à l'adresse du jeu suivie de `#/codes` ; chacun ne sert qu'une
