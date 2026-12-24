@@ -73,7 +73,7 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
   - **Construire** (en bas à droite) : choisissez un bâtiment, il apparaît sur l'île en transparence. Touchez une
     case entourée (le chiffre, c'est la beauté gagnée ; la meilleure case est en or), puis la coche verte ✓.
   - Dans « Construire », un onglet pour les **bâtiments**, un pour les **chemins** (barrières, haies, pont, rails…), un pour les **décorations** :
-    elles sont rangées par familles, plusieurs par ligne, et défilent de haut en bas. Une décoration se pose une seule fois ; un chemin reste
+    elles sont rangées par familles. Partout, plusieurs cases par ligne, qui défilent de haut en bas. Une décoration se pose une seule fois ; un chemin reste
     en main pour continuer, jusqu'à la croix.
   - **Touchez un bâtiment** : son nom s'affiche et des boutons ronds apparaissent en bas (Infos, Améliorer,
     Ramasser, Finir, Déplacer, Retirer). Touchez une forêt pour l'abattre, des rochers pour les casser, l'herbe
@@ -97,7 +97,7 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
     de tout : bâtir, relier des chemins, donner des matériaux, gagner aux autres jeux, avancer dans l'Aventure…
     Un jeu ne plaît pas ? « Un autre jeu » le remplace. En jouant régulièrement, il faut **environ un an** pour tout
     finir ; rien ne se perd si l'on s'absente.
-  - **La science et les ères** : chaque partie donne du **savoir** (Rose, puis « Découvertes »). La **Maison des savants**
+  - **La science et les ères** : chaque partie donne du **savoir** (Rose, puis « Découvertes »). Une barre montre où en est la recherche en cours. La **Maison des savants**
     (chapitre 3) en fait des découvertes : nouveaux bâtiments, décorations, récoltes et chantiers plus rapides. Une partie
     gagnée fait avancer la recherche de 30 minutes. Quand tout est découvert, on agrandit la Maison et la ville **change d'ère** :
     Pionniers, Artisans, Lumières, Vapeur, Électricité, Étoiles. Avec une gare et quatre rails reliés, un petit train roule.

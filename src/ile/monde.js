@@ -412,15 +412,15 @@ export function creerRendu(toile) {
 
   // ---------- Au-dessus des cases : minuteurs, récoltes, choix ----------
 
-  function barre(cx, haut, largeur, p, libelle) {
+  function barre(cx, haut, largeur, p, libelle = '', couleur = '#7bd93d') {
     const z = Z(), h = Math.max(7 * dpr, z * 0.14);
     rondRect(cx - largeur / 2, haut, largeur, h, h / 2);
     ctx.fillStyle = 'rgba(20, 28, 40, .78)';
     ctx.fill();
     rondRect(cx - largeur / 2 + 2 * dpr, haut + 2 * dpr, Math.max(h - 4 * dpr, (largeur - 4 * dpr) * p), h - 4 * dpr, (h - 4 * dpr) / 2);
-    ctx.fillStyle = '#7bd93d';
+    ctx.fillStyle = couleur;
     ctx.fill();
-    texte(libelle, cx, haut - taillePolice(0.17, 12) * 0.62, taillePolice(0.26, 14));
+    if (libelle) texte(libelle, cx, haut - taillePolice(0.17, 12) * 0.62, taillePolice(0.26, 14));
   }
 
   /** Une récolte prête : une petite bulle ronde, avec seulement ce qu'on y gagne. La zone à toucher est plus large qu'elle. */
@@ -462,7 +462,12 @@ export function creerRendu(toile) {
         const p = Math.min(1, Math.max(0, (s.t - w.debut) / (w.fin - w.debut)));
         barre(cx, Y(oy + y) - Math.max(7 * dpr, z * 0.14) - 2 * dpr, z * 0.92, p, duree(w.fin - s.t));
       }
+      const rech = s.E.science.enCours;
       for (const [k, c] of Object.entries(ile.cases)) {
+        if (c.type === 'academie' && rech && !c.chantier && !(s.deplacement?.n === n && s.deplacement.de === k)) { // les savants cherchent : une fine barre bleue, sans un mot
+          const [x, y] = coord(k), p = Math.min(1, Math.max(0, (s.t - rech.debut) / Math.max(1, rech.fin - rech.debut)));
+          barre((X(ox + x) + X(ox + x + 1)) / 2, Y(oy + y) - Math.max(7 * dpr, z * 0.14) - 2 * dpr, z * 0.92, p, '', '#58b4ff');
+        }
         if (c.type === 'potager' && !(s.deplacement?.n === n && s.deplacement.de === k)) { // des plantes mûres attendent au potager
           const mur = c.niveau > 0 && mursAuJardin(s.E, s.t);
           if (mur) { const [x, y] = coord(k); cibles.push({ genre: 'jardin', ...bulle((X(ox + x) + X(ox + x + 1)) / 2, Y(oy + y) + z * 0.12, 'jardin', s.temps, s.reduit) }); }

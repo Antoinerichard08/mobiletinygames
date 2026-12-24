@@ -558,6 +558,8 @@ function majHud() {
 }
 
 /** Les savants peuvent faire une découverte tout de suite. */
+/** Où en est la recherche en cours, de 0 à 100. */
+const partRecherche = (r, t) => Math.floor(Math.min(1, Math.max(0, (t - r.debut) / Math.max(1, r.fin - r.debut))) * 100);
 const savoirPret = () => !E.science.enCours && Boolean(trouver(E, 'academie')) && decouvertesDe(ere(E)).some((id) => !empechement(E, id, true));
 
 /** Montre un élément discret pendant un moment (la classe s'enlève toute seule). */
@@ -607,7 +609,7 @@ function infosCase(n, k) {
   if (c) {
     const def = BATIMENTS[c.type] || DECORS[c.type];
     let sous = BATIMENTS[c.type] ? `Niveau ${c.niveau} sur ${niveauMax(c.type)}` : `${pointsCase(ile, x, y)} de beauté`;
-    if (c.type === 'academie') sous = ERES[ere(E)].titre;
+    if (c.type === 'academie') sous = E.science.enCours ? `${DECOUVERTES[E.science.enCours.id].nom} · ${partRecherche(E.science.enCours, t)}\u00a0%` : ERES[ere(E)].titre;
     if (c.chantier) sous = c.niveau === 0 ? `En construction · ${duree(c.chantier.fin - t)}` : `Vers le niveau ${c.chantier.vers} · ${duree(c.chantier.fin - t)}`;
     return { nom: def.nom, sous };
   }
@@ -1437,84 +1439,64 @@ function etapeBoutique() {
   const type = rose.etape()?.type;
   return type ? { onglet: rayonDe(type), montrer: type } : null;
 }
-/** La boutique, par rayons : de grandes cartes pour les bâtiments ; pour les chemins et les décorations, des cases qui défilent de haut en bas. */
+/** Une carte de la boutique (bâtiments, menus de l'île) : l'image à gauche, les mots à droite, et le prix en bas s'il y en a un. */
+const carteBoutique = ({ attributs, classe = '', image, nom, infos = '', desc, prix = '' }) => `<button class="carte ${classe}" ${attributs}>
+      <span class="carte-image">${image}</span>
+      <span class="carte-mots"><b>${nom}</b>${infos ? `<small>${infos}</small>` : ''}<span>${desc}</span></span>${prix ? `<span class="carte-prix">${prix}</span>` : ''}
+    </button>`;
+/** Le rayon des bâtiments : ceux qu'on n'a pas encore, ceux qu'on peut refaire, les prochains ; et à la fin, ceux qui ne se bâtissent qu'une fois et sont déjà là. */
+function rayonBatiments(montrer) {
+  const carte = (type) => {
+    const def = BATIMENTS[type], ouvert = estDebloque(E, type), cout = def.cout[0], nb = combienSurLIle(type), image = `${imageHtml(imageType(type), 64)}${nb && !def.unique ? `<i aria-label="${nb} sur l’île">×${nb}</i>` : ''}`;
+    if (def.unique && nb) return carteBoutique({ attributs: `data-unique="${type}"`, classe: 'construit', image, nom: def.nom, desc: def.desc });
+    return carteBoutique({
+      attributs: `data-genre="construire" data-type="${type}" ${ouvert ? '' : 'aria-disabled="true"'}`, classe: !ouvert ? 'verrou' : peutPayer(E, solde(), cout) ? '' : 'cher', image, nom: def.nom,
+      infos: `Beauté\u00a0${def.base}+ · ${duree(dureeChantier(type, 1, E)).replace(/ /g, '\u00a0')}`, desc: def.desc, prix: ouvert ? coutHtml(cout, 20) : `${ICONE.cadenas}<span>${condition(type)}</span>`,
+    });
+  };
+  const ouverts = ORDRE_BATIMENTS.filter((t) => estDebloque(E, t)), faits = ouverts.filter((t) => BATIMENTS[t].unique && combienSurLIle(t));
+  const neufs = ouverts.filter((t) => !combienSurLIle(t)), encore = ouverts.filter((t) => !neufs.includes(t) && !faits.includes(t));
+  const quand = (t) => BATIMENTS[t].chapitre || 1;
+  const fermes = ORDRE_BATIMENTS.filter((t) => !ouverts.includes(t)).sort((a, b) => quand(a) - quand(b)).filter((t, i) => i < PROCHAINES || t === montrer);
+  const groupe = (nom, types) => (types.length ? `<h3>${nom}</h3>${types.map(carte).join('')}` : '');
+  return groupe(encore.length ? 'Nouveaux' : 'À bâtir', neufs) + groupe('En bâtir d’autres', encore) + groupe('Bientôt', fermes) + groupe('Déjà sur l’île', faits);
+}
+/** Le rayon « L'île » : tout ce qui n'est pas à poser. */
+function rayonIle() {
+  const ile = E.iles[E.active], prix = prixBatisseur(E);
+  const menu = (id, image, nom, desc, cout = '') => carteBoutique({ attributs: `data-special="${id}"`, classe: 'menu', image, nom, desc, prix: cout });
+  return menu('journee', sprite(S.habitant(4, 0), 64), 'Ma journée', 'Le temps qu’il fait, les services des voisins, la pêche et le potager.')
+    + menu('musee', sprite(S.nature.paonjour, 64), 'Mes collections', 'Poissons, papillons, fleurs… et vos tableaux du Puzzle.')
+    + menu('agrandir', ICONE.agrandir, 'Agrandir l’île', 'Choisissez les cases d’eau qui deviennent de la terre, une à une.', `${coutHtml(coutCase(ile), 20)}<small>la case</small>`)
+    + menu('batisseurs', sprite(S.habitant(3, 3), 64), 'Bâtisseurs', `${batisseurs(E)} au travail. Chacun mène un chantier à la fois.`, prix !== null ? `${coutHtml({ etoiles: prix }, 20)}<small>le suivant</small>` : '<b>Au complet</b>')
+    + menu('progression', `<span class="or">${ICONE.etoile}</span>`, 'Ce qui vous attend', 'Tout ce que la beauté de l’île va débloquer.')
+    + menu('troc', tuile(T.bateaux[0], 64), 'Troc des bateaux', 'Échangez ce que vous avez en trop contre ce qui vous manque.')
+    + menu('saison', sprite(S.decor[{ printemps: 'cerisier', ete: 'arbre', automne: 'automne', hiver: 'bonhomme' }[saison()]], 64), 'Saison et lumière', 'Suivre le calendrier, ou garder votre saison préférée.')
+    + menu('fetes', sprite(S.decor[fetes.enCours()?.decors[0] || 'cadeaux'], 64), 'Les fêtes', 'Noël, Pâques, le 14 juillet… et leurs décorations à gagner.');
+}
+
+/** La boutique, par rayons : des cases, plusieurs par ligne, qui défilent toujours de haut en bas. */
 async function ouvrirBoutique(cible = null) {
   const prevu = ui.boutique?.annonce || etapeBoutique();
   if (!cible?.onglet && prevu) cible = { ...cible, ...prevu };
   ui.boutique = { onglet: cible?.onglet || ui.boutique?.onglet || 'batiments', cible: cible?.cle ? cible : null, hauteurs: ui.boutique?.hauteurs || {} };
   let montrer = cible?.montrer;
+  const RAYONS = { batiments: ['Bâtiments', rayonBatiments], chemins: ['Chemins', () => CHEMINS.map(article).join('')], decors: ['Décorations', rayonDecors], ile: ['L’île', rayonIle] };
   const dessiner = () => {
-    const { onglet, hauteurs } = ui.boutique, enCases = onglet === 'chemins' || onglet === 'decors';
-    let cartes = '';
-    if (onglet === 'chemins' || onglet === 'decors') {
-      cartes = onglet === 'chemins' ? CHEMINS.map(article).join('') : rayonDecors(montrer);
-    } else if (onglet === 'batiments') {
-      // ce qu'on peut bâtir d'abord ; ce qui viendra plus tard ensuite, dans l'ordre de l'histoire
-      const rang = (type) => (estDebloque(E, type) ? 0 : BATIMENTS[type].chapitre || 1);
-      for (const type of [...ORDRE_BATIMENTS].sort((x, y) => rang(x) - rang(y))) {
-        const def = BATIMENTS[type], ouvert = estDebloque(E, type), cout = def.cout[0], nb = combienSurLIle(type);
-        if (def.unique && nb) {
-          cartes += `<button class="carte construit" data-unique="${type}">
-            <span class="carte-image">${imageHtml(imageType(type), 84)}</span><span class="carte-nom">${def.nom}</span>
-            <span class="carte-desc">${def.desc}</span><span class="carte-prix"><b>Déjà sur l’île</b></span></button>`;
-          continue;
-        }
-        cartes += `<button class="carte ${ouvert ? '' : 'verrou'} ${ouvert && !peutPayer(E, solde(), cout) ? 'cher' : ''}" data-genre="construire" data-type="${type}" ${ouvert ? '' : 'aria-disabled="true"'}>
-          <span class="carte-image">${imageHtml(imageType(type), 84)}</span>
-          <span class="carte-nom">${def.nom}</span>
-          <span class="carte-infos"><span>${ICONE.etoile}<span>Beauté ${def.base}+</span></span><span>${ICONE.horloge}<span>${duree(dureeChantier(type, 1, E))}</span></span></span>
-          <span class="carte-desc">${def.desc}</span>
-          ${nb ? `<span class="carte-nb">${nb} sur l’île</span>` : ''}
-          <span class="carte-prix">${ouvert ? coutHtml(cout, 20) : `${ICONE.cadenas}<span>${condition(type)}</span>`}</span>
-        </button>`;
-      }
-    } else {
-      const ile = E.iles[E.active], prix = prixBatisseur(E);
-      cartes += `<button class="carte" data-special="agrandir"><span class="carte-image grand-ic">${ICONE.agrandir}</span><span class="carte-nom">Agrandir l’île</span>
-        <span class="carte-desc">Choisissez les cases d’eau qui deviennent de la terre, une à une.</span><span class="carte-prix">${coutHtml(coutCase(ile), 20)}<small>la case</small></span></button>`;
-      cartes += `<button class="carte" data-special="batisseurs"><span class="carte-image">${sprite(S.habitant(3, 3), 84)}</span><span class="carte-nom">Bâtisseurs</span>
-        <span class="carte-desc">${batisseurs(E)} au travail. Chacun mène un chantier à la fois.</span><span class="carte-prix">${prix !== null ? coutHtml({ etoiles: prix }, 20) : '<b>Au complet</b>'}</span></button>`;
-      cartes += `<button class="carte" data-special="progression"><span class="carte-image grand-ic or">${ICONE.etoile}</span><span class="carte-nom">Ce qui vous attend</span>
-        <span class="carte-desc">Tout ce que la beauté de l’île va débloquer.</span><span class="carte-prix"><b>Voir</b></span></button>`;
-      cartes += `<button class="carte" data-special="troc"><span class="carte-image">${tuile(T.bateaux[0], 84)}</span><span class="carte-nom">Troc des bateaux</span>
-        <span class="carte-desc">Échangez ce que vous avez en trop contre ce qui vous manque.</span><span class="carte-prix"><b>Échanger</b></span></button>`;
-      cartes = `<button class="carte" data-special="journee"><span class="carte-image">${sprite(S.habitant(4, 0), 84)}</span><span class="carte-nom">Ma journée</span>
-        <span class="carte-desc">Le temps qu’il fait, les services des voisins, la pêche et le potager.</span><span class="carte-prix"><b>Voir</b></span></button>
-        <button class="carte" data-special="musee"><span class="carte-image">${sprite(S.nature.paonjour, 84)}</span><span class="carte-nom">Mes collections</span>
-        <span class="carte-desc">Poissons, papillons, fleurs… et vos tableaux du Puzzle.</span><span class="carte-prix"><b>Regarder</b></span></button>${cartes}`;
-      cartes += `<button class="carte" data-special="saison"><span class="carte-image">${sprite(S.decor[{ printemps: 'cerisier', ete: 'arbre', automne: 'automne', hiver: 'bonhomme' }[saison()]], 84)}</span><span class="carte-nom">Saison et lumière</span>
-        <span class="carte-desc">Suivre le calendrier, ou garder votre saison préférée.</span><span class="carte-prix"><b>Choisir</b></span></button>`;
-      cartes += `<button class="carte" data-special="fetes"><span class="carte-image">${sprite(S.decor[fetes.enCours()?.decors[0] || 'cadeaux'], 84)}</span><span class="carte-nom">Les fêtes</span>
-        <span class="carte-desc">Noël, Pâques, le 14 juillet… et leurs décorations à gagner.</span><span class="carte-prix"><b>Voir</b></span></button>`;
-    }
-    const corps = $('#ile-fenetre .panneau-corps', scene);
-    corps.innerHTML = `<div class="onglets" role="tablist">
-        ${[['batiments', 'Bâtiments'], ['chemins', 'Chemins'], ['decors', 'Décorations'], ['ile', 'L’île']].map(([id, nom]) => `<button role="tab" data-onglet="${id}" aria-selected="${id === onglet}">${nom}</button>`).join('')}
+    const { onglet, hauteurs } = ui.boutique, corps = $('#ile-fenetre .panneau-corps', scene);
+    corps.innerHTML = typo(`<div class="onglets" role="tablist">
+        ${Object.entries(RAYONS).map(([id, [nom]]) => `<button role="tab" data-onglet="${id}" aria-selected="${id === onglet}">${nom}</button>`).join('')}
       </div>
-      ${enCases ? `<div class="cases">${cartes}</div>` : `<div class="rayon"><button class="defiler gauche" data-defiler="-1" aria-label="Voir les précédents">${ICONE.gauche}</button>
-        <div class="cartes">${cartes}</div>
-        <button class="defiler droite" data-defiler="1" aria-label="Voir les suivants">${ICONE.droite}</button></div>`}`;
-    const entrer = (els) => { if (!reduit()) els.forEach((c, i) => c.animate([{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, delay: i * (enCases ? 14 : 35), easing: 'ease-out', fill: 'backwards' })); };
-    if (enCases) {
-      const cases = $('.cases', corps), voulue = montrer && $(`.article[data-type="${montrer}"]`, cases), dans = (c) => c.offsetTop - cases.offsetTop;
-      montrer = null;
-      voulue?.classList.add('cherchee');
-      cases.scrollTop = voulue ? dans(voulue) - (cases.clientHeight - voulue.offsetHeight) / 2 : hauteurs[onglet] || 0; // sinon, là où on l'avait laissé
-      cases.addEventListener('scroll', () => { hauteurs[onglet] = cases.scrollTop; }, { passive: true });
-      return entrer([...cases.children].filter((c) => dans(c) + c.offsetHeight > cases.scrollTop && dans(c) < cases.scrollTop + cases.clientHeight));
-    }
-    const rayon = $('.cartes', corps);
-    const majDefiler = () => {
-      $('.defiler.gauche', corps).disabled = rayon.scrollLeft < 8;
-      $('.defiler.droite', corps).disabled = rayon.scrollLeft + rayon.clientWidth > rayon.scrollWidth - 8;
-    };
-    rayon.addEventListener('scroll', majDefiler, { passive: true });
-    majDefiler();
-    const cherchee = montrer && $(`.carte[data-type="${montrer}"]`, rayon);
+      <div class="cases ${onglet === 'batiments' || onglet === 'ile' ? 'larges' : ''}">${RAYONS[onglet][1](montrer)}</div>`);
+    const cases = $('.cases', corps), voulue = montrer && $(`[data-type="${montrer}"]`, cases), dans = (c) => c.offsetTop - cases.offsetTop;
     montrer = null;
-    if (cherchee) { cherchee.classList.add('cherchee'); rayon.scrollLeft = cherchee.offsetLeft - rayon.offsetLeft - 60; majDefiler(); }
-    // seules les cartes visibles entrent en scène, l'une après l'autre
-    entrer([...rayon.children].filter((c) => c.offsetLeft - rayon.offsetLeft + c.offsetWidth > rayon.scrollLeft && c.offsetLeft - rayon.offsetLeft < rayon.scrollLeft + rayon.clientWidth));
+    voulue?.classList.add('cherchee');
+    cases.scrollTop = voulue ? dans(voulue) - (cases.clientHeight - voulue.offsetHeight) / 2 : hauteurs[onglet] || 0; // sinon, là où on l'avait laissé
+    cases.addEventListener('scroll', () => { hauteurs[onglet] = cases.scrollTop; }, { passive: true });
+    if (reduit()) return;
+    // seules les cases visibles entrent en scène, l'une après l'autre
+    [...cases.children].filter((c) => dans(c) + c.offsetHeight > cases.scrollTop && dans(c) < cases.scrollTop + cases.clientHeight)
+      .forEach((c, i) => c.animate([{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, delay: i * 14, easing: 'ease-out', fill: 'backwards' }));
   };
   const libres = batisseursLibres(E), bourse = [['etoiles', etoilesTexte()], ...RESSOURCES.map((r) => [r, modeDev() ? '∞' : E.ressources[r]])];
   const entete = `<div class="bourse">${bourse.map(([r, v]) => `<span>${icone(r, 24)}<b>${v}</b></span>`).join('')}<button data-special="batisseurs" class="${libres ? '' : 'occupes'}" aria-label="Bâtisseurs libres : ${libres} sur ${batisseurs(E)}">${sprite(S.habitant(3, 3), 26)}<b>${libres}/${batisseurs(E)}</b></button></div>`;
@@ -1524,8 +1506,6 @@ async function ouvrirBoutique(cible = null) {
   const surClic = (e) => {
     const o = e.target.closest('[data-onglet]');
     if (o) { ui.boutique.onglet = o.dataset.onglet; return dessiner(); }
-    const d = e.target.closest('[data-defiler]');
-    if (d) { const r = $('.cartes', fond); r.scrollBy({ left: Number(d.dataset.defiler) * r.clientWidth * 0.8, behavior: reduit() ? 'auto' : 'smooth' }); return; }
     const s = e.target.closest('[data-special]');
     if (s) { ui.fermerFenetre(''); ui.apresBoutique = s.dataset.special; return; }
     const unique = e.target.closest('[data-unique]');
@@ -1586,6 +1566,8 @@ async function fenetreProgression() {
 
 // ---------- La science ----------
 
+/** L'image d'une découverte : ce qu'elle permet de bâtir, ou la ressource qu'elle améliore. */
+const imageDecouverte = (d, taille) => (d.ouvre ? imageHtml(imageType(d.ouvre.at(-1)), taille) : icone(['bois', 'pierre', 'ble'].find((r) => d.bonus[r]) || 'savoir', taille - 8));
 /** Les découvertes, ère par ère : ce qu'on cherche, ce qu'on sait, et comment passer à l'ère suivante. */
 async function fenetreRecherche(montree = null) {
   fermerGuide();
@@ -1601,17 +1583,34 @@ async function fenetreRecherche(montree = null) {
     return r === 'batir' ? ouvrirBoutique({ onglet: 'batiments', montrer: 'academie' }) : undefined;
   }
   let vue = montree || ere(E);
+  /** En tête de la fenêtre, quelle que soit l'ère qu'on regarde : ce que les savants cherchent, et où ils en sont. */
+  const enCoursHtml = () => {
+    const r = E.science.enCours, d = DECOUVERTES[r?.id];
+    if (!r) return '';
+    return `<section class="recherche-en-cours"><span class="dec-image">${imageDecouverte(d, 48)}</span><div><p><span>En ce moment : <b>${d.nom}</b></span><small data-reste></small></p>
+        <div class="jauge-grande" role="progressbar" aria-label="Recherche en cours" aria-valuemin="0" aria-valuemax="100"><i></i><span></span></div></div><button class="petit-bouton violet" data-dec="finir" aria-label="Finir tout de suite, avec des étoiles"></button></section>`;
+  };
+  /** La barre avance sous les yeux, sans redessiner la fenêtre. */
+  const avancer = () => {
+    const r = E.science.enCours, bloc = $('.recherche-en-cours', fond), t = maintenant();
+    if (!r || !bloc) return;
+    const part = partRecherche(r, t), barre = $('.jauge-grande', bloc), prix = `${ICONE.eclair}${prixAcceleration({ chantier: r }, t)} ★`, bouton = $('[data-dec]', bloc);
+    barre.setAttribute('aria-valuenow', part);
+    $('i', barre).style.width = `${Math.max(3, part)}%`;
+    $('span', barre).textContent = `${part}\u00a0%`;
+    $('[data-reste]', bloc).textContent = `encore ${duree(r.fin - t)}`;
+    if (bouton.dataset.prix !== prix) { bouton.dataset.prix = prix; bouton.innerHTML = prix; }
+  };
   const fond = $('#ile-fenetre', scene);
   const dessiner = (haut = true) => {
-    const t = maintenant(), rech = E.science.enCours, la = ere(E), reste = restantes(E, la).length;
+    const rech = E.science.enCours, la = ere(E), reste = restantes(E, la).length;
     const cartes = decouvertesDe(vue).map((id) => {
       const d = DECOUVERTES[id], su = connait(E, id), encours = rech?.id === id, non = empechement(E, id, true);
-      const image = d.ouvre ? imageHtml(imageType(d.ouvre.at(-1)), 48) : icone(['bois', 'pierre', 'ble'].find((r) => d.bonus[r]) || 'savoir', 40);
       const bas = su ? `<span class="dec-etat su">${ICONE.coche}Découvert</span>`
-        : encours ? `<span class="dec-etat"><span class="but-jauge"><i style="width:${Math.round(Math.min(1, (t - rech.debut) / (rech.fin - rech.debut)) * 100)}%"></i></span><small>encore ${duree(rech.fin - t)}</small></span><button class="petit-bouton violet" data-dec="finir">${ICONE.eclair}${prixAcceleration({ chantier: rech }, t)} ★</button>`
+        : encours ? '<span class="dec-etat">Les savants y travaillent</span>'
           : non === 'ere' ? `<span class="dec-etat">${ICONE.cadenas}</span>`
             : `<span class="prix ${E.science.savoir < d.savoir ? 'manque' : ''}">${icone('savoir', 20)}<b>${d.savoir}</b></span><span class="dec-duree">${ICONE.horloge}${duree(d.heures * 60 * MINUTE)}</span><button class="petit-bouton vert" data-dec="${id}" ${non ? 'disabled' : ''}>Chercher</button>`;
-      return `<li class="${su ? 'su' : encours ? 'encours' : non === 'ere' ? 'loin' : ''}"><span class="dec-image">${image}</span><span class="dec-texte"><b>${d.nom}</b><small>${su ? d.mot : `${d.effet}.`}</small></span><span class="dec-bas">${bas}</span></li>`;
+      return `<li class="${su ? 'su' : encours ? 'encours' : non === 'ere' ? 'loin' : ''}"><span class="dec-image">${imageDecouverte(d, 48)}</span><span class="dec-texte"><b>${d.nom}</b><small>${su ? d.mot : `${d.effet}.`}</small></span><span class="dec-bas">${bas}</span></li>`;
     }).join('');
     const suivante = la < NB_ERES ? ERES[la + 1] : null, travaux = savants.c.chantier;
     const suite = vue !== la ? (vue < la ? 'Une ère révolue, et tout ce qu’elle nous a appris.' : `Cette ère s’ouvrira après ${minuscule(ERES[vue - 1].titre)}.`)
@@ -1619,11 +1618,12 @@ async function fenetreRecherche(montree = null) {
         : reste ? `Encore ${pluriel(reste, 'découverte')}${suivante ? ` avant ${minuscule(suivante.titre)}` : ''}. Chaque partie gagnée fait avancer la recherche de 30 minutes.`
           : suivante ? `Vous avez tout découvert ! La ville est prête pour ${minuscule(suivante.titre)}.` : 'Vous avez tout découvert. Les savants vous disent merci !';
     const corps = $('.panneau-corps', fond), defile = corps.scrollTop;
-    corps.innerHTML = typo(`<div class="eres" role="tablist">${ERES.slice(1).map((x, i) => `<button role="tab" data-ere="${i + 1}" aria-selected="${i + 1 === vue}" class="${i + 1 < la ? 'faite' : i + 1 === la ? 'la' : 'loin'}" style="--ere:${x.couleur}">${bati('academie', i + 1, 44)}<b>${x.nom}</b></button>`).join('')}</div>
+    corps.innerHTML = typo(`${enCoursHtml()}<div class="eres" role="tablist">${ERES.slice(1).map((x, i) => `<button role="tab" data-ere="${i + 1}" aria-selected="${i + 1 === vue}" class="${i + 1 < la ? 'faite' : i + 1 === la ? 'la' : 'loin'}" style="--ere:${x.couleur}">${bati('academie', i + 1, 44)}<b>${x.nom}</b></button>`).join('')}</div>
       <div class="ere-tete" style="--ere:${ERES[vue].couleur}"><p><b>${ERES[vue].titre}</b> ${ERES[vue].recit}</p><span class="prix">${icone('savoir', 26)}<b>${modeDev() ? '∞' : E.science.savoir}</b></span></div>
       <ul class="decouvertes">${cartes}</ul>
       <p class="ere-suite">${suite}${vue === la && !reste && suivante && !travaux ? ' <button class="petit-bouton orange" data-dec="ere">Changer d’ère</button>' : ''}</p>`);
     corps.scrollTop = haut ? 0 : defile;
+    avancer();
   };
   let suite = null;
   const surClic = async (e) => {
@@ -1647,7 +1647,7 @@ async function fenetreRecherche(montree = null) {
     sauver();
     vibrer(15);
     majHud();
-    dessiner(false);
+    dessiner(); // on remonte : la barre de recherche est en haut
     dire(`Les savants se mettent au travail : « ${DECOUVERTES[id].nom} » dans ${duree(DECOUVERTES[id].heures * 60 * MINUTE)}.`);
   };
   const promesse = fenetre({ titre: 'La Maison des savants', corps: '', classe: 'recherche', large: true });
@@ -1657,8 +1657,8 @@ async function fenetreRecherche(montree = null) {
     if (!scene) return clearInterval(rafraichir); // on a quitté l'île
     if (!E.science.enCours) return;
     if (maintenant() >= E.science.enCours.fin) return ui.fermerFenetre?.(''); // trouvé ! l'annonce arrive
-    dessiner(false);
-  }, 5000);
+    avancer();
+  }, 1000);
   await promesse;
   clearInterval(rafraichir);
   fond.removeEventListener('click', surClic);
@@ -1849,7 +1849,7 @@ async function fenetreRose() {
   const entrees = [
     ['carnet', ICONE.livre, 'Mon carnet', carnet ? `Chapitre ${carnet.chapitre} · ${carnet.faits}/${carnet.total}` : 'Toute l’histoire', carnet?.pret ? '!' : ''],
     ['journee', journee.icone(), 'Ma journée', pret ? 'Un voisin vous attend' : n ? `${pluriel(n, 'voisin')} à aider` : 'Pêche, potager…', n || ''],
-    ['science', sprite(S.fiole, 36), 'Découvertes', rech ? 'Une recherche en cours' : savoirPret() ? 'Une idée !' : `${modeDev() ? '∞' : E.science.savoir} de savoir`, savoirPret() ? '!' : ''],
+    ['science', sprite(S.fiole, 36), 'Découvertes', rech ? `Recherche : ${partRecherche(rech, maintenant())}\u00a0%` : savoirPret() ? 'Une idée !' : `${modeDev() ? '∞' : E.science.savoir} de savoir`, savoirPret() ? '!' : ''],
     ...(fete ? [['fete', fete.image, fete.nom, fete.reste, '']] : []),
     ...(ouvertes() > 1 ? [['iles', ICONE.agrandir, 'Mes îles', ILES[E.active].nom, '']] : []),
     ['aide', ICONE.question, 'Questions', 'Rose répond', ''],
@@ -1936,7 +1936,7 @@ async function tutoriel(dejaBonjour = false) {
         avant: () => ouvrirReserves(true), apres: () => ouvrirReserves(false) },
       { texte: '« Jouer » ouvre vos jeux. Chaque partie rapporte des étoiles, et une partie gagnée fait avancer vos chantiers de 30 minutes !', cible: sel('#ile-jouer') },
       { texte: 'Pour bâtir ou décorer, c’est ici. Touchez « Construire » !', cible: sel('#ile-construire') },
-      { texte: 'Choisissez une carte : son prix est écrit en bas. Ensuite, touchez la case qui vous plaît, puis la coche verte.', cible: sel('#ile-fenetre .cartes .carte'),
+      { texte: 'Choisissez une case : son prix est écrit en bas. Ensuite, touchez la case qui vous plaît, puis la coche verte.', cible: sel('#ile-fenetre .cases .carte'),
         avant: () => { ouvrirBoutique({ onglet: 'batiments' }).then(() => { if (scene && ui.visite === 'boutique') visite.suivant(); }); ui.visite = 'boutique'; return new Promise((ok) => setTimeout(ok, 420)); },
         apres: () => { ui.visite = true; ui.fermerFenetre?.(''); } },
       { texte: 'Touchez une case de l’île : son nom s’affiche, et tout ce qu’on peut y faire apparaît ici.', cible: sel('#ile-actions'),
