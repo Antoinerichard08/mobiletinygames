@@ -142,18 +142,19 @@ export const tailleMin = (id) => arrondir(POISSONS[id].taille[0] * PART_MIN);
 /** Une loi normale (moyenne 0, écart 1). */
 const normale = (alea) => Math.sqrt(-2 * Math.log(1 - alea())) * Math.cos(2 * Math.PI * alea());
 /**
- * La taille, en cm. Presque tous sont ordinaires ; les tout petits sont rares, et les géants plus encore : 2 sur 100 environ,
- * de 0,5 si l'on ferre au dernier moment à 3,5 si l'on est très rapide. `vitesse` : 0 (de justesse) à 1 (un éclair).
+ * La taille, en cm. Presque tous sont ordinaires. Même en ferrant très vite, un sur sept est gros, et un sur cent est un géant
+ * (un sur cinq cents si l'on ferre au dernier moment). Et parmi les géants, presque tous le sont de peu : approcher le record
+ * de l'espèce est l'affaire de toute une vie de pêche. `vitesse` : 0 (de justesse) à 1 (un éclair).
  */
 export function tirerTaille(id, vitesse = 0.5, alea = Math.random) {
   const { taille } = POISSONS[id], [typ, record] = taille, geant = seuilGeant(taille), petit = typ * PART_PETIT, r = alea();
-  if (r < 0.005 + 0.03 * vitesse) return arrondir(geant + (record - geant) * alea() ** 1.6);
-  if (r > 0.91 + 0.06 * vitesse) return arrondir(typ * PART_MIN + (petit - typ * PART_MIN) * alea() ** 0.6);
-  for (let k = 0; k < 20; k++) { const t = typ * (0.9 + 0.2 * vitesse + 0.15 * normale(alea)); if (t > petit && t < geant) return arrondir(t); }
+  if (r < 0.002 + 0.009 * vitesse) return arrondir(geant + (record - geant) * alea() ** 3);
+  if (r > 0.9 + 0.05 * vitesse) return arrondir(typ * PART_MIN + (petit - typ * PART_MIN) * alea() ** 0.6);
+  for (let k = 0; k < 20; k++) { const t = typ * (0.86 + 0.14 * vitesse + 0.14 * normale(alea)); if (t > petit && t < geant) return arrondir(t); }
   return typ;
 }
-/** À quelle vitesse on a ferré : 1 sous 0,45 seconde, 0 au bout de 2,2 secondes. */
-export const vitesseFerrage = (ms) => Math.min(1, Math.max(0, 1 - (ms - 450) / 1750));
+/** À quelle vitesse on a ferré : 1 sous 0,3 seconde (un vrai éclair), 0 au bout de 1,8 seconde. */
+export const vitesseFerrage = (ms) => Math.min(1, Math.max(0, 1 - (ms - 300) / 1500));
 
 // ---------- La taille, en mots et en image ----------
 
@@ -163,7 +164,7 @@ export const CLASSES = [
   { id: 'petit', nom: 'Petit', coups: 3, zone: 0.25, trajet: 1400 },
   { id: 'moyen', nom: 'Belle taille', coups: 3, zone: 0.205, trajet: 1220 },
   { id: 'gros', nom: 'Gros', coups: 4, zone: 0.175, trajet: 1100 },
-  { id: 'geant', nom: 'Géant', coups: 5, zone: 0.15, trajet: 1000 },
+  { id: 'geant', nom: 'Géant', coups: 6, zone: 0.15, trajet: 1000 },
 ];
 export function classeTaille(id, cm) {
   const { taille } = POISSONS[id], f = cm / taille[0];
@@ -187,6 +188,8 @@ export function combat(id, cm, rates = 0) {
   const c = CLASSES[classeTaille(id, cm)], r = POISSONS[id].rare - 1, aide = Math.min(3, Math.max(0, rates - 1));
   return { coups: c.coups, zone: c.zone - 0.006 * r + 0.035 * aide, trajet: c.trajet - 25 * r + 110 * aide };
 }
+/** Après un raté, un gros ou un géant reprend un peu de fil : il faudra tirer un coup de plus. */
+export const apresRate = (fait, classe) => (classe >= 3 ? Math.max(0, fait - 1) : fait);
 /** La position du curseur (0 à 1) : il va, il vient, à vitesse constante. */
 export const curseur = (ms, trajet) => { const x = (ms / trajet) % 2; return x < 1 ? x : 2 - x; };
 /** Le coup : 0 raté, 1 dans le vert, 2 en plein milieu (il compte double). `centre` : le milieu de la zone. */

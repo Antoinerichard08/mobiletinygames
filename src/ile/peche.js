@@ -8,7 +8,7 @@ import { S, sprite } from '../core/tuiles.js';
 import { terrainDe, coord, ilesOuvertes } from './regles.js';
 import { pecher as prendre, connu, APPATS_MAX } from './nature.js';
 import {
-  POISSONS, RARETES, COLORIS, CLASSES, FIL, poissonsDe, quiMord, tirerColoris, tirerTaille, vitesseFerrage, classeTaille, combat, curseur, juger, placerZone,
+  POISSONS, RARETES, COLORIS, CLASSES, FIL, poissonsDe, quiMord, tirerColoris, tirerTaille, vitesseFerrage, classeTaille, combat, curseur, juger, placerZone, apresRate,
   enCm, comparaison, nomColoris, imagePoisson,
 } from './poissons.js';
 import { courbe } from './livre.js';
@@ -58,7 +58,7 @@ export function creerPeche(o) {
         <span class="appats" title="Appâts">${sprite(S.bouchon, 30)}<b>${dev ? '∞' : n}</b></span>
         <button class="bouton-livre" data-peche="livre" aria-label="Mon livre de pêche">${sprite(S.peche.livre, 34)}<b>${ici.filter((id) => connu(E(), id)).length}/${ici.length}</b></button>`;
     };
-    const essais = () => (dev && ['pret', 'attente', 'manque', 'echappe'].includes(etat) ? `<p class="peche-essai">Essayer : ${[['mini', 'tout petit'], ['geant', 'géant'], ['dore', 'doré'], ['rare', 'légendaire']].map(([id, nom]) => `<button class="petit-bouton ${essai === id ? 'violet' : 'gris'}" data-essai="${id}">${nom}</button>`).join('')}</p>` : '');
+    const essais = () => (dev && ['pret', 'attente', 'manque', 'echappe'].includes(etat) ? `<p class="peche-essai">Le prochain, pour voir : ${[['mini', 'tout petit'], ['geant', 'géant'], ['dore', 'doré'], ['rare', 'légendaire']].map(([id, nom]) => `<button class="petit-bouton ${essai === id ? 'violet' : 'gris'}" data-essai="${id}">${nom}</button>`).join('')}</p>` : '');
     const ombres = () => { const ici = poissonsDe(lieu, saison); return [0, 1, 2, 3, 4].map((i) => `<i class="ombre" style="--i:${i};--h:${46 + ((i * 37) % 40)}%;--d:${15 + i * 4}s">${imagePoisson(ici[(i * 5 + 2) % ici.length], 30 + (i % 3) * 12)}</i>`).join(''); };
     const fondMarin = () => (lieu === 'mer'
       ? [['rocher', 6, 60], ['algue1', 24, 58], ['corail', 43, 48], ['coquillage', 62, 36], ['algue2', 74, 64], ['corail', 88, 60]]
@@ -139,15 +139,17 @@ export function creerPeche(o) {
       if (essai === 'rare') id = poissonsDe(lieu, saison).find((x) => POISSONS[x].rare === 5);
       if (essai === 'dore') coloris = 5;
       let cm = tirerTaille(id, vitesse);
+      const pourVoir = essai !== null; // (mode développeur) un essai ne vaut que pour ce poisson, et rien ne s'écrit dans le livre
       if (essai === 'geant') cm = POISSONS[id].taille[1];
       if (essai === 'mini') cm = POISSONS[id].taille[0] * 0.4;
+      essai = null;
       const c = combat(id, cm, E().nature.rates), classe = classeTaille(id, cm);
-      ligne = { id, cm, coloris, classe, ...c, fait: 0, fil: FIL, centre: placerZone(c.zone), debut: maintenant() + 1000, y: FOND, dernier: 0 };
+      ligne = { id, cm, coloris, classe, pourVoir, ...c, fait: 0, fil: FIL, centre: placerZone(c.zone), debut: maintenant() + 1000, y: FOND, dernier: 0 };
       gel = maintenant() + 500;
       changer('combat');
       o.vibrer(30);
       son.bois();
-      crier(vitesse > 0.8 ? 'Quel réflexe !' : vitesse > 0.4 ? 'Bien ferré !' : 'De justesse !', vitesse > 0.8 ? 'or' : '');
+      crier(vitesse > 0.85 ? 'Quel réflexe !' : vitesse > 0.4 ? 'Bien ferré !' : 'De justesse !', vitesse > 0.85 ? 'or' : '');
       if (classe >= 3) apres(1000, () => { crier(classe === 4 ? 'Il est énorme !!' : 'Oh ! C’est un gros !', 'or'); o.vibrer([30, 40, 80]); });
       const bout = q('.au-bout');
       bout.innerHTML = imagePoisson(id, [30, 40, 54, 74, 104][classe]);
@@ -174,13 +176,15 @@ export function creerPeche(o) {
       ligne.dernier = t;
       const coup = juger(curseur(Math.max(0, t - LATENCE - ligne.debut), ligne.trajet), ligne.centre, ligne.zone), barre = q('.barre');
       if (!coup) {
+        const avant = ligne.fait;
         ligne.fil--;
+        ligne.fait = apresRate(ligne.fait, ligne.classe);
         ligne.sursaut = t + 350;
         o.vibrer([18, 40, 18]);
         son.refus();
         if (!o.reduit()) barre?.animate([{ transform: 'translateX(-7px)' }, { transform: 'translateX(7px)' }, { transform: 'none' }], { duration: 180, iterations: 2 });
         if (ligne.fil <= 0) return echapper();
-        crier('Raté !', 'non');
+        crier(ligne.fait < avant ? 'Raté ! Il redescend !' : 'Raté !', 'non');
         q('.peche-haut').innerHTML = typo(haut());
         return;
       }
@@ -195,8 +199,7 @@ export function creerPeche(o) {
     function echapper() {
       arreter();
       gel = maintenant() + 600;
-      E().nature.rates++;
-      o.sauver();
+      if (!ligne.pourVoir) { E().nature.rates++; o.sauver(); }
       changer('echappe', ['Il s’est décroché… Un tout petit malin ! Votre appât est toujours là.', 'Il s’est décroché ! Votre appât est toujours là.', 'Il s’est décroché ! Votre appât est toujours là.', 'Il s’est décroché ! C’était un beau morceau… L’appât est toujours là.', 'Oh non, le géant s’est décroché ! Il court encore… L’appât est toujours là.'][ligne.classe]);
     }
 
@@ -204,11 +207,14 @@ export function creerPeche(o) {
     function attraper() {
       arreter();
       gel = maintenant() + 600;
-      prise = prendre(E(), ligne, new Date());
+      prise = prendre(ligne.pourVoir ? JSON.parse(JSON.stringify(E())) : E(), ligne, new Date());
       if (!prise) return changer('pret');
-      if (prise.etoiles) o.crediter({ etoiles: prise.etoiles });
-      o.sauver();
-      o.majHud();
+      prise.pourVoir = ligne.pourVoir;
+      if (!prise.pourVoir) {
+        if (prise.etoiles) o.crediter({ etoiles: prise.etoiles });
+        o.sauver();
+        o.majHud();
+      }
       const fete = prise.nouveau || prise.classe === 4 || prise.coloris > 2 || POISSONS[prise.id].rare > 2;
       o.vibrer(fete ? [20, 60, 20, 60, 45] : 30);
       if (fete) son.victoire(); else son.rangee();
@@ -217,11 +223,11 @@ export function creerPeche(o) {
     const cartePrise = () => {
       const { id, cm, coloris, classe, nouveau, record, avant, robe } = prise, sp = POISSONS[id], cl = CLASSES[classe], fete = classe === 4 || coloris > 2 || sp.rare > 2;
       return `<div class="carte-prise r-${sp.rare}"><div class="prise-image">${fete ? '<div class="rayons" aria-hidden="true"></div>' : ''}${imagePoisson(id, [72, 84, 100, 120, 144][classe], coloris)}</div>
-        <div class="prise-fiche"><p class="prise-tags">${nouveau ? '<em class="neuf">Nouveau !</em>' : record ? '<em class="record">Nouveau record !</em>' : ''}<em class="rar r-${sp.rare}">${RARETES[sp.rare].nom}</em>${coloris ? `<em class="rar r-${COLORIS[coloris].rare}">Coloris ${nomColoris(id, coloris)}${robe ? ' : inédit !' : ''}</em>` : ''}</p>
+        <div class="prise-fiche"><p class="prise-tags">${prise.pourVoir ? '<em class="essai">Essai, rien n’est noté</em>' : nouveau ? '<em class="neuf">Nouveau !</em>' : record ? '<em class="record">Nouveau record !</em>' : ''}<em class="rar r-${sp.rare}">${RARETES[sp.rare].nom}</em>${coloris ? `<em class="rar r-${COLORIS[coloris].rare}">Coloris ${nomColoris(id, coloris)}${robe ? ' : inédit !' : ''}</em>` : ''}</p>
           <p class="prise-nom"><b>${sp.nom}</b> <strong class="c-${cl.id}">${enCm(cm)}</strong></p>
           <p class="prise-mots"><b>${cl.nom}</b> : à peu près comme ${comparaison(cm)}.${!record && avant ? ` Votre record : ${enCm(avant)}.` : ''}</p>
           ${courbe(id, cm, avant)}
-          <div class="prise-pied"><p>${sp.mot}</p><div class="prise-gain">${gainHtml(o, prise)}</div></div></div></div>`;
+          <div class="prise-pied"><p>${sp.mot}</p><div class="prise-gain">${prise.pourVoir ? '' : gainHtml(o, prise)}</div></div></div></div>`;
     };
 
     // ---------- Le doigt ----------

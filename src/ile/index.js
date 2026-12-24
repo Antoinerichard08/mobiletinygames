@@ -1368,7 +1368,7 @@ async function fenetreBatisseurs(occupes = false) {
   const lignes = liste.map((ch) => {
     const c = E.iles[ch.n].cases[ch.cle], [x, y] = coord(ch.cle);
     const p = prixFinir(E.iles[ch.n], x, y, t);
-    return `<li>${imageHtml(imageType(c.type, Math.max(1, c.chantier.vers)), 44)}<span><b>${BATIMENTS[c.type].nom}</b><small>${c.niveau === 0 ? 'Construction' : `Niveau ${c.chantier.vers}`} · encore ${duree(ch.fin - t)}</small></span>
+    return `<li>${imageHtml(imageType(c.type, Math.max(1, c.chantier.vers)), 44)}<span class="mots"><b>${BATIMENTS[c.type].nom}</b><small>${c.niveau === 0 ? 'Construction' : `Niveau ${c.chantier.vers}`} · encore ${duree(ch.fin - t)}</small></span>
       <button class="petit-bouton bleu" data-voir="${ch.n}|${ch.cle}">Voir</button><button class="petit-bouton violet" data-finir="${ch.n}|${ch.cle}">${ICONE.eclair}${p} ★</button></li>`;
   });
   const fond = $('#ile-fenetre', scene);
@@ -1563,20 +1563,25 @@ async function ouvrirBoutique(cible = null) {
   if (suite) return commencerPose(suite.genre, suite.type, ui.boutique.cible);
 }
 
-function fenetreProgression() {
-  const p = progressionIle(E);
-  const liste = paliers().map((x) => {
-    const ok = p.beaute >= x.seuil;
-    const img = imageHtml(imageType(x.type), 40);
-    return `<li class="${ok ? 'ok' : ''}">${img}<span><b>${x.nom}</b><small>${x.genre === 'decor' ? 'Décoration' : 'Bâtiment'}${x.niveau ? `, niveau ${x.niveau}` : ''}</small></span><em>${ok ? ICONE.coche : `${x.seuil}`}</em></li>`;
-  }).join('');
-  fenetre({
-    titre: `Île de niveau ${p.niveau}`,
-    corps: `<p>Chaque construction et chaque décoration rend l’île plus belle, surtout à côté des voisins qu’elle aime. À chaque niveau, un cadeau d’étoiles et une nouvelle décoration ! La beauté débloque les premiers bâtiments, l’histoire de Rose débloque les autres.</p>
-      <div class="jauge-grande"><i style="width:${p.vers === null ? 100 : Math.round(((p.beaute - p.de) / (p.vers - p.de)) * 100)}%"></i><span>Beauté ${p.beaute}${p.vers !== null ? ` / ${p.vers}` : ''}</span></div>
-      <ul class="paliers">${liste}</ul>`,
-    boutons: [{ id: 'ok', texte: 'Fermer', classe: 'bleu' }],
-  });
+/** Ce que la beauté de l'île va apporter. Ce qui est déjà obtenu n'encombre pas la liste : un bouton permet de le revoir. */
+async function fenetreProgression() {
+  const p = progressionIle(E), tous = paliers(), obtenus = tous.filter((x) => p.beaute >= x.seuil).reverse(), suite = tous.filter((x) => p.beaute < x.seuil), prochain = suite[0]?.seuil;
+  const ligne = (x) => `<li class="${x.seuil === prochain ? 'prochain' : ''}">${imageHtml(imageType(x.type), 40)}<div><b>${x.nom}</b><small>${x.niveau ? `Niveau ${x.niveau}` : x.genre === 'decor' ? 'Décoration' : 'Bâtiment'}</small></div>${p.beaute >= x.seuil ? '' : `<em>${x.seuil}</em>`}</li>`;
+  for (let vus = false; ;) {
+    const r = await fenetre(vus ? {
+      titre: 'Déjà obtenus',
+      corps: `<ul class="paliers obtenus">${obtenus.map(ligne).join('')}</ul>`,
+      boutons: [{ id: 'suite', texte: 'Retour', classe: 'bleu' }],
+    } : {
+      titre: `Île de niveau ${p.niveau}`,
+      corps: `<div class="jauge-grande"><i style="width:${p.vers === null ? 100 : Math.round(((p.beaute - p.de) / (p.vers - p.de)) * 100)}%"></i><span>Beauté ${p.beaute}${p.vers !== null ? ` / ${p.vers}` : ''}</span></div>
+        ${suite.length ? `<h4 class="paliers-titre">À venir <small>avec la beauté de l’île</small></h4><ul class="paliers">${suite.map(ligne).join('')}</ul>` : '<p>Tout est débloqué. Quelle île magnifique !</p>'}
+        <p class="petit">Chaque construction et chaque décoration embellit l’île, surtout à côté des voisins qu’elle aime. Un niveau de plus, c’est un cadeau d’étoiles et une nouvelle décoration. L’histoire de Rose débloque les autres bâtiments.</p>`,
+      boutons: [...(obtenus.length ? [{ id: 'obtenus', texte: `Déjà obtenus (${obtenus.length})` }] : []), { id: 'ok', texte: 'Fermer', classe: 'bleu' }],
+    });
+    if (r !== 'obtenus' && r !== 'suite') return;
+    vus = r === 'obtenus';
+  }
 }
 
 // ---------- La science ----------

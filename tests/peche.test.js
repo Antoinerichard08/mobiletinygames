@@ -32,13 +32,16 @@ test('les courants reviennent souvent, les rares sont rares, et la pluie les att
   assert.ok(dore > 0.3 && dore < 0.8, `doré ${dore}`);
 });
 
-test('la taille : surtout des ordinaires, peu de tout petits, 2 % de géants, et davantage si l’on ferre vite', () => {
+test('la taille : surtout des ordinaires ; même en ferrant très vite, un gros sur sept et un géant sur cent, presque jamais le record', () => {
   const alea = aleaGraine(11), classes = (v) => { const n = [0, 0, 0, 0, 0]; for (let i = 0; i < 30000; i++) { const id = Q.ORDRE[i % 75], cm = Q.tirerTaille(id, v, alea); assert.ok(cm >= Q.tailleMin(id) - 0.1 && cm <= Q.POISSONS[id].taille[1], `${id} ${cm}`); n[Q.classeTaille(id, cm)]++; } return n.map((x) => x / 300); };
   const [lent, moyen, vif] = [0, 0.5, 1].map(classes);
-  assert.ok(moyen[4] > 1.6 && moyen[4] < 2.6, `géants ${moyen[4]}`);
-  assert.ok(moyen[0] > 3 && moyen[0] < 9 && moyen[2] > 50, moyen.join(' '));
+  assert.ok(vif[4] > 0.7 && vif[4] < 1.5 && lent[4] > 0 && lent[4] < 0.5, `géants ${lent[4]} ${vif[4]}`);
+  assert.ok(vif[3] > 10 && vif[3] < 18 && moyen[3] < 9, `gros ${moyen[3]} ${vif[3]}`);
+  assert.ok(moyen[0] > 3 && moyen[0] < 10 && moyen[2] > 50, moyen.join(' '));
+  assert.ok(part(60000, (i) => Q.surLaCourbe(Q.ORDRE[i % 75], Q.tirerTaille(Q.ORDRE[i % 75], 1, alea)) >= 95) < 0.2, 'frôler le record : moins de 2 sur 1000');
   assert.ok(lent[4] < moyen[4] && moyen[4] < vif[4] && lent[3] < moyen[3] && moyen[3] < vif[3]);
   assert.deepEqual([Q.vitesseFerrage(200), Q.vitesseFerrage(3000)], [1, 0]);
+  assert.ok(Q.vitesseFerrage(450) < 0.95 && Q.vitesseFerrage(700) < 0.8, 'un réflexe ordinaire n’est pas un éclair');
   for (const id of Q.ORDRE) { const [typ, record] = Q.POISSONS[id].taille; assert.ok(Math.abs(Q.surLaCourbe(id, typ) - 46) < 1e-9); assert.equal(Q.surLaCourbe(id, record), 100); assert.equal(Q.classeTaille(id, record), 4); assert.equal(Q.classeTaille(id, typ), 2); }
 });
 
@@ -48,6 +51,8 @@ test('plus il est gros, plus il est dur à remonter ; après deux échecs, la ba
   for (const id of Q.ORDRE) { const g = Q.combat(id, Q.POISSONS[id].taille[1]); assert.ok(g.zone * g.trajet > 105, `${id} : le vert reste assez longtemps`); }
   assert.deepEqual(Q.combat('gardon', typ, 1), Q.combat('gardon', typ, 0));
   assert.ok(Q.combat('gardon', typ, 2).zone > c[2].zone && Q.combat('gardon', typ, 9).zone < 0.4);
+  assert.deepEqual([0, 1, 2, 3, 4].map((k) => Q.apresRate(2, k)), [2, 2, 2, 1, 1], 'un gros redescend quand on le rate');
+  assert.equal(Q.apresRate(0, 4), 0);
   assert.deepEqual([Q.juger(0.5, 0.5, 0.2), Q.juger(0.58, 0.5, 0.2), Q.juger(0.62, 0.5, 0.2)], [2, 1, 0]);
   assert.deepEqual([0, 500, 1000, 1500, 2000].map((t) => Q.curseur(t, 1000)), [0, 0.5, 1, 0.5, 0]);
   const alea = aleaGraine(3);

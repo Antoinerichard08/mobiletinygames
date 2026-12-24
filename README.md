@@ -118,7 +118,7 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
     attend ; le bouchon plonge, et **plus on touche vite, plus le poisson a de chances d'être gros** ; on remonte la ligne en touchant
     quand le trait passe dans le vert (plus il est gros, plus c'est vif) ; puis on le mesure. Un poisson manqué ne coûte rien.
     Il y a **75 poissons**, du courant au légendaire, certains d'une seule saison, chacun en **six coloris** (le doré : 1 sur 200).
-    Presque tous ont une taille ordinaire ; 2 sur 100 sont des géants. **Mon livre de pêche** garde vos records et vos coloris.
+    Presque tous ont une taille ordinaire ; même en étant très vif, 1 sur 100 seulement est un géant, et il se défend. **Mon livre de pêche** garde vos records et vos coloris.
   - **Le potager** : on sème, on arrose, on cueille, avec des graines différentes à chaque saison.
     Des **papillons** arrivent chaque matin : touchez-les pour les connaître.
   - **Le musée** (30 de beauté) expose les 75 poissons, les 12 papillons, les 20 plantes et les tableaux finis dans le
