@@ -68,7 +68,7 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
   (on peut tirer un peu dedans, puis la route redescend) et un nouveau paysage ne se découvre qu'en y arrivant. Les jours déjà réussis se rejouent quand on veut pour gagner plus d'étoiles. Un cadeau au milieu de chaque paysage, un coffre au bout. Les **missions du jour** donnent des étoiles en plus.
 - **Musique et bruits** : une musique partout, qui passe de l'une à l'autre en douceur ; la mer, le vent, les oiseaux ou les grillons s'y
   ajoutent sur la route et sur l'île. Dans les **Options**, « Musique » et « Sons » se coupent séparément. Les musiques se téléchargent une seule fois (14 Mo).
-- **Mon île** : c'est le cœur de l'appli. Elle s'ouvre **en plein écran, à l'horizontale** (tournez le téléphone).
+- **Mon île** : c'est le cœur de l'appli. Elle prend **tout l'écran, à l'horizontale** (tournez le téléphone).
   - On se promène en faisant **glisser le doigt** ; on peut zoomer en écartant deux doigts.
   - **Construire** (en bas à droite) : choisissez un bâtiment, il apparaît sur l'île en transparence. Touchez une
     case entourée (le chiffre, c'est la beauté gagnée ; la meilleure case est en or), puis la coche verte ✓.
@@ -354,7 +354,8 @@ une appli légère, rapide sur un vieux téléphone et sous licence MIT, leurs t
   bâtiment touché → étiquette et boutons d'action, construction posée sur la carte (fantôme vert/rouge, ✓ / ✗),
   bâtisseurs limités, boutique en grandes cartes. Tout est dessiné sur un `<canvas>` (monde.js) ; l'interface est
   en HTML par-dessus. À la verticale, la scène est tournée d'un quart de tour : le jeu reste à l'horizontale
-  (et l'appli demande le plein écran et l'orientation paysage quand le téléphone le permet).
+  (et l'appli demande l'orientation paysage quand le téléphone le permet). Pas de `requestFullscreen` : le navigateur
+  afficherait à chaque ouverture « Pour quitter le plein écran… », un message qu'une page ne peut pas cacher.
 - **Graphismes de l'île et de la carte** : pack « Tiny Islands » de Majadroid (CC0), dans `assets/ile`. Les habitants,
   animaux, chantiers et terrains aménagés sont dessinés par `scripts/generer-sprites.mjs` dans la même palette ;
   le décor et les outils aussi. **Aucun contour noir** : le volume vient des teintes, comme dans le pack

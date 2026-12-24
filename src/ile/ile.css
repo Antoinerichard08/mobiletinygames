@@ -611,6 +611,11 @@ html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior:
   .panneau-corps { padding: 10px 14px; }
   .hud-toast { font-size: 1rem; padding: 8px 14px; }
 }
+/* un onglet de navigateur, barre d'adresse comprise : les quatre rayons de la boutique doivent rester sous le doigt */
+@container scene (max-height: 345px) {
+  .onglets { gap: 5px; overflow-y: auto; scrollbar-width: none; }
+  .onglets button { flex: 0 1 50px; min-height: 42px; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .recherche-en-cours .jauge-grande i { animation: recherche-avance 2.4s linear infinite; }

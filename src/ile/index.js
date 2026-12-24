@@ -179,19 +179,20 @@ function posScene(el) {
   return { x: x + el.offsetWidth / 2, y: y + el.offsetHeight / 2 };
 }
 
-// ---------- Plein écran, à l'horizontale ----------
+// ---------- Toute la page, à l'horizontale ----------
 
-async function pleinEcran() {
+/** Pas de requestFullscreen : le navigateur afficherait à chaque fois « Pour quitter le plein écran… », et rien ne permet de le cacher. */
+const barreDuTelephone = document.querySelector('meta[name="theme-color"]'), couleurHabituelle = barreDuTelephone?.content;
+const MER = '#639BFF';
+async function coucherEcran() {
+  if (barreDuTelephone) barreDuTelephone.content = MER; // la barre d'état se fond dans la mer
   if (!matchMedia('(pointer: coarse)').matches) return; // sur ordinateur, on reste dans la fenêtre
-  try {
-    if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-  } catch { /* pas permis : tant pis, l'île prend déjà toute la page */ }
   try { await screen.orientation?.lock?.('landscape'); } catch { /* le téléphone refuse : on tourne la scène nous-mêmes */ }
   orienter();
 }
-function quitterPleinEcran() {
+function redresserEcran() {
+  if (barreDuTelephone) barreDuTelephone.content = couleurHabituelle;
   try { screen.orientation?.unlock?.(); } catch { /* rien */ }
-  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
 }
 
 /** Si le téléphone est tenu droit, la scène est tournée d'un quart de tour : le jeu reste à l'horizontale. */
@@ -1777,7 +1778,7 @@ function boutiquePieces() {
 
 /** Quitter l'île pour un jeu (ou l'accueil) ; le bouton Retour du jeu ramène ici. */
 function allerJouer(adresse) {
-  quitterPleinEcran();
+  redresserEcran();
   const partir = () => { location.hash = `#/${adresse}`; };
   // une fenêtre vient de se fermer : son « retour » est encore en route, on part juste après lui
   if (popIgnores) {
@@ -1797,7 +1798,7 @@ function fenetreJouer() {
     const b = e.target.closest('[data-aller]');
     if (!b) return;
     const vers = b.dataset.aller;
-    ui.fermerFenetre('', { ensuite: () => { quitterPleinEcran(); location.hash = `#/${vers}`; } });
+    ui.fermerFenetre('', { ensuite: () => { redresserEcran(); location.hash = `#/${vers}`; } });
   };
   fond.addEventListener('click', surClic);
   fenetre({ titre: 'Jouer pour gagner des étoiles', corps: `<p class="intro-jouer">Chaque partie rapporte des étoiles : revenez ensuite les dépenser sur l’île.</p><div class="jeux">${cartes}</div>`, large: true })
@@ -2050,7 +2051,7 @@ function brancher() {
     },
   });
   const sur = (id, f) => $(`#${id}`, scene).addEventListener('click', f);
-  sur('ile-accueil', () => { quitterPleinEcran(); revenir(''); });
+  sur('ile-accueil', () => { redresserEcran(); revenir(''); });
   sur('ile-niveau', fenetreProgression);
   sur('ile-jouer', () => { fermerGuide(); fenetreJouer(); });
   // son portrait, sur le bouton comme dans la bulle quand elle parle
@@ -2278,7 +2279,7 @@ export default {
     cam = borner(cam, bornes());
     brancher();
     majHud();
-    pleinEcran();
+    coucherEcran();
     dernier = performance.now();
     derniereAction = dernier;
     animation = requestAnimationFrame(boucle);
@@ -2304,7 +2305,7 @@ export default {
     popIgnores = 0;
     apresRetour = [];
     document.documentElement.classList.remove('ile-ouverte');
-    quitterPleinEcran();
+    redresserEcran();
     if (E) sauver();
     racine = null;
     scene = null;

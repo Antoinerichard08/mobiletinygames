@@ -1,6 +1,9 @@
 // L'île plein écran : bâtisseurs, déplacements, bouteille à la mer, niveau de l'île, conseils, caméra et plan.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { RACINE, listerFichiersAppli } from '../scripts/fichiers-appli.mjs';
 import {
   BATIMENTS, MINUTE, INTERVALLE_TRESOR, etatVide, cle, coord, terrainDe, estCote, construire, actualiser, decorer,
   batisseurs, batisseursLibres, chantiers, prixBatisseur, engagerBatisseur, prixFinir, finir, amenager,
@@ -277,4 +280,9 @@ test('buissons et cailloux : il y en a au départ, ils repoussent sans tout enva
   assert.ok(ev.some((x) => x.genre === 'pousse'));
   for (let h = 1; h < 40; h++) actualiser(e, T0 + h * 3 * 60 * MINUTE);
   assert.ok(obstacles() <= 3);
+});
+
+test('aucun écran ne demande le plein écran : le navigateur afficherait « Pour quitter le plein écran… » à chaque fois', () => {
+  const fautifs = listerFichiersAppli().filter((f) => f.endsWith('.js') && /\.requestFullscreen\s*(\?\.)?\(/.test(readFileSync(join(RACINE, f), 'utf8')));
+  assert.deepEqual(fautifs, []);
 });
