@@ -166,6 +166,7 @@ const FICHIERS = [
   'src/progression/brume.js',
   'src/progression/carte.css',
   'src/progression/carte.js',
+  'src/progression/cumulus.js',
   'src/progression/decors-suite.js',
   'src/progression/matiere.js',
   'src/progression/missions.js',

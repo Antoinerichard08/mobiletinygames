@@ -1488,9 +1488,9 @@ function article(type) {
 const PROCHAINES = 10; // celles qu'on verra bientôt : pas toute la liste, ce serait décourageant
 /** Le rayon des décorations : les nouvelles, puis par familles, et enfin les prochaines à débloquer. */
 function rayonDecors(montrer) {
-  const fete = fetes.enCours(), niveau = niveauIle(E);
+  const duJour = fetes.toutes().map((f) => f.id), niveau = niveauIle(E);
   const visible = (t) => (!DECORS[t].saison || DECORS[t].saison === saison()) // de saison seulement
-    && (!estCadeau(t) || cadeauxEnReserve(E, t) || (DECORS[t].fete && fete?.id === DECORS[t].fete)); // un cadeau : gagné, ou à gagner en ce moment
+    && (!estCadeau(t) || cadeauxEnReserve(E, t) || duJour.includes(DECORS[t].fete)); // un cadeau : gagné, ou à gagner en ce moment
   const toutes = FAMILLES.flatMap((f) => f.types).filter(visible), acquises = toutes.filter((t) => estDebloque(E, t));
   const neuve = (t) => (estCadeau(t) && cadeauxEnReserve(E, t)) || (DECORS[t].niveau <= niveau && DECORS[t].niveau > niveau - 3 && !combienSurLIle(t));
   const neuves = acquises.filter(neuve), reste = acquises.filter((t) => !neuves.includes(t));

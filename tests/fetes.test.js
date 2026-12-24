@@ -1,7 +1,7 @@
 // Les fêtes de l'île : les dates, les cadeaux, la réserve.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FETES, PALIERS, paques, feteDesMeres, feteDuJour, feteDe, calendrier, avancement, noterFete, essayerFete, cadeauxGagnes } from '../src/ile/fetes.js';
+import { FETES, PALIERS, paques, feteDesMeres, feteDuJour, feteDe, calendrier, avancement, fetesDuJour, noterFete, noterFetes, essayerFete, cadeauxGagnes } from '../src/ile/fetes.js';
 import { DECORS, etatVide, migrer, cle, decorer, retirer, estDebloque, cadeauxEnReserve, terrainDe, ouvrirTout } from '../src/ile/regles.js';
 import { analyseCampagne } from '../src/ile/journal.js';
 import { lire, ecrire, viderMemoire } from '../src/core/stockage.js';
@@ -24,7 +24,11 @@ test('le calendrier suit l’année, jours de fête compris', () => {
   assert.equal(id(2026, 12, 31), 'nouvelan');
   assert.equal(id(2027, 1, 1), 'nouvelan');
   assert.equal(feteDuJour(d(2027, 1, 1)).cle, feteDuJour(d(2026, 12, 31)).cle, 'la même fête des deux côtés de minuit');
-  assert.equal(id(2027, 1, 20), null);
+  assert.equal(id(2027, 1, 9), 'noel', 'après le Nouvel An, encore Noël');
+  assert.equal(id(2027, 1, 20, 23), 'noel');
+  assert.equal(id(2027, 1, 21, 0), null);
+  assert.equal(feteDuJour(d(2027, 1, 15)).cle, 'noel:2026', 'le même Noël qu’en décembre');
+  assert.notEqual(feteDuJour(d(2027, 1, 15)).salut, feteDuJour(d(2026, 12, 24)).salut);
   assert.equal(id(2027, 2, 14), 'valentin');
   assert.equal(id(2027, 5, 1), 'muguet');
   assert.equal(id(2027, 6, 21), 'musique');
@@ -42,7 +46,8 @@ test('calendrier : toutes les fêtes, dans l’ordre, celle du moment d’abord'
   assert.equal(c.length, FETES.length);
   assert.deepEqual(c.slice(0, 3).map((f) => f.id), ['noel', 'nouvelan', 'valentin']);
   assert.ok(c.every((f, i) => !i || f.debut >= c[i - 1].debut));
-  assert.equal(calendrier(d(2027, 1, 3))[0].id, 'nouvelan');
+  assert.deepEqual(calendrier(d(2027, 1, 3)).slice(0, 2).map((f) => f.id), ['noel', 'nouvelan']);
+  assert.equal(calendrier(d(2027, 1, 21))[0].id, 'valentin');
 });
 
 test('chaque cadeau appartient à une fête, et ne s’achète pas', () => {
@@ -61,6 +66,16 @@ test('à Noël, huit cadeaux tous différents, chacun à son palier', () => {
   assert.equal(noterFete(e, d(2026, 11, 20)), null);
   assert.equal(cadeauxGagnes(e, 'noel'), 8);
   assert.equal(avancement(e, feteDuJour(d(2027, 12, 20))).prochain.reste, PALIERS[0], 'l’année d’après, on recommence');
+});
+
+test('le Nouvel An tombe au milieu de Noël : les parties comptent pour les deux', () => {
+  const e = etatVide(), jour = d(2026, 12, 31);
+  assert.deepEqual(fetesDuJour(jour).map((f) => f.id), ['nouvelan', 'noel']);
+  noterFetes(e, jour);
+  assert.deepEqual(noterFetes(e, jour), ['fusees', 'cadeaux']);
+  for (let k = 0; k < 40; k++) noterFetes(e, d(2027, 1, 12));
+  assert.equal(e.fetes.faites['noel:2026'].gagnes, 8);
+  assert.equal(e.fetes.faites['nouvelan:2026'].gagnes, 1);
 });
 
 test('une fête à un ou deux cadeaux garde ses quatre paliers', () => {

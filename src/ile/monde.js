@@ -6,6 +6,8 @@ import { T, S, BATIS } from '../core/tuiles.js';
 import { BATIMENTS, ILES, cle, coord, recoltePrete, casesAchetables, auBord } from './regles.js';
 import { origine, rectIle, disposer, ROCHER } from './plan.js';
 import { creerCiel } from './ciel.js';
+import { aleaGraine } from '../core/outils.js';
+import { peindreCumulus } from '../progression/cumulus.js';
 import { mursAuJardin } from './nature.js';
 import { hash, imageCase, imageType, morceaux, moyeu, MOYEU_EOLIENNE, chargerPlanches, peindreSol, signatureSol, MARGE } from './peintre.js';
 
@@ -271,36 +273,62 @@ export function creerRendu(toile) {
 
   // ---------- Les nuages qui cachent les îles pas encore découvertes ----------
 
+  // De vrais cumulus en pixels d'art, les mêmes que sur la route (progression/cumulus.js) : quelques modèles peints une fois,
+  // rangés du fond vers l'avant sur toute l'île ; chaque rang glisse un peu, dans un sens ou dans l'autre.
+  const TEINTE_NUAGES = ['#ffffff', '#ebf4ff', '#cfe2f7', '#a9c6e8'];
+  const surface = (l, h) => Object.assign(document.createElement('canvas'), { width: l, height: h });
+  let modeles = null;
+  function modelesNuages() {
+    return modeles ||= [[112, 62], [96, 56], [104, 58], [80, 48], [72, 44], [88, 52]].map(([l, h], i) => {
+      const { px } = peindreCumulus(l, h, 11 + i * 17, TEINTE_NUAGES), im = surface(l, h), ombre = surface(l, h);
+      im.getContext('2d').putImageData(new ImageData(px, l, h), 0, 0);
+      const o = ombre.getContext('2d');
+      o.drawImage(im, 0, 0);
+      o.globalCompositeOperation = 'source-in';
+      o.fillStyle = '#1f3f8a';
+      o.fillRect(0, 0, l, h);
+      return { im, ombre, l: l / 16, h: h / 16 };
+    });
+  }
   const nuagesIle = new Map();
+  /** Les nuages d'une île : { x, y (le milieu de la base), m (modèle), p (sa place dans la danse), sens }. Refaits si l'île a changé de place ou de taille. */
   function nuages(n, r) {
-    if (!nuagesIle.has(n)) {
-      const liste = [];
-      let graine = 7 + n * 31;
-      const alea = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647; };
-      const l = r.x1 - r.x0, h = r.y1 - r.y0;
-      for (let i = 0; i < Math.round(l * h * 0.55); i++) liste.push({ x: r.x0 + 0.5 + alea() * (l - 1), y: r.y0 + 0.5 + alea() * (h - 1), r: 0.9 + alea() * 1.3, p: alea() * 6 });
-      nuagesIle.set(n, liste);
+    const cle = [r.x0, r.y0, r.x1, r.y1].join();
+    if (nuagesIle.get(n)?.cle !== cle) {
+      const liste = [], alea = aleaGraine(7 + n * 31), l = r.x1 - r.x0, h = r.y1 - r.y0, rangs = Math.max(3, Math.round(h / 1.25) + 1);
+      for (let j = 0; j < rangs; j++) {
+        // un ovale : les rangs du haut et du bas sont plus courts
+        const v = (j / (rangs - 1)) * 2 - 1, large = (l + 1.6) * Math.sqrt(1 - (v * 0.72) ** 2), nb = Math.max(2, Math.round(large / 2.7));
+        for (let i = 0; i < nb; i++) liste.push({
+          x: (r.x0 + r.x1) / 2 + ((i + 0.5) / nb - 0.5) * large + (alea() - 0.5) * 0.9, y: r.y0 + 1.7 + (j / (rangs - 1)) * (h - 0.9) + (alea() - 0.5) * 0.35,
+          m: Math.floor(alea() * 6), p: alea() * 6.28, sens: j % 2 ? 1 : -1,
+        });
+      }
+      nuagesIle.set(n, { cle, liste: liste.sort((a, b) => a.y - b.y) });
     }
-    return nuagesIle.get(n);
+    return nuagesIle.get(n).liste;
   }
   function dessinerNuages(s, n) {
     const ile = s.E.iles[n], r = rectIle(ile, n), devoile = effets.devoiles.get(n);
     const p = devoile === undefined ? 0 : Math.min(1, (s.temps - devoile) / 2.2);
     if (p >= 1) return;
-    const z = Z(), cxIle = (r.x0 + r.x1) / 2, cyIle = (r.y0 + r.y1) / 2;
-    ctx.globalAlpha = 1 - p;
-    for (const passe of [0, 1]) {
-      for (const nu of nuages(n, r)) {
-        const fuite = p * 4;
-        const dx = (nu.x - cxIle) * fuite * 0.4, dy = (nu.y - cyIle) * fuite * 0.4;
-        const ondule = s.reduit ? 0 : Math.sin(s.temps * 0.4 + nu.p) * 0.12;
-        const x = ((nu.x + dx + ondule - cam.x) * cam.z + cam.l / 2) * dpr, y = ((nu.y + dy - cam.y) * cam.z + cam.h / 2) * dpr;
-        ctx.fillStyle = passe ? '#ffffff' : '#c9d6ea';
-        ctx.beginPath();
-        ctx.arc(x, y + (passe ? 0 : z * 0.12), nu.r * z * (passe ? 0.92 : 1), 0, Math.PI * 2);
-        ctx.fill();
-      }
+    const z = Z(), cxIle = (r.x0 + r.x1) / 2, cyIle = (r.y0 + r.y1) / 2, M = modelesNuages();
+    if (X(r.x1 + 5) < 0 || X(r.x0 - 5) > toile.width || Y(r.y1 + 4) < 0 || Y(r.y0 - 4) > toile.height) return;
+    const placer = (nu) => { // ils s'écartent, de plus en plus vite, vers le côté où ils sont
+      const m = M[nu.m], fuite = p * p, dx = (nu.x - cxIle) * fuite * 1.5 + Math.sign(nu.x - cxIle || 1) * fuite * 3, dy = (nu.y - cyIle) * fuite * 0.5;
+      const glisse = s.reduit ? 0 : Math.sin(s.temps * 0.16 + nu.sens * 1.3) * 0.28 * nu.sens + Math.sin(s.temps * 0.4 + nu.p) * 0.05;
+      return [m, Math.round(X(nu.x + dx + glisse - m.l / 2)), Math.round(Y(nu.y + dy - m.h)), Math.round(m.l * z), Math.round(m.h * z)];
+    };
+    const places = nuages(n, r).map(placer);
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = 0.13 * (1 - p); // leur ombre sur la mer
+    for (const [m, x, y, l, h] of places) ctx.drawImage(m.ombre, x + Math.round(z * 0.35), y + Math.round(z * 0.95), l, h);
+    ctx.globalAlpha = 1 - p * p;
+    if (!p) { // au cœur du banc, rien ne transparaît entre deux nuages
+      ctx.fillStyle = TEINTE_NUAGES[2];
+      ctx.fillRect(X(cxIle - (r.x1 - r.x0) * 0.36), Y(r.y0 + 0.6), Math.round((r.x1 - r.x0) * 0.72 * z), Math.round((r.y1 - r.y0 - 0.6) * z));
     }
+    for (const [m, x, y, l, h] of places) ctx.drawImage(m.im, x, y, l, h);
     ctx.globalAlpha = 1;
     if (p > 0) return;
     // un écriteau : ce qu'il faut pour découvrir l'île

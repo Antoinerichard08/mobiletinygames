@@ -4,7 +4,7 @@ import { $, pluriel } from '../core/outils.js';
 import { modeDev } from '../core/config.js';
 import { S, sprite } from '../core/tuiles.js';
 import { DECORS, cadeauxEnReserve } from './regles.js';
-import { feteDe, avancement, grandeFete, calendrier, cadeauxGagnes, essayerFete } from './fetes.js';
+import { fetesDe, avancement, grandeFete, calendrier, cadeauxGagnes, essayerFete } from './fetes.js';
 import { portrait } from './rose.js';
 import { ICONE } from './icones.js';
 
@@ -23,14 +23,15 @@ export function phraseFete(e, fete) {
 /** @param {object} o  etat(), scene(), fenetre(), fermer(), guider(texte, cible, ms, humeur), preparerBoutique(type), poser(type), jouer(), sauver(), majHud(), confettis() */
 export function creerCalendrier(o) {
   const E = () => o.etat();
-  const enCours = () => feteDe(E(), new Date());
+  const toutes = () => fetesDe(E(), new Date()), enCours = () => toutes()[0] || null; // le Nouvel An tombe au milieu de Noël : on joue pour les deux
   const cadeau = (type, taille) => sprite(S.decor[type], taille);
 
   /** Le premier jour, Rose explique. true si elle a quelque chose à dire. */
   const vue = (f) => (grandeFete(f) ? f.decors.length : 1); // de nouveaux cadeaux en cours de fête : elle le redit
-  const aSaluer = () => { const f = enCours(); return Boolean(f) && (E().fetes.vues[f.cle] || 0) < vue(f); };
+  const nouvelle = () => toutes().find((f) => (E().fetes.vues[f.cle] || 0) < vue(f));
+  const aSaluer = () => Boolean(nouvelle());
   async function saluer() {
-    const f = enCours();
+    const f = nouvelle();
     if (!f) return;
     E().fetes.vues[f.cle] = vue(f);
     o.sauver();
@@ -50,7 +51,7 @@ export function creerCalendrier(o) {
     if (e.fetes.recus <= e.fetes.dit) return false;
     e.fetes.dit = e.fetes.recus;
     o.sauver();
-    const f = enCours(), type = Object.keys(e.fetes.stock).filter((t) => cadeauxEnReserve(e, t) && (!f || f.decors.includes(t))).pop();
+    const jolis = toutes().flatMap((f) => f.decors), type = Object.keys(e.fetes.stock).filter((t) => cadeauxEnReserve(e, t) && (!jolis.length || jolis.includes(t))).pop();
     if (!type) return false;
     o.preparerBoutique(type);
     o.guider(`Vous avez gagné un cadeau : <b>${DECORS[type].nom}</b> ! Touchez « Construire » pour le poser où vous voulez.`, { genre: 'bouton', id: 'construire' }, 12000, 'rit');
@@ -59,18 +60,17 @@ export function creerCalendrier(o) {
 
   function corps() {
     const e = E(), f = enCours();
-    let haut = '';
-    if (f) {
+    const haut = toutes().map((f) => {
       const a = avancement(e, f), part = a.prochain ? (a.parties - a.prochain.de) / (a.prochain.vers - a.prochain.de) : 1;
       const pas = a.cadeaux.map(({ type: t, parties: n }, i) => `<li class="${i < a.gagnes ? 'ok' : i === a.gagnes ? 'la' : ''}">${cadeau(t, 52)}<b>${i < a.gagnes ? ICONE.coche : pluriel(n, 'partie')}</b></li>`).join('');
-      haut = `<div class="fete-jour"><p><b>${f.salut}</b> ${f.essai ? '(essai)' : `Jusqu’au ${leJour(f.fin)}.`}</p><ol class="fete-pas${a.cadeaux.length > 4 ? ' grande' : ''}">${pas}</ol>
+      return `<div class="fete-jour"><p><b>${f.salut}</b> ${f.essai ? '(essai)' : `Jusqu’au ${leJour(f.fin)}.`}</p><ol class="fete-pas${a.cadeaux.length > 4 ? ' grande' : ''}">${pas}</ol>
         <span class="but-jauge"><i style="width:${Math.round(part * 100)}%"></i></span><p>${phraseFete(e, f)}.</p></div>`;
-    }
+    }).join('');
     const aPoser = Object.keys(DECORS).filter((t) => DECORS[t].fete && cadeauxEnReserve(e, t));
     const reserve = aPoser.length ? `<div class="fete-reserve"><b>À poser sur l’île</b><div>${aPoser.map((t) => `<button data-poser="${t}">${cadeau(t, 52)}<span>${DECORS[t].nom}${cadeauxEnReserve(e, t) > 1 ? ` × ${cadeauxEnReserve(e, t)}` : ''}</span></button>`).join('')}</div></div>` : '';
     const annee = calendrier(new Date()).map((x) => {
       const n = cadeauxGagnes(e, x.id);
-      return `<li class="${f && !f.essai && f.id === x.id ? 'la' : ''}"><span class="fete-images">${x.decors.slice(0, 2).map((t) => cadeau(t, 40)).join('')}</span><span class="fete-nom"><b>${x.nom}</b><small>${periode(x)}</small></span>
+      return `<li class="${!f?.essai && toutes().some((y) => y.id === x.id) ? 'la' : ''}"><span class="fete-images">${x.decors.slice(0, 2).map((t) => cadeau(t, 40)).join('')}</span><span class="fete-nom"><b>${x.nom}</b><small>${periode(x)}</small></span>
         ${modeDev() ? `<button class="petit-bouton ${f?.essai && f.id === x.id ? 'gris' : 'violet'}" data-essai="${f?.essai && f.id === x.id ? '' : x.id}">${f?.essai && f.id === x.id ? 'Arrêter' : 'Essayer'}</button>` : n ? `<em>${pluriel(n, 'cadeau', 'cadeaux')}</em>` : ''}</li>`;
     }).join('');
     return `${haut}${reserve}<p class="fete-titre"><b>Le calendrier</b></p><p class="petit">Pendant chaque fête, vos parties font gagner des décorations qu’on ne trouve nulle part ailleurs.</p><ul class="fete-annee">${annee}</ul>`;
@@ -86,10 +86,9 @@ export function creerCalendrier(o) {
       o.fermer();
     };
     fond.addEventListener('click', surClic);
-    const f = enCours();
     const r = await o.fenetre({
       titre: 'Les fêtes de l’île', large: 'moyen', classe: 'fetes', corps: corps(),
-      boutons: f && avancement(E(), f).prochain ? [{ id: 'non', texte: 'Fermer' }, { id: 'jouer', texte: 'Jouer !', classe: 'vert' }] : [{ id: 'non', texte: 'Fermer', classe: 'bleu' }],
+      boutons: toutes().some((f) => avancement(E(), f).prochain) ? [{ id: 'non', texte: 'Fermer' }, { id: 'jouer', texte: 'Jouer !', classe: 'vert' }] : [{ id: 'non', texte: 'Fermer', classe: 'bleu' }],
     });
     fond.removeEventListener('click', surClic);
     if (r === 'jouer') return o.jouer();
@@ -103,7 +102,7 @@ export function creerCalendrier(o) {
   }
 
   return {
-    enCours, aSaluer, saluer, annoncerCadeau, ouvrir,
+    enCours, toutes, aSaluer, saluer, annoncerCadeau, ouvrir,
     /** La fête du moment, pour le menu de Rose : l'image du prochain cadeau et où l'on en est ; rien hors des fêtes. */
     pastille() {
       const f = enCours();

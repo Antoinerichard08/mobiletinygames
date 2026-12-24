@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { limites, bord, joursAvantPaysage, teinteNuages, peindreNuages, TEINTE_DE, ELASTIQUE, DESSUS, TUILE } from '../src/progression/brume.js';
+import { peindreCumulus } from '../src/progression/cumulus.js';
 import { THEMES, PAR_THEME, JOURS_PREVUS } from '../src/progression/niveaux.js';
 import { PAS } from '../src/progression/paysage.js';
 
@@ -45,4 +46,16 @@ test('les nuages cachent vraiment : pleins en haut, un bord irrégulier en bas, 
   assert.ok(Math.max(...bas) < H, 'il ne descend pas plus bas que prévu');
   assert.notDeepEqual(peindreNuages(H, 13, teinteNuages('plage')), px);
   assert.deepEqual(peindreNuages(H, 12, teinteNuages('plage')), px, 'le même jour, les mêmes nuages');
+});
+
+test('un nuage tout seul : bien plein, sans toucher les bords de son image, et toujours le même pour une graine', () => {
+  for (const [l, h, g] of [[112, 62, 11], [96, 56, 28], [104, 58, 45], [80, 48, 62], [72, 44, 79], [88, 52, 96]]) { // ceux des îles cachées (monde.js)
+    const { px } = peindreCumulus(l, h, g, teinteNuages('plage')), plein = (x, y) => px[(y * l + x) * 4 + 3] === 255;
+    let n = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < l; x++) if (plein(x, y)) n++;
+    assert.ok(n > l * h * 0.35 && n < l * h * 0.8, `${l} × ${h} : ${Math.round((100 * n) / (l * h))} %`);
+    for (let y = 0; y < h; y++) assert.ok(!plein(0, y) || !plein(l - 1, y), `${l} × ${h} : il fait le tour de son image`);
+    for (let x = 0; x < l; x++) assert.ok(!plein(x, 0), `${l} × ${h} : coupé en haut`);
+    assert.deepEqual(peindreCumulus(l, h, g, teinteNuages('plage')).px, px);
+  }
 });
