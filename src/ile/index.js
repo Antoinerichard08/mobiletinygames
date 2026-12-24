@@ -45,6 +45,7 @@ import { SAISONS, saisonDe, saisonDuJour, nuit } from './saisons.js';
 import { camera, versEcran, versMonde, borner, zoomAutour, zoomPourVoir, centrePourVoir, entre } from './camera.js';
 import { rectIle, rectMonde, caseSous, ileProche, centreCase, surRocher, disposer, origine, ROCHER } from './plan.js';
 import { creerRendu } from './monde.js';
+import { peutTourner, peutDecaler, tourner, decaler, vueDe, VUES } from './vues.js';
 import { imageCase, imageType, morceaux, chargerPlanches, peindreSol, MARGE } from './peintre.js';
 import { creerVie, FLEURIS } from './vie.js';
 import { suivreGestes } from './gestes.js';
@@ -158,6 +159,7 @@ function imageHtml(img, taille) {
   if (img.f === 'r') return `<span class="raccord r-${img.nom}" style="--tc:${img.c[0]};--tr:${img.c[1]};--ts:${taille}px" aria-hidden="true"></span>`;
   // l'éolienne : le mât, et son hélice par-dessus
   if (img.helice) return `<span class="avec-helice" style="--ts:${taille}px">${sprite(img.c, taille)}${sprite(S.helice[0], taille)}</span>`;
+  if (img.f === 'v') return sprite(img.face, taille);
   return img.f === 's' ? sprite(img.c, taille) : tuile(img.c, taille);
 }
 const minuscule = (t) => t[0].toLowerCase() + t.slice(1);
@@ -650,6 +652,8 @@ function actionsPour(n, k) {
     if (bat && stock(ile, x, y, t) > 0) out.push({ id: 'ramasser', texte: 'Ramasser', icone: ICONE.panier, couleur: 'vert' });
     if (prix !== null) out.push({ id: 'finir', texte: 'Finir', icone: ICONE.eclair, couleur: 'violet', prix: { etoiles: prix } });
     if (TEINTABLES.includes(c.type) && c.niveau > 0 && Object.keys(TEINTES).some((k2) => k2 && teinteOuverte(E, k2))) out.push({ id: 'teinte', texte: 'Couleur', icone: ICONE.pinceau, couleur: 'orange' });
+    if (peutTourner(c.type)) out.push({ id: 'tourner', texte: 'Tourner', icone: ICONE.tourner, couleur: 'vert' });
+    if (peutDecaler(c.type)) out.push({ id: 'decaler', texte: 'Décaler', icone: ICONE.decaler, couleur: 'vert' });
     out.push({ id: 'deplacer', texte: 'Déplacer', icone: ICONE.deplacer, couleur: 'bleu' });
     out.push({ id: 'retirer', texte: 'Retirer', icone: ICONE.poubelle, couleur: 'rouge' });
     return out;
@@ -819,6 +823,15 @@ async function action(id) {
   if (id.startsWith('pecher:')) return activites.pecher(id.split(':')[1]);
   if (id === 'ameliorer') return fenetreAmelioration(n, k);
   if (id === 'ramasser') return recolter(n, k);
+  if (id === 'tourner' || id === 'decaler') { // sans refermer les boutons : on recommence jusqu'à ce que ce soit joli
+    if (!(id === 'tourner' ? tourner : decaler)(ile, k)) return;
+    sauver();
+    son.touche();
+    vibrer(6);
+    rendu.pop(n, k, 'choisi', temps);
+    vie.peupler(E);
+    return;
+  }
   if (id === 'deplacer') return commencerDeplacement(n, k);
   if (id === 'retirer') return retirerCase(n, k);
   if (id === 'construire-ici') return ouvrirBoutique({ n, cle: k, onglet: { eau: 'batiments', etang: 'decors' }[terrainDe(ile, x, y)] || null });
@@ -979,10 +992,11 @@ function meilleureDe(n, gains, preferee = null, type = null) {
 /** Le décor qu'on pose, tel qu'il sera sur cette case : relié à ses voisins, ou rangé au bord du chemin. */
 function imagePose(p) {
   if (!DECORS[p.type] || !p.gains.has(p.cle)) return p.image;
-  if (p.vue !== p.cle) {
+  const vue = `${p.cle}|${p.sens}`;
+  if (p.vue !== vue) {
     const ile = E.iles[p.n], [x, y] = coord(p.cle);
-    p.vue = p.cle;
-    p.imageVue = alEssai(ile, p.cle, { type: p.type, niveau: 1, chantier: null, sous: p.cle === p.de ? ile.cases[p.de].sous : alleeEn(ile, p.cle) || undefined }, () => imageCase(ile, x, y, maintenant()));
+    p.vue = vue;
+    p.imageVue = alEssai(ile, p.cle, { type: p.type, niveau: 1, chantier: null, sens: p.sens, cale: ile.cases[p.de]?.cale, sous: p.cle === p.de ? ile.cases[p.de].sous : alleeEn(ile, p.cle) || undefined }, () => imageCase(ile, x, y, maintenant()));
   }
   return p.imageVue;
 }
@@ -1021,6 +1035,7 @@ async function annoncerAttente() {
   if (scene) suivreRose();
 }
 function majValider() {
+  $('#ile-tourner', scene).hidden = !(ui.pose && peutTourner(ui.pose.type));
   const ok = ui.mode === 'agrandir' ? Boolean(ui.agrandirChoix) : ui.pose && ui.pose.gains.has(ui.pose.cle);
   $('#ile-ok', scene).disabled = !ok;
 }
@@ -1063,7 +1078,7 @@ function commencerDeplacement(n, k) {
   const gains = gainsDeplacement(n, k);
   if (c.type === 'barriere' && gains.size < 2) return dire('Il faut d’abord un chemin libre : la barrière se pose sur ses bords.');
   const img = imageCase(E.iles[n], ...coord(k), maintenant());
-  entrerModePose({ genre: 'deplacer', type: c.type, n, de: k, gains, meilleur: Math.max(...gains.values()), cle: k, image: img });
+  entrerModePose({ genre: 'deplacer', type: c.type, n, de: k, sens: c.sens, gains, meilleur: Math.max(...gains.values()), cle: k, image: img });
 }
 
 function toucherEnPose(sous) {
@@ -1085,6 +1100,19 @@ function toucherEnPose(sous) {
   majValider();
 }
 
+/** Pendant la pose : un quart de tour, sous les yeux. */
+function tournerPose() {
+  const p = ui.pose;
+  if (!p || !peutTourner(p.type)) return;
+  const ile = E.iles[p.n], [x, y] = coord(p.cle), libre = p.gains.has(p.cle);
+  const la = p.sens ?? (libre ? alEssai(ile, p.cle, { type: p.type, niveau: 1, sous: alleeEn(ile, p.cle) || undefined }, () => vueDe(ile, x, y)) : 0);
+  p.sens = (la + 1) % VUES[p.type].length;
+  son.touche();
+  vibrer(6);
+}
+/** La vue choisie pendant la pose reste à la décoration. */
+const garderSens = (p) => { if (p.sens !== undefined) E.iles[p.n].cases[p.cle].sens = p.sens; };
+
 async function confirmerPose() {
   const p = ui.pose;
   if (!p || !p.gains.has(p.cle)) return;
@@ -1093,6 +1121,7 @@ async function confirmerPose() {
   if (p.genre === 'deplacer') {
     const r = deplacer(E, p.n, p.de, x, y);
     if (!r.ok) return;
+    garderSens(p);
     sauver();
     sortirModePose();
     rendu.pop(p.n, p.cle, 'pose', temps);
@@ -1115,6 +1144,7 @@ async function confirmerPose() {
     if (r.raison === 'batisseurs') return fenetreBatisseurs(true);
     return dire(r.manque ? `Il manque ${texteManque(r.manque)}.` : 'Ce n’est pas possible ici.');
   }
+  if (p.genre === 'decorer') garderSens(p);
   sauver();
   son.poser();
   if (p.genre === 'construire') setTimeout(() => { if (scene) son.marteau(); }, 260); else son.montee(8);
@@ -2025,6 +2055,7 @@ function construireScene() {
         <div class="hud-etiquette" id="ile-etiquette" hidden></div>
         <div class="hud-valider" id="ile-valider" hidden>
           <button class="rond rouge" id="ile-annuler" aria-label="Annuler">${ICONE.croix}</button>
+          <button class="rond" id="ile-tourner" aria-label="Tourner" hidden>${ICONE.tourner}</button>
           <button class="rond vert grand" id="ile-ok" aria-label="Poser ici">${ICONE.coche}</button>
         </div>
         <div class="hud-bandeau" id="ile-bandeau" hidden></div>
@@ -2090,6 +2121,7 @@ function brancher() {
   sur('ile-ramasser', toutRecolter);
   sur('ile-construire', () => { fermerGuide(); deselectionner(); ouvrirBoutique(); });
   sur('ile-ok', () => (ui.mode === 'agrandir' ? acheter() : confirmerPose()));
+  sur('ile-tourner', tournerPose);
   sur('ile-annuler', () => {
     if (ui.mode === 'agrandir') { ui.agrandirChoix = null; $('#ile-valider', scene).hidden = true; return; }
     sortirModePose();

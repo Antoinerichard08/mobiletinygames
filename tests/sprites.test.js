@@ -20,7 +20,7 @@ function partSombre(im, x0, y0, l, h) {
 }
 
 test('aucun dessin n’est cerné de noir', () => {
-  const TAILLES = { 'sprites.png': [16, 16], 'phare.png': [32, 64], 'rose.png': [32, 32], 'route.png': [32, 32], 'poissons.png': [24, 24] };
+  const TAILLES = { 'sprites.png': [16, 16], 'vues.png': [16, 16], 'phare.png': [32, 64], 'rose.png': [32, 32], 'route.png': [32, 32], 'poissons.png': [24, 24] };
   for (const f of readdirSync(join(RACINE, 'assets/ile')).filter((n) => n.endsWith('.png') && n !== 'tuiles.png')) {
     const im = lirePng(join(RACINE, 'assets/ile', f));
     const [l, h] = TAILLES[f] || (f.startsWith('batiments') ? [16, 32] : [im.w, im.h]);

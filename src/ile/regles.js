@@ -754,7 +754,7 @@ export const BORDURES = ['barriere', 'haie', 'muret'];
 /** Ce qui borde le chemin de cette case ('barriere', 'haie', 'muret'), ou null. */
 export const bordureEn = (ile, k) => { const c = ile.cases[k]; return c?.sous && BORDURES.includes(c.type) ? c.type : null; };
 /** On passe d'un chemin à cette case : un autre chemin, un bâtiment, un pont, une voie ferrée, une arche. */
-const passage = (ile, k) => { const c = ile.cases[k]; return Boolean(c && (alleeEn(ile, k) || BATIMENTS[c.type] || ['pont', 'rails', 'arche'].includes(c.type))); };
+export const passage = (ile, k) => { const c = ile.cases[k]; return Boolean(c && (alleeEn(ile, k) || BATIMENTS[c.type] || ['pont', 'rails', 'arche'].includes(c.type))); };
 /**
  * Les côtés fermés d'une case de chemin bordée : { n, s, e, o }, ou null si rien ne la borde.
  * Le bout d'un chemin reste ouvert : on ne ferme que les côtés, de part et d'autre du passage.
@@ -771,9 +771,12 @@ export function bordsFermes(ile, x, y) {
 // un kiosque restent au milieu, comme sur une place ; et l'on passe sous l'arche.)
 const AU_BORD = new Set(['lampadaire', 'reverbere', 'banc', 'panneau', 'boite', 'nichoir', 'pots', 'vasque', 'topiaire', 'nain', 'moulinet', 'telegraphe', 'coq', 'epouvantail', 'muguet',
   'longuevue', 'antenne', 'chevalet', 'parasol', 'ruche', 'champignons', 'buisson', 'arbre', 'automne', 'sapin', 'cerisier', 'palmier', 'lanternes', 'etoiles']);
-/** De combien décaler, en pixels, ce qui est posé sur le chemin de cette case : { dx, dy }, ou null s'il reste au milieu. */
+/** Les places qu'on choisit soi-même (« Décaler », voir vues.js) : au milieu, à gauche, à droite, derrière, devant. */
+export const CALES = { c: null, o: { dx: -5, dy: 0 }, e: { dx: 5, dy: 0 }, n: { dx: 0, dy: -5 }, s: { dx: 0, dy: 4 } };
+/** De combien décaler, en pixels, ce qui est posé sur cette case : { dx, dy }, ou null s'il reste au milieu. */
 export function auBord(ile, x, y) {
   const c = ile.cases[cle(x, y)];
+  if (c?.cale in CALES) return CALES[c.cale];
   if (!c?.sous || !AU_BORD.has(c.type)) return null;
   const [n, s, e, o] = [[x, y - 1], [x, y + 1], [x + 1, y], [x - 1, y]].map(([a, b]) => passage(ile, cle(a, b)));
   if ((n && s && e && o) || !(n || s || e || o)) return null; // un carrefour, une place, une case toute seule

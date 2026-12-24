@@ -1,5 +1,6 @@
 // Dessine toutes les planches de l'île (npm run sprites) :
 //   sprites.png      villageois animés, animaux, chantiers, décor (cases de 16 px, 16 colonnes × 18 rangées)
+//   vues.png         les décorations tournées : banc de côté, vélo de face… (scripts/pixels/vues.mjs)
 //   batiments*.png   les bâtiments, leurs cinq niveaux, leurs variantes de toits et leur neige (scripts/pixels/batiments.mjs)
 //   chemin.png, eau.png, haie.png…   les raccords (scripts/pixels/raccords.mjs)
 //   poissons.png     les 75 poissons et leurs six coloris, en cases de 24 px (scripts/pixels/poissons.mjs)
@@ -14,6 +15,7 @@ import { dessinerRaccords } from './pixels/raccords.mjs';
 import { dessinerDecor } from './pixels/decor.mjs';
 import { dessinerFetes } from './pixels/fetes.mjs';
 import { dessinerNiveaux } from './pixels/niveaux.mjs';
+import { dessinerVues } from './pixels/vues.mjs';
 import { dessinerNature } from './pixels/nature.mjs';
 import { dessinerPoissons } from './pixels/poissons.mjs';
 import { dessinerPhare, dessinerRose } from './pixels/personnages.mjs';
@@ -135,6 +137,7 @@ dessinerNature(planche); // rangées 15 à 17
 // une étoile (récoltes des maisons de jeux)
 motif(7, 10, 2, 2, ['.....OO.....', '.....YO.....', '....YYYO....', 'OYYYYYYYYYOO', '.OYvvYYYYOO.', '..OYvYYYYO..', '..OYYYYYYO..', '.OYYYYYYYOO.', '.OYYOOOYYOO.', 'OYYO....OYOO', 'OOO......OOO']);
 planche.ecrire('sprites.png');
+dessinerVues(planche);
 
 dessinerBatiments();
 dessinerRaccords();

@@ -7,6 +7,8 @@ export const ICONE = {
   info: svg('<circle cx="12" cy="5.5" r="2.3" fill="currentColor"/><path d="M9 10h4.5v8.5H16V21H8.5v-2.5H11v-6H9z" fill="currentColor"/>'),
   monter: svg('<path d="M12 3 3.5 12H9v9h6v-9h5.5z" fill="currentColor"/>'),
   deplacer: svg('<path d="M12 2 8.5 5.5h2.3v5.3H5.5V8.5L2 12l3.5 3.5v-2.3h5.3v5.3H8.5L12 22l3.5-3.5h-2.3v-5.3h5.3v2.3L22 12l-3.5-3.5v2.3h-5.3V5.5h2.3z" fill="currentColor"/>'),
+  tourner: svg('<path d="M19.2 13.2A7.4 7.4 0 1 1 16.6 6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M14 9.6 21 9V2z" fill="currentColor"/>'),
+  decaler: svg('<rect x="8.2" y="6" width="7.6" height="12" rx="1.8" fill="currentColor"/><path d="M5.6 7.5 1 12l4.6 4.5zM18.4 7.5 23 12l-4.6 4.5z" fill="currentColor"/>'),
   poubelle: svg('<path d="M9 3h6l1 2h4v2.5H4V5h4zM5.5 9h13l-1.2 11.2a2 2 0 0 1-2 1.8H8.7a2 2 0 0 1-2-1.8z" fill="currentColor"/>'),
   panier: svg('<path d="M3 9h18l-2 11H5z" fill="currentColor"/><path d="M7.5 9 11 3.5M16.5 9 13 3.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/>'),
   eclair: svg('<path d="M13.5 2 4.5 13.5h6L9.5 22l9-11.5h-6z" fill="currentColor"/>'),

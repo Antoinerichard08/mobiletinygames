@@ -3,6 +3,7 @@
 // Utilisé par le monde (monde.js) et par la miniature de l'accueil (index.js).
 import { T, S, BATIS } from '../core/tuiles.js';
 import { BATIMENTS, DECORS, cle, coord, terrainDe, estTerre, alleeEn, bordureEn, bordsFermes, auBord } from './regles.js';
+import { vueDe, CASES_VUES } from './vues.js';
 import { pavage, masqueVoisins, tuileVoisins, quartsBordure } from './raccords.js';
 import { creerCotes, masqueCote } from './cote.js';
 import { SAISONS, FEUILLAGE } from './saisons.js';
@@ -13,7 +14,7 @@ export const hash = (i, j) => { let h = Math.imul(i, 374761393) + Math.imul(j, 6
 
 /**
  * Une image : { f, c: [colonne, rang] } ; f : 't' (tuiles.png), 's' (sprites.png), 'b' (batiments.png, 16 × 32),
- * 'r' (un raccord : `nom` de la planche ; `bords` : ses morceaux le long d'un chemin). `pile` : plusieurs sprites [c, dx, dy], du fond vers l'avant.
+ * 'v' (vues.png : les décorations tournées), 'r' (un raccord : `nom` de la planche ; `bords` : ses morceaux le long d'un chemin). `pile` : plusieurs sprites [c, dx, dy], du fond vers l'avant.
  */
 export function imageType(type, niveau = 1, teinte = '') {
   const def = DECORS[type];
@@ -46,7 +47,9 @@ export function imageCase(ile, x, y, t) {
       const angle = (dx, dy) => bordureEn(ile, cle(x + dx, y)) && bordureEn(ile, cle(x, y + dy)) && (dy < 0 ? bordsFermes(ile, x + dx, y).n : bordsFermes(ile, x + dx, y).s) && (dx < 0 ? bordsFermes(ile, x, y + dy).o : bordsFermes(ile, x, y + dy).e);
       img.bords = quartsBordure(ferme, angle);
     } else if (def?.raccord === 'trait') img.c = tuileVoisins(masqueVoisins((a, b) => ile.cases[cle(a, b)]?.type === c.type, x, y));
-    const range = def && auBord(ile, x, y);
+    const vue = def ? vueDe(ile, x, y) : 0;
+    if (vue) Object.assign(img, { f: 'v', face: img.c, c: CASES_VUES[c.type][vue] });
+    const range = def && !def.raccord && auBord(ile, x, y);
     if (range) Object.assign(img, { pile: [[img.c, range.dx, range.dy]], range });
     if (def?.raccord === 'sol') img.sol = true; // déjà peint avec le sol
     if (c.type === 'pont') { // on traverse l'eau : le pont relie les deux rives de terre
@@ -66,6 +69,7 @@ export function imageCase(ile, x, y, t) {
   return { f: 't', c: T.eau, sol: true, eau: true, masque: masqueCote((dx, dy) => estTerre(ile, x + dx, y + dy)) };
 }
 
+const FEUILLES = { s: 'sprites', t: 'tuiles', v: 'vues' };
 /** Les morceaux d'une image : f(planche, sx, sy, largeur, hauteur, dx, dy), en pixels depuis le coin haut gauche de la case. */
 export function morceaux(img, f, neige = false) {
   if (img.f === 'b') {
@@ -74,8 +78,8 @@ export function morceaux(img, f, neige = false) {
     if (neige) f('batiments-neige', sx, sy, 16, 32, 0, -16);
   } else if (img.bords) for (const [forme, quart] of img.bords) f(`${img.nom}-bord`, forme * 16, quart * 16, 16, 16, 0, 0);
   else if (img.f === 'r') f(img.nom, img.c[0] * 16, img.c[1] * 16, 16, 16, 0, 0);
-  else if (img.pile) for (const [c, dx, dy] of img.pile) f('sprites', c[0] * 16, c[1] * 16, 16, 16, dx, dy);
-  else f(img.f === 's' ? 'sprites' : 'tuiles', img.c[0] * 16, img.c[1] * 16, 16, 16, 0, 0);
+  else if (img.pile) for (const [c, dx, dy] of img.pile) f(FEUILLES[img.f], c[0] * 16, c[1] * 16, 16, 16, dx, dy);
+  else f(FEUILLES[img.f], img.c[0] * 16, img.c[1] * 16, 16, 16, 0, 0);
 }
 /** Le moyeu des ailes du moulin, en pixels depuis le coin haut gauche de sa case. */
 export const moyeu = (niveau) => ({ x: 8, y: 7 - 2 * Math.min(5, niveau) });
@@ -85,7 +89,7 @@ export const MOYEU_EOLIENNE = { x: 8, y: 4 };
 // ---------- Les planches ----------
 
 const fichier = (nom) => new URL(`../../assets/ile/${nom}.png`, import.meta.url).href;
-const NOMS = ['tuiles', 'sprites', 'batiments', 'batiments-neige', 'phare', 'chemin', 'paves', 'eau', 'prairie', 'lagon', 'ecume', 'barriere', 'haie', 'muret', 'barriere-bord', 'haie-bord', 'muret-bord', 'rails'];
+const NOMS = ['tuiles', 'sprites', 'vues', 'batiments', 'batiments-neige', 'phare', 'chemin', 'paves', 'eau', 'prairie', 'lagon', 'ecume', 'barriere', 'haie', 'muret', 'barriere-bord', 'haie-bord', 'muret-bord', 'rails'];
 
 const toile = (l, h) => { const c = document.createElement('canvas'); c.width = l; c.height = h; return c; };
 const rvb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -149,6 +153,7 @@ export function chargerPlanches() {
       if (saison === 'automne') propres.sprites = recolorer(images.get('sprites'), FEUILLAGE, { zones: FEUILLUS });
       if (saison === 'hiver') {
         propres.sprites = recolorer(images.get('sprites'), {}, { neige: ENNEIGES });
+        propres.vues = recolorer(images.get('vues'), {}, { neige: Object.entries(CASES_VUES).filter(([t]) => ENNEIGES.includes(S.decor[t])).flatMap(([, cases]) => cases.filter(Boolean)) });
         propres.eau = recolorer(images.get('eau'), RIVE_BLANCHE);
         for (const n of ['haie', 'haie-bord']) propres[n] = recolorer(images.get(n), { '#5f9a35': '#f4f8fc', '#417a2a': '#4f7d4a' });
       }

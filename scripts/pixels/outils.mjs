@@ -99,6 +99,9 @@ export class Planche {
 
 // ---------- Pièces de construction, à la façon du pack ----------
 
+/** Un trait, du point (x0, y0) au point (x1, y1). */
+export const trait = (g, x0, y0, x1, y1, c) => { const n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); for (let i = 0; i <= n; i++) g.point(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, c); return g; };
+
 export const ROSE = ['c', 'a'], BRIQUE = ['m', 'k'], BLEU = ['E', 'S'], VERT = ['#35582f', '#5d8a45'], ARDOISE = ['q', 'n'];
 
 /** Une maison à pignon : la face au milieu, le toit à l'ombre à gauche et au soleil à droite. (cx : milieu, base : dernière ligne) */

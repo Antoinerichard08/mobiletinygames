@@ -1,6 +1,6 @@
 // La planche des poissons (poissons.png) : cases de 24 px, trois poissons par rangée, chacun dans ses six coloris (src/ile/poissons.js).
 // Le premier est dessiné ici, à la main ou avec poisson() ; les autres reprennent ses ombres et ses lumières dans une autre gamme.
-import { Planche, PAL } from './outils.mjs';
+import { Planche, PAL, trait } from './outils.mjs';
 import { POISSONS, ORDRE, PLANCHE, casePoisson } from '../../src/ile/poissons.js';
 
 const rvb = (c) => { const h = PAL[c] || c; return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); };
@@ -36,7 +36,7 @@ function queue(g, genre, x0, cy, n, h, c, c2) {
  * Un poisson qui nage vers la droite. l et h : longueur et demi-hauteur du corps (sans la queue) ; dorsale et anale : [début, fin, hauteur, genre] ;
  * deco(x, y, t, v) : une couleur par-dessus (t : de la queue au nez, v : du dos au ventre).
  */
-function poisson(g, { forme = 'fuseau', l = 16, h = 4, cx = 13, cy = 12, dos, flanc, ventre = 'v', nageoire = dos, clair = null, q = ['fourche', 5, 5], dorsale = [[0.35, 0.65, 2, 'triangle']], anale = [[0.22, 0.42, 1.6, 'triangle']], pectorale = true, deco = null, oeilEn = null, ouie = true, avant = null }) {
+function poisson(g, { forme = 'fuseau', l = 16, h = 4, cx = 13, cy = 12, dos, flanc, ventre = 'v', nageoire = dos, clair = null, q = ['fourche', 5, 5], dorsale = [[0.35, 0.65, 2, 'triangle']], anale = [[0.22, 0.42, 1.6, 'triangle']], pectorale = true, deco = null, oeilEn = null, ouie = true, avant = null, barbe = null }) {
   const x0 = Math.round(cx - l / 2), x1 = x0 + l, [haut, bas] = FORMES[forme], rayon = mele(nageoire, 'v', 0.28), lumiere = clair || mele(flanc, 'v', 0.45);
   const top = (t) => cy - h * interpoler(haut, t), fond = (t) => cy + h * interpoler(bas, t);
   queue(g, q[0], x0 + 1, cy, q[1], q[2], nageoire, rayon);
@@ -61,7 +61,8 @@ function poisson(g, { forme = 'fuseau', l = 16, h = 4, cx = 13, cy = 12, dos, fl
   const oeilX = Math.round(x0 + l * (oeilEn?.[0] ?? 0.82)), oeilY = Math.round(cy - h * (oeilEn?.[1] ?? 0.3));
   if (ouie) for (let y = -1; y <= 1; y++) g.point(Math.round(x0 + l * 0.68) - (y ? 0 : 1), cy + y, mele(flanc, dos, 0.55));
   if (pectorale) g.point(Math.round(x0 + l * 0.6), cy + 1, nageoire).point(Math.round(x0 + l * 0.56), cy + 2, nageoire).point(Math.round(x0 + l * 0.62) - 1, cy + 1, rayon);
-  oeil(g, oeilX, oeilY);
+  oeil(g, oeilX, oeilY, oeilX + 1 >= x1 - 2 ? -1 : 1);
+  if (barbe) for (let i = 0; i < barbe[1]; i++) { const x = x1 - 2 - i * 2, y = Math.round(fond((x + 0.5 - x0) / l)); g.point(x, y, barbe[0]).point(x, y + 1, barbe[0]); }
   return { x0, x1, cy, top, fond };
 }
 /** Un corps souple (anguille, murène, régalec) : des ronds le long d'une courbe. pts : (t) => [x, y, rayon], t de la queue à la tête. */
@@ -72,20 +73,19 @@ function ruban(g, pts, dos, flanc, ventre, deco = null) {
 const bandes = (c, pas = 3, large = 1, jusque = 0.7) => (x, y, t, v) => (t < 0.72 && v < jusque && x % pas < large ? c : null);
 const points = (c, n = 5, lim = 0.75) => (x, y, t, v) => (t < 0.76 && v > 0.12 && v < lim && (x * 7 + y * 5) % n === 0 && (x + y) % 2 === 0 ? c : null);
 const ligne = (c, a, b) => (x, y, t, v) => (v >= a && v < b ? c : null);
-const moustache = (g, x, y, c, sens = 1) => g.point(x, y, c).point(x + sens, y + 1, c).point(x + sens, y + 2, c);
 
-const pince = (g, x, y, c, c2, s = 1) => g.ellipse(x, y, 2.6, 2.1, c).ellipse(x + 0.4 * s, y - 0.5, 1.5, 1.1, c2).rect(x + (s > 0 ? 1 : -2), y - 1, 1, 1, c);
-function homard(g, [f, m, c], taille = 1) { // vu de dessus, la tête à droite
-  for (let i = 0; i < 5; i++) { const x = 8 - i * 1.7 * taille, r = (2.7 - i * 0.28) * taille; g.ellipse(x, 13, 1.5, r, i % 2 ? m : f).ellipse(x + 0.4, 12.4, 0.8, r * 0.6, c); }
-  const xq = 8 - 5 * 1.7 * taille; for (const [dx, dy] of [[-0.6, -2], [-1.3, 0], [-0.6, 2]]) g.ellipse(xq + dx, 13 + dy, 1.7, 1.1, dy ? m : c);
-  g.ellipse(12.5, 13, 4.2, 3.2 * taille, f).ellipse(12.8, 12.5, 3.4, 2.3 * taille, m).ellipse(13.2, 11.9, 2, 1, c);
+function homard(g, [f, m, c], k = 1) { // vu de dessus, la tête à droite : k, la grosseur des pinces
   for (const s of [-1, 1]) {
-    for (const x of [10, 12, 14]) g.point(x, 13 + s * 4 * taille, f).point(x - 1, 13 + s * 5 * taille, f);
-    g.point(16, 13 + s * 3, m).point(17, 13 + s * 4, m);
-    g.ellipse(19.5, 13 + s * 5, 3 * taille, 2 * taille, f).ellipse(19.8, 13 + s * 5 - 0.4, 2.1 * taille, 1.1 * taille, m).point(20, 13 + s * 5 - 1, c).point(22, 13 + s * 5, c);
-    for (let i = 0; i < 6; i++) g.point(17 + i, 13 + s * (1 + Math.floor(i / 4)), c);
-    oeil(g, 15, 13 + s * 1.6 - (s > 0 ? 0 : 0.4));
+    for (const x of [6, 9, 12]) trait(g, x + 1, 12 + s * 3, x + 1, 12 + s * 4, m).point(x, 12 + s * 5, f).point(x, 12 + s * 6, f);
+    trait(g, 14, 12 + s * 2, 16, 12 + s * 5, m); trait(g, 15, 12 + s * 2, 17, 12 + s * 5, f); // les bras
+    g.ellipse(19.4, 12.5 + s * 7, 3.6 * k, 2.8 * k, f).ellipse(19.6, 12.5 + s * 7 - 0.4, 2.7 * k, 1.8 * k, m).ellipse(19, 12.5 + s * 7 - 0.9, 1.4 * k, 0.8, c);
+    for (let i = 0; i < 3; i++) g.vider(23 - i, Math.round(12 + s * (7 - (i < 2 ? 1 : 0)))); // la pince est ouverte
+    trait(g, 17, 12 + s, 20, 12 + s * 2, c); trait(g, 20, 12 + s * 2, 23, 12 + s, c); // les antennes
   }
+  [[0.2, -3], [-0.8, 0], [0.2, 3]].forEach(([dx, dy]) => g.ellipse(2 + dx, 12.5 + dy, 1.9, 1.7, f).ellipse(1.8 + dx, 12.5 + dy, 1, 0.8, m)); // l'éventail
+  for (let i = 4; i >= 0; i--) { const x = 9 - i * 1.45, r = 3 - i * 0.36; g.ellipse(x, 12.5, 1.5, r, f).ellipse(x + 0.3, 12.3, 0.9, r - 0.7, i % 2 ? m : c); }
+  g.ellipse(13, 12.5, 4.6, 3.3, f).ellipse(13.2, 12.3, 3.8, 2.5, m).ellipse(13, 11.4, 2.6, 1, c).point(18, 12, f);
+  oeil(g, 16, 11, -1); oeil(g, 16, 13, -1);
 }
 
 const DESSINS = {
@@ -94,7 +94,7 @@ const DESSINS = {
   anchois: (g) => poisson(g, { l: 16, h: 2.1, dos: '#4a8a6a', flanc: '#b9d6cf', nageoire: '#86ad9c', q: ['fourche', 5, 3.4], oeilEn: [0.86, 0.1], deco: ligne('#e8f4ff', 0.45, 0.66) }),
   maquereau: (g) => poisson(g, { l: 18, h: 3.1, dos: '#2f7a8a', flanc: '#86c6c4', nageoire: '#3f8f98', q: ['fourche', 5, 4.6], dorsale: [[0.55, 0.7, 2], [0.28, 0.42, 1.4]], deco: (x, y, t, v) => (v < 0.45 && (x + y) % 3 === 0 && t < 0.8 ? '#1f5664' : null) }),
   dorade: (g) => poisson(g, { forme: 'bossu', l: 16, h: 5.6, dos: '#d06a55', flanc: '#f0a58a', ventre: '#ffe3d0', nageoire: '#c9452f', dorsale: [[0.2, 0.75, 2, 'longue']], oeilEn: [0.8, 0.3], deco: (x, y, t, v) => (v > 0.3 && v < 0.7 && t < 0.62 && (x + y) % 4 === 0 ? '#e58a72' : null) }),
-  rouget: (g) => { poisson(g, { forme: 'bossu', l: 16, h: 3.8, dos: '#c43a2e', flanc: '#ef7a5a', ventre: '#ffd9c4', nageoire: '#e8a040', dorsale: [[0.5, 0.68, 2.6], [0.24, 0.38, 1.6]], deco: ligne('#f5c04a', 0.5, 0.6) }); moustache(g, 19, 15, '#c43a2e', -1); g.point(20, 15, '#c43a2e'); },
+  rouget: (g) => { poisson(g, { forme: 'bossu', l: 16, h: 3.8, dos: '#c43a2e', flanc: '#ef7a5a', ventre: '#ffd9c4', nageoire: '#e8a040', dorsale: [[0.5, 0.68, 2.6], [0.24, 0.38, 1.6]], deco: ligne('#f5c04a', 0.5, 0.6), barbe: ['#c43a2e', 2] }); },
   mulet: (g) => poisson(g, { l: 18, h: 3.5, dos: '#5b6b78', flanc: '#a8b4ba', nageoire: '#7d8c96', dorsale: [[0.52, 0.64, 2.4], [0.28, 0.38, 1.6]], deco: (x, y, t, v) => (v > 0.35 && v < 0.75 && Math.round(v * 12) % 3 === 0 && t < 0.7 ? '#8795a0' : null) }),
   bar: (g) => poisson(g, { l: 18, h: 3.9, dos: '#5a665c', flanc: '#b7bcae', nageoire: '#7a8578', dorsale: [[0.46, 0.7, 2.6, 'epines'], [0.22, 0.38, 2]], deco: (x, y, t, v) => (v > 0.18 && v < 0.4 && (x * 5 + y * 3) % 7 === 0 ? '#3e4a42' : null) }),
   merlan: (g) => poisson(g, { l: 17, h: 3.2, dos: '#a08a5c', flanc: '#e2d9bd', nageoire: '#c0ad80', q: ['droite', 4, 3], dorsale: [[0.62, 0.74, 2], [0.4, 0.56, 1.8], [0.2, 0.34, 1.4]], anale: [[0.36, 0.6, 1.4, 'longue'], [0.18, 0.32, 1.2]], deco: ligne('#f6f1df', 0.45, 0.62) }),
@@ -108,13 +108,25 @@ const DESSINS = {
     g.point(9, 8, '#b03a24').point(14, 8, '#b03a24').point(9, 9, '#b03a24').point(14, 9, '#b03a24'); oeil(g, 9, 7); oeil(g, 14, 7);
   },
   crevette: (g) => {
-    ruban(g, (t) => { const a = Math.PI * (1.05 - t * 1.15); return [11.5 + Math.cos(a) * 6.6, 14.5 - Math.sin(a) * 6, 1.1 + t * 1.7]; }, '#d86a5a', '#f59a86', '#ffd0c0', (g2, i, x, y, k) => { if (i % 12 === 0 && i < 72) for (let j = -2; j <= 2; j++) g2.point(x, y + j * 0.6, '#c9574a'); });
-    g.motif(2, 15, ['OO..', '.OOO', 'OO..'], { O: '#e0705e' });
-    for (let i = 0; i < 6; i++) g.point(17 + i, 10 - Math.floor(i * 0.7), '#d86a5a').point(17 + i, 15 + Math.floor(i / 2), '#e8897a');
-    for (const x of [9, 11, 13, 15]) g.point(x, 14, '#e8897a').point(x - 1, 15, '#e8897a').point(x - 1, 16, '#e8897a');
-    oeil(g, 17, 12);
+    const f = '#cf5f50', m = '#f08d78', c = '#ffc4b2', p = '#ffe6dc';
+    // les longues antennes, le petit rostre et les pattes
+    [[21, 9], [22, 8], [23, 7], [23, 6], [22, 4], [21, 3], [19, 2], [17, 2], [15, 1]].forEach(([x, y], i, l) => i && trait(g, ...l[i - 1], x, y, m));
+    trait(g, 21, 11, 23, 13, m).point(23, 14, m).point(22, 15, m);
+    for (const x of [14, 16, 18]) trait(g, x, 13, x - 1, 17, f).point(x, 18, f);
+    for (const [x, y] of [[8, 13], [10, 13], [12, 13]]) g.rect(x, y, 1, 3, m).point(x + 1, y + 3, m);
+    // l'éventail de la queue, ramené dessous
+    g.ellipse(6.6, 20.4, 2.4, 1.3, f).ellipse(7, 18.4, 2.2, 1.1, f).ellipse(4.4, 21, 1.3, 1.7, f).ellipse(6.8, 20.2, 1.5, 0.6, c).ellipse(7.2, 18.3, 1.3, 0.5, c);
+    // six anneaux, de la queue vers la tête : chacun passe sur le précédent
+    [[4.4, 17.6, 1.9], [3.9, 14.8, 2.2], [4.9, 11.9, 2.6], [7.2, 9.6, 2.9], [10.2, 8.4, 3.2], [13.2, 8.5, 3.4]].forEach(([x, y, r]) => g.ellipse(x, y, r, r, f).ellipse(x + 0.35, y - 0.1, r - 0.7, r - 0.75, m).ellipse(x - 0.1, y - r * 0.4, r * 0.5, r * 0.32, c));
+    g.ellipse(17, 10, 4.4, 3.7, f).ellipse(17, 9.9, 3.7, 2.9, m).ellipse(16.4, 8.6, 2.6, 1.1, c).ellipse(16.6, 11.9, 2.6, 0.9, p);
+    trait(g, 19, 7, 22, 6, f); g.point(18, 6, f);
+    oeil(g, 19, 9, -1);
   },
-  sole: (g) => { g.ellipse(12.5, 12.5, 10, 5.6, '#8f6a38').ellipse(12.8, 12.3, 8.8, 4.3, '#b98c4c').ellipse(13.4, 11.6, 6.6, 2.4, '#d3ab6a').rect(0, 11, 3, 4, '#8f6a38').rect(1, 12, 2, 2, '#b98c4c'); for (let x = 4; x < 22; x += 2) g.point(x, 12.5 - 5.2 * Math.sqrt(Math.max(0, 1 - ((x - 12) / 10) ** 2)), '#c9a066').point(x, 12 + 5.2 * Math.sqrt(Math.max(0, 1 - ((x - 12) / 10) ** 2)), '#c9a066'); for (const [x, y] of [[7, 11], [10, 14], [13, 10], [15, 14], [8, 14], [12, 12], [5, 13]]) g.point(x, y, '#7d5a2c').point(x + 1, y, '#7d5a2c'); oeil(g, 18, 9); oeil(g, 18, 13); g.point(21, 12, '#7d5a2c'); },
+  sole: (g) => {
+    poisson(g, { forme: 'rond', l: 18, h: 4.6, cx: 14, dos: '#8f6a38', flanc: '#b98c4c', ventre: '#b98c4c', nageoire: '#dcb97c', q: ['ronde', 4, 3], dorsale: [[0.06, 0.94, 1.6, 'longue']], anale: [[0.06, 0.88, 1.6, 'longue']], pectorale: false, ouie: false,
+      deco: (x, y, t, v) => { const n = (x * 3 + y * 5) % 13; return v < 0.12 || v > 0.9 ? '#8f6a38' : n === 0 || n === 3 ? '#7d5a2c' : Math.abs(v - 0.5) < 0.07 ? '#d3ab6a' : v < 0.45 ? '#c79a58' : '#b98c4c'; }, oeilEn: [0.8, 0.55] });
+    oeil(g, 19, 12); g.point(22, 13, '#6a4a22').point(21, 14, '#6a4a22');
+  },
   etoilemer: (g) => {
     const bras = [0, 1, 2, 3, 4].map((k) => -Math.PI / 2 + (k * 2 * Math.PI) / 5);
     for (const [r0, c, d] of [[3.3, '#d9602a', 0], [2.4, '#f08a3c', 0.3], [1.1, '#ffb568', 0.6]]) for (const a of bras) for (let i = 0; i <= 20; i++) { const p = i / 20; g.ellipse(12 + Math.cos(a) * p * 9.4 + d * 0.4, 12.6 + Math.sin(a) * p * 9.4 - d * 0.4, Math.max(0.6, r0 * (1 - p * 0.72)), Math.max(0.6, r0 * (1 - p * 0.72)), c); }
@@ -127,8 +139,19 @@ const DESSINS = {
     for (const [x, y] of [[12, 8], [15, 7], [11, 15], [14, 17], [17, 15], [9, 12], [14, 12]]) g.point(x, y, '#e8d8ac');
     oeil(g, 19, 11); oeil(g, 19, 14); g.point(22, 12, '#7f6a48');
   },
-  orphie: (g) => { poisson(g, { l: 16, h: 1.9, cx: 11.5, dos: '#2f8a86', flanc: '#a9dcd2', nageoire: '#5aa8a0', q: ['fourche', 4, 3], dorsale: [[0.08, 0.3, 1.6]], anale: [[0.08, 0.3, 1.6]], oeilEn: [0.9, 0.1], pectorale: false }); g.rect(18, 12, 6, 1, '#5aa8a0').rect(18, 11, 5, 1, '#2f8a86'); },
-  seiche: (g) => { g.ellipse(9, 12, 8.4, 5.4, '#b98a68').ellipse(9.4, 11.8, 7.2, 4.1, '#d9ab82').ellipse(10, 10.8, 5.4, 2, '#eecba4'); for (let x = 4; x < 15; x += 3) for (let y = 9; y < 15; y++) if ((x + y) % 2) g.point(x, y, '#9a6a4c'); g.ellipse(17, 12, 2.8, 3, '#c99a74').ellipse(17.2, 11.5, 2, 2, '#e3ba90'); for (const [y, n] of [[10, 4], [11, 5], [12, 5], [13, 5], [14, 4]]) g.rect(19, y, n - (y % 2), 1, y % 2 ? '#c99a74' : '#d9ab82'); oeil(g, 17, 11); },
+  orphie: (g) => {
+    poisson(g, { l: 16, h: 2.4, cx: 11, dos: '#2f8a86', flanc: '#a9dcd2', nageoire: '#5aa8a0', q: ['fourche', 4, 3.4], dorsale: [[0.08, 0.3, 2]], anale: [[0.08, 0.3, 2]], oeilEn: [0.82, 0.3], pectorale: false });
+    g.rect(17, 12, 7, 1, '#2f8a86').rect(17, 13, 6, 1, '#7fc4ba'); // le long bec
+  },
+  seiche: (g) => {
+    const f = '#8f5f44', m = '#c99670', c = '#eecba4';
+    for (let k = 0; k < 40; k++) { const a = (k / 40) * Math.PI * 2; if (Math.cos(a) < 0.86) g.ellipse(8.6 + Math.cos(a) * 7.4, 11.5 + Math.sin(a) * 5.2, 1.3, 1.3, k % 4 < 2 ? '#f3dcc0' : '#dfb994'); } // la nageoire qui ondule tout autour
+    g.ellipse(8.8, 11.5, 7.4, 5, f).ellipse(9, 11.3, 6.6, 4.2, m).ellipse(9.2, 9.6, 4.8, 1.5, c);
+    for (const x of [4, 7, 10, 13]) for (let y = 8; y < 15; y++) if (((x - 9) / 6.2) ** 2 + ((y - 11.3) / 3.8) ** 2 < 1) g.point(x + (y > 9 && y < 13 ? 1 : 0), y, f); // les zébrures
+g.motif(18, 7, ['....m.', '..mm..', 'mmccm.', 'mccmmm', 'mmmmcc', 'fmccmm', 'ffmm..', '..fmm.', '...ffm'], { m, c, f }); // les bras
+    g.ellipse(16.8, 11.5, 2.9, 3.4, f).ellipse(17, 11.3, 2.2, 2.6, m).ellipse(17, 9.8, 1.3, 0.8, c);
+    g.rect(16, 11, 3, 2, '#fff6d8'); oeil(g, 16, 11); g.point(17, 12, 'K');
+  },
   homard: (g) => homard(g, ['#26508a', '#3a78c0', '#86b6e8']),
   clown: (g) => poisson(g, { forme: 'haut', l: 16, h: 4.6, dos: '#e0601c', flanc: '#f5853a', ventre: '#ffa95e', nageoire: '#d9551a', q: ['ronde', 5, 3.4], dorsale: [[0.22, 0.75, 2, 'longue']], deco: (x, y, t) => ((t > 0.62 && t < 0.74) || (t > 0.28 && t < 0.42) || t < 0.06 ? '#ffffff' : (t >= 0.74 && t < 0.78) || (t >= 0.24 && t <= 0.28) ? '#8a3510' : null), ouie: false, oeilEn: [0.85, 0.25] }),
   pieuvre: (g) => {
@@ -137,13 +160,23 @@ const DESSINS = {
     g.ellipse(12, 8.5, 6.4, 7, f).ellipse(12.3, 8.1, 5.6, 6.1, m).ellipse(13.4, 5.6, 2.8, 2.4, c); g.point(9, 13, c).point(12, 14, c).point(15, 13, c); oeil(g, 9, 9); oeil(g, 14, 9); g.point(11, 11, f).point(12, 11, f);
   },
   grondin: (g) => { poisson(g, { forme: 'tete', l: 17, h: 4.4, dos: '#a8352c', flanc: '#e0694e', ventre: '#ffdcc8', nageoire: '#c9452f', q: ['droite', 4, 3], dorsale: [[0.5, 0.66, 2.6, 'epines'], [0.18, 0.44, 1.5, 'longue']], pectorale: false }); g.motif(9, 13, ['..BBB', '.BDBB', 'BDBB.', 'DBB..', 'BB...'], { B: '#4f86d8', D: '#a9c8ff' }); for (const x of [16, 18]) g.point(x, 16, '#a8352c').point(x + 1, 17, '#a8352c'); },
-  calmar: (g) => { g.motif(1, 6, ['....RR', '..RRRR', 'RRRRRR', '.RRRRR', '...RRR', '......', '...RRR', '.RRRRR', 'RRRRRR', '..RRRR', '....RR'], { R: '#c25a78' }); g.ellipse(9.5, 11.5, 7, 3.2, '#c25a78').ellipse(10, 11.2, 6, 2.3, '#e88aa0').ellipse(10.6, 10.5, 4.4, 1.1, '#f8bcc6'); for (const x of [6, 9, 12]) g.point(x, 12, '#c25a78').point(x + 1, 10, '#c25a78'); g.ellipse(17, 11.5, 1.9, 2.4, '#e88aa0'); for (const [y, n] of [[9, 4], [10, 5], [12, 5], [13, 4]]) g.rect(18, y, n, 1, y % 2 ? '#c25a78' : '#e88aa0'); g.rect(18, 11, 6, 1, '#f8bcc6').point(23, 10, '#c25a78'); oeil(g, 17, 11, -1); },
-  cabillaud: (g) => { poisson(g, { l: 18, h: 4.4, dos: '#7a7a48', flanc: '#bdb884', nageoire: '#94905c', q: ['droite', 4, 3.6], dorsale: [[0.58, 0.74, 2.2], [0.36, 0.54, 1.9], [0.16, 0.32, 1.5]], anale: [[0.34, 0.5, 1.4], [0.14, 0.3, 1.4]], deco: (x, y, t, v) => (v < 0.6 && (x * 3 + y * 5) % 7 === 0 && t < 0.9 ? '#5c5c34' : v > 0.38 && v < 0.46 ? '#ece6bc' : null) }); g.point(20, 15, '#7a7a48').point(20, 16, '#7a7a48'); },
+  calmar: (g) => {
+    const f = '#b84e6e', m = '#e58aa2', c = '#fbc6d0', ligneDe = (y, w, col) => { for (let x = Math.round(12 - w); x <= Math.round(11 + w); x++) g.point(x, y, col); };
+    // les bras, puis les deux longs tentacules et leurs massues
+    [[8, -1.6], [10, -0.6], [11.5, 0.3], [13, 0.6], [15, 1.6]].forEach(([x, d], i) => { for (let j = 0; j < 6; j++) g.point(x + (d * j) / 5 + (j > 3 ? Math.sign(d) * 0.4 : 0), 16 + j, j < 5 && i % 2 ? m : f); });
+    for (const s of [-1, 1]) { const x = s < 0 ? 7 : 16; trait(g, x, 15, x + s * 2, 18, m); trait(g, x + s * 2, 18, x + s * 2, 21, m); g.ellipse(x + s * 2 + 0.5, 22, 1.2, 1.7, f).point(x + s * 2, 22, c); }
+    // les deux ailerons, en pointe de flèche
+    for (let y = 2; y < 9; y++) { const w = y < 6 ? 1.5 + (y - 1) * 1.45 : 7.3 - (y - 5) * 1.5; ligneDe(y, w, f); if (w > 2) ligneDe(y, w - 1, m); }
+    for (let y = 0; y < 14; y++) { const w = Math.min(3.9, 0.8 + y * 0.42) - (y > 11 ? (y - 11) * 0.3 : 0); ligneDe(y, w, f); if (w > 1.4) for (let x = Math.round(13 - w); x <= Math.round(10 + w); x++) g.point(x, y, x < 11 ? c : m); }
+    for (const [x, y] of [[13, 5], [10, 7], [13, 9], [11, 11]]) g.point(x, y, f);
+    g.ellipse(12, 14.6, 4, 2.3, f).ellipse(12, 14.4, 3.2, 1.6, m); oeil(g, 9, 14); oeil(g, 13, 14);
+  },
+  cabillaud: (g) => { poisson(g, { l: 18, h: 4.4, dos: '#7a7a48', flanc: '#bdb884', nageoire: '#94905c', q: ['droite', 4, 3.6], dorsale: [[0.58, 0.74, 2.2], [0.36, 0.54, 1.9], [0.16, 0.32, 1.5]], anale: [[0.34, 0.5, 1.4], [0.14, 0.3, 1.4]], deco: (x, y, t, v) => (v < 0.6 && (x * 3 + y * 5) % 7 === 0 && t < 0.9 ? '#5c5c34' : v > 0.38 && v < 0.46 ? '#ece6bc' : null), barbe: ['#7a7a48', 1] }); },
   hippocampe: (g) => g.motif(6, 1, ['...O.O......', '...OYOY.....', '..OYYYYO....', '.OYYYYYYYYO.', '.OYLYYYOOOO.', '.OYLYYO.....', '..OYLYYO....', '.PPOYLLYO...', 'PRPOYYLLYO..', 'PRROYYLLYO..', '.PPOYYLLYO..', '...OYYLLYO..', '...OYYLYO...', '....OYYO....', '....OYYO....', '.....OYO....', '.....OYO....', '..OO.OYO....', '.OYYOYYO....', '.OY.OYO.....', '..OOOO......'], { O: '#c9802a', Y: '#f0b84a', L: '#ffe29a', P: '#d9902f', R: '#ffd27a' }) && oeil(g, 11, 4),
   turbot: (g) => {
-    g.ellipse(12.5, 12.5, 10.2, 8.9, '#8f8c60'); for (let k = 0; k < 26; k++) { const a = (k / 26) * Math.PI * 2; g.point(12 + Math.cos(a) * 9.4, 12 + Math.sin(a) * 8.1, '#b3ae7c'); }
-    g.rect(0, 9, 3, 6, '#7f7d52').rect(1, 10, 2, 4, '#b3ae7c').ellipse(12.5, 12.5, 9, 7.8, '#7a7850').ellipse(13, 12, 8, 6.7, '#a19d6c').ellipse(13.6, 10.6, 6, 3.8, '#beba88');
-    for (const [x, y] of [[7, 8], [11, 6], [9, 12], [13, 15], [8, 16], [15, 9], [12, 10], [6, 12], [16, 16]]) g.ellipse(x + 0.5, y + 0.5, 1.2, 1, '#6a6842').point(x, y, '#e6e2b8'); g.motif(2, 11, ['ooooo'], { o: '#a19d6c' }); oeil(g, 17, 8); oeil(g, 19, 12); g.point(21, 10, '#5a5938').point(21, 11, '#5a5938');
+    poisson(g, { forme: 'rond', l: 17, h: 7.8, cx: 14.5, dos: '#7a7850', flanc: '#a19d6c', ventre: '#a19d6c', nageoire: '#c4bf90', q: ['ronde', 4, 3.6], dorsale: [[0.08, 0.92, 2, 'longue']], anale: [[0.08, 0.86, 2, 'longue']], pectorale: false, ouie: false,
+      deco: (x, y, t, v) => { const n = (x * 5 + y * 3) % 17; return v < 0.08 || v > 0.93 ? '#6a6842' : n === 0 || n === 5 ? '#6a6842' : n === 9 ? '#e6e2b8' : v < 0.35 ? '#beba88' : v < 0.62 ? '#aeaa78' : '#96925f'; }, oeilEn: [0.76, 0.45] });
+    oeil(g, 19, 12); g.point(22, 13, '#5a5938').point(21, 14, '#5a5938').point(20, 15, '#5a5938');
   },
   chirurgien: (g) => poisson(g, { forme: 'haut', l: 16, h: 5.8, dos: '#2a46a8', flanc: '#4a74e0', ventre: '#6f97f2', nageoire: '#2f3f86', q: ['droite', 4, 4.4], dorsale: [[0.14, 0.78, 1.6, 'longue']], anale: [[0.14, 0.6, 1.4, 'longue']], ouie: false, deco: (x, y, t, v) => { const d = ((t - 0.45) / 0.3) ** 2 + ((v - 0.42) / 0.3) ** 2; return d < 1 && d > 0.42 ? '#27306a' : t < 0.12 ? '#ffd23a' : null; }, avant: (h, { x0, cy }) => { for (let i = 0; i < 4; i++) for (let y = -i; y <= i; y++) h.point(x0 - 1 - i, cy + y, '#ffd23a'); } }),
   globe: (g) => { queue(g, 'ronde', 4, 13, 4, 2.6, '#c08a3a', '#e0b060'); for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2; g.point(12.5 + Math.cos(a) * 10, 12.5 + Math.sin(a) * 9.4, '#c99a4a').point(12.5 + Math.cos(a) * 9, 12.5 + Math.sin(a) * 8.6, '#c99a4a'); } g.ellipse(12.5, 12.8, 8.6, 8, '#c08a3a').ellipse(12.7, 13, 7.8, 7.1, '#e8bc62').ellipse(13, 15.6, 6.4, 4.2, '#fff3d4'); for (const [x, y] of [[8, 8], [11, 6], [14, 7], [7, 11], [10, 9], [17, 8], [12, 10]]) g.point(x, y, '#94632a'); g.ellipse(9, 14, 1.6, 1.2, '#c08a3a'); oeil(g, 16, 11); g.rect(20, 14, 1, 2, '#d9705a'); },
@@ -167,15 +200,21 @@ const DESSINS = {
   pelerin: (g) => { poisson(g, { forme: 'requin', l: 19, h: 4.2, cx: 13.5, dos: '#56616c', flanc: '#8f9ba6', ventre: '#e6ebee', nageoire: '#5f6b76', q: ['lune', 4, 6], dorsale: [[0.42, 0.58, 4, 'requin'], [0.16, 0.22, 1.4]], anale: [[0.14, 0.2, 1.4]], pectorale: false, ouie: false, oeilEn: [0.86, 0.35], deco: (x, y, t, v) => (t > 0.6 && t < 0.76 && x % 2 === 0 && v > 0.2 && v < 0.8 ? '#4c5661' : null) }); g.motif(10, 15, ['nnnn', '.nnn', '..nn', '...n'], { n: '#5f6b76' }).rect(20, 14, 3, 1, '#7a3a42'); },
   espadon: (g) => { poisson(g, { l: 15, h: 3.6, cx: 10.5, dos: '#2c4a78', flanc: '#8aa4c4', nageoire: '#35588c', q: ['lune', 4, 6.4], dorsale: [[0.5, 0.74, 5, 'requin']], anale: [[0.26, 0.4, 2.2]], oeilEn: [0.86, 0.2], pectorale: false }); g.rect(17, 12, 7, 1, '#4d6f9e').rect(16, 11, 5, 1, '#2c4a78').point(11, 15, '#35588c').point(10, 16, '#35588c').point(9, 17, '#35588c'); },
   dragon: (g) => {
-    const algue = (x, y, sx, sy) => g.point(x, y, '#5f7f2c').point(x + sx, y + sy, '#5f8f34').point(x + 2 * sx, y + sy, '#7fb044').point(x, y + 2 * sy, '#7fb044').point(x + sx, y + 2 * sy, '#7fb044').point(x + 2 * sx, y + 2 * sy, '#a9d060').point(x + sx, y + 3 * sy, '#a9d060').point(x - sx, y + 3 * sy, '#7fb044').point(x + 2 * sx, y + 4 * sy, '#cfe88a');
-    algue(6, 9, -1, -1); algue(11, 6, -1, -1); algue(15, 5, 1, -1); algue(4, 14, -1, 1); algue(9, 15, -1, 1); algue(14, 14, 1, 1); algue(18, 10, 1, 1);
-    ruban(g, (t) => [1.5 + t * 17, 17.5 - t * 10.5 + Math.sin(t * 6.6) * 2.2, 0.7 + Math.sin(Math.min(1, t * 1.05) * Math.PI * 0.86) * 1.9], '#a8802a', '#dcb344', '#ffe79a', (h, i, x, y, k) => { if (i % 10 === 0 && i < 70) h.point(x, y - k * 0.4, '#b98f34'); });
-    g.ellipse(18.6, 6.6, 2.2, 1.9, '#dcb344').rect(20, 6, 4, 1, '#dcb344').rect(20, 7, 4, 1, '#a8802a').point(23, 5, '#dcb344').point(18, 4, '#7fb044').point(17, 3, '#a9d060').point(19, 3, '#7fb044').point(19, 2, '#cfe88a'); oeil(g, 18, 6);
+    // des voiles en forme de feuilles d'algue, chacune sur sa tige
+    const feuille = (x0, y0, x1, y1) => { trait(g, x0, y0, x1, y1, '#5f8f34'); const s = Math.sign(y1 - y0) || 1; g.ellipse(x1 + 0.5, y1 + 0.5, 2.1, 1.5, '#5f8f34').ellipse(x1 + 0.8, y1 + 0.2, 1.4, 0.9, '#8fc04a').point(x1 + 1, y1, '#c2e07a').point(x1, y1 + s * 2, '#8fc04a'); };
+    feuille(6, 13, 4, 9); feuille(10, 10, 8, 5); feuille(14, 7, 12, 2); feuille(7, 17, 8, 21); feuille(12, 14, 14, 18); feuille(16, 10, 19, 14);
+    ruban(g, (t) => [1.5 + t * 16.5, 18 - t * 10.5 + Math.sin(t * 6.4) * 1.8, 0.8 + Math.sin(Math.min(1, t * 1.05) * Math.PI * 0.86) * 2], '#a8802a', '#dcb344', '#ffe79a', (h, i, x, y, k) => { if (i % 9 === 0 && i < 72) h.point(x, y - k * 0.4, '#b98f34').point(x, y, '#b98f34'); });
+    g.ellipse(18.4, 7.4, 2.6, 2.3, '#a8802a').ellipse(18.6, 7.2, 1.9, 1.6, '#dcb344').rect(20, 7, 4, 1, '#dcb344').rect(20, 8, 4, 1, '#a8802a').point(23, 6, '#dcb344');
+    trait(g, 18, 4, 17, 2, '#5f8f34').point(18, 1, '#8fc04a').point(16, 2, '#8fc04a').point(19, 3, '#8fc04a'); oeil(g, 18, 6);
   },
   coelacanthe: (g) => poisson(g, { l: 18, h: 5, dos: '#33507a', flanc: '#5d80ae', ventre: '#8fb0d2', nageoire: '#2f4a74', q: ['ronde', 5, 4.8], dorsale: [[0.56, 0.72, 3.4, 'epines'], [0.24, 0.36, 3.4]], anale: [[0.5, 0.62, 3.4], [0.2, 0.32, 3.2]], deco: (x, y, t, v) => (t < 0.76 && (x * 5 + y * 7) % 9 < 2 ? '#d5e2f0' : null) }),
   regalec: (g) => {
-    ruban(g, (t) => [1.8 + t * 17.5, 13.8 + Math.sin(t * 7.4 + 0.5) * 4.6 * (1 - t * 0.5), 1 + t * 1.9], '#7f93ae', '#c2d1e2', '#f2f7fc', (h, i, x, y, k) => { h.point(x, y - k * 0.7 - 0.9, '#e0503c'); if (i % 11 === 5) h.point(x, y + 0.4, '#8ea3bd'); });
-    g.ellipse(19.6, 14, 2.7, 2.6, '#7f93ae').ellipse(19.8, 14.2, 2.1, 2, '#dfe9f4'); for (const [x, y] of [[18, 10], [17, 9], [16, 8], [15, 7], [19, 10], [18, 8], [18, 7], [17, 5], [20, 10], [20, 8], [20, 6]]) g.point(x, y, '#e0503c'); for (const [x, y] of [[15, 6], [17, 4], [20, 5]]) g.point(x, y, '#ff9a80'); g.point(19, 17, '#e0503c').point(18, 18, '#e0503c').point(18, 19, '#e0503c').point(17, 20, '#e0503c').point(22, 15, '#7f93ae'); oeil(g, 20, 13);
+    ruban(g, (t) => [1.5 + t * 17, 14.5 + Math.sin(t * 7 + 0.9) * 4 * (1 - t * 0.55), 1.1 + t * 1.7], '#8ea3bd', '#c6d5e6', '#f2f7fc', (h, i, x, y, k) => { h.point(x, y - k - 0.6, '#e0503c').point(x, y - k + 0.2, '#f07a5e'); if (i % 12 === 5) h.point(x, y + 0.4, '#8ea3bd'); });
+    g.ellipse(19.4, 13.4, 3.2, 3, '#8ea3bd').ellipse(19.6, 13.4, 2.5, 2.3, '#e3ecf6').point(22, 15, '#8ea3bd').point(21, 15, '#8ea3bd');
+    // sa couronne de plumes rouges, d'un seul tenant
+    [[17, 10, 14, 5], [18, 10, 17, 3], [19, 10, 20, 3], [20, 10, 22, 6]].forEach(([a, b, c, d], i) => trait(g, a, b, c, d, i % 2 ? '#f07a5e' : '#e0503c').rect(c - (i < 2 ? 1 : 0), d - 1, 2, 1, '#ffb09a'));
+    trait(g, 18, 16, 16, 21, '#e0503c').rect(15, 21, 2, 1, '#ffb09a'); // une longue rame sous le ventre
+    oeil(g, 20, 12, -1);
   },
   cerisier: (g) => {
     poisson(g, { forme: 'haut', l: 15, h: 5, cx: 15, dos: '#d9688f', flanc: '#f5a8c0', ventre: '#fff0f4', nageoire: '#e88aa8', q: ['voile', 1, 1], dorsale: [[0.28, 0.72, 2.2, 'longue']], anale: [[0.3, 0.5, 1.6]] });
@@ -188,14 +227,19 @@ const DESSINS = {
 
   // ---------- L'étang ----------
   gardon: (g) => poisson(g, { forme: 'haut', l: 16, h: 4.2, dos: '#5a7a80', flanc: '#b8c8c4', nageoire: '#d9552f', dorsale: [[0.36, 0.6, 2.6]], deco: (x, y, t, v) => (v > 0.3 && v < 0.75 && t < 0.68 && (x + 2 * y) % 4 === 0 ? '#93aaa8' : null) }),
-  carpe: (g) => { poisson(g, { forme: 'bossu', l: 17, h: 5, dos: '#7a5d38', flanc: '#c08f4a', ventre: '#f2d9a0', nageoire: '#9b6b2f', dorsale: [[0.22, 0.72, 2.2, 'longue']], deco: (x, y, t, v) => (v > 0.25 && v < 0.8 && t < 0.7 && (x + 2 * y) % 4 === 0 ? '#8f6834' : null) }); g.point(21, 15, '#7a5d38').point(20, 16, '#7a5d38'); },
+  carpe: (g) => { poisson(g, { forme: 'bossu', l: 17, h: 5, dos: '#7a5d38', flanc: '#c08f4a', ventre: '#f2d9a0', nageoire: '#9b6b2f', dorsale: [[0.22, 0.72, 2.2, 'longue']], deco: (x, y, t, v) => (v > 0.25 && v < 0.8 && t < 0.7 && (x + 2 * y) % 4 === 0 ? '#8f6834' : null), barbe: ['#7a5d38', 2] }); },
   ablette: (g) => poisson(g, { l: 16, h: 2.5, dos: '#5f9a7a', flanc: '#d5e6e4', nageoire: '#a8c4b8', q: ['fourche', 5, 4], dorsale: [[0.28, 0.44, 1.8]], oeilEn: [0.86, 0.2] }),
-  tanche: (g) => { poisson(g, { l: 17, h: 4.7, dos: '#4a5a2a', flanc: '#8a9a45', ventre: '#d8c86a', nageoire: '#5c6b36', q: ['ronde', 4, 3.8], dorsale: [[0.4, 0.6, 2.6, 'longue']], deco: (x, y, t, v) => (v > 0.25 && v < 0.7 && (x + y) % 2 === 0 && t < 0.68 ? '#7d8d3e' : null) }); g.point(20, 15, '#4a5a2a'); },
-  tetard: (g) => { for (let i = 0; i < 13; i++) { const y = 13 + Math.sin(i / 2) * 1.4, r = 0.6 + i * 0.14; g.ellipse(1.5 + i, y, 1, r + 1.4, '#7d8a5a').ellipse(1.5 + i, y, 1, r, '#56633a'); } g.ellipse(16, 12.5, 5.8, 5, '#56633a').ellipse(16.3, 12.2, 5, 4.1, '#7d8a4e').ellipse(16.8, 11, 3.4, 2, '#a3ae70'); oeil(g, 18, 11); g.point(19, 14, '#424d2a').point(20, 13, '#424d2a').point(12, 17, '#56633a').point(11, 18, '#56633a'); },
+  tanche: (g) => { poisson(g, { l: 17, h: 4.7, dos: '#4a5a2a', flanc: '#8a9a45', ventre: '#d8c86a', nageoire: '#5c6b36', q: ['ronde', 4, 3.8], dorsale: [[0.4, 0.6, 2.6, 'longue']], deco: (x, y, t, v) => (v > 0.25 && v < 0.7 && (x + y) % 2 === 0 && t < 0.68 ? '#7d8d3e' : null), barbe: ['#4a5a2a', 1] }); },
+  tetard: (g) => {
+    const f = '#4a5730', m = '#76854a', c = '#a3ae70';
+    for (let x = 1; x < 13; x++) { const y = 12.5 + Math.sin(x / 1.9) * 1.5 * (1 - x / 16), h = 2.7 * Math.sin(Math.min(1, x / 7) * Math.PI * 0.5) * (x > 9 ? 1 - (x - 9) * 0.12 : 1); for (let j = -3; j <= 3; j++) if (Math.abs(j) <= h) g.point(x, y + j, (x + j) % 4 === 0 ? '#b9c48c' : '#cdd6a4'); g.point(x, y, f); if (x > 5) g.point(x, y + 1, f); if (x > 8) g.point(x, y - 1, m); } // une fine queue dans son voile
+    g.ellipse(16.4, 12.5, 6, 5.4, f).ellipse(16.7, 12.2, 5.2, 4.5, m).ellipse(17, 10.2, 3.6, 1.9, c).ellipse(16.4, 15.8, 3.4, 1, '#c8c890');
+    oeil(g, 18, 11); g.point(18, 12, 'K').point(19, 12, 'K'); g.point(20, 14, '#33401f').point(19, 15, '#33401f').point(18, 15, '#33401f').point(21, 13, '#33401f').point(16, 14, '#e09a7a');
+  },
   vairon: (g) => poisson(g, { l: 15, h: 3, dos: '#5f7a3a', flanc: '#c2b86a', ventre: '#f08a6a', nageoire: '#a08a4a', q: ['fourche', 4, 3.4], deco: (x, y, t, v) => (v > 0.3 && v < 0.55 && x % 3 !== 2 && t < 0.75 ? '#4f6432' : null) }),
   truite: (g) => poisson(g, { l: 18, h: 3.8, dos: '#6f7a3a', flanc: '#cfc27a', ventre: '#f8dcb8', nageoire: '#94823f', q: ['droite', 4, 4], dorsale: [[0.42, 0.6, 2.4], [0.14, 0.2, 1.2]], deco: (x, y, t, v) => { const k = (x * 5 + y * 3) % 11; return v < 0.72 && t < 0.92 && k === 0 ? '#d9412a' : v < 0.6 && k === 5 ? '#4a4a26' : v > 0.44 && v < 0.54 ? '#eea58e' : null; } }),
   perche: (g) => poisson(g, { forme: 'bossu', l: 16, h: 4.8, dos: '#5f7a30', flanc: '#b2be55', ventre: '#f4eec4', nageoire: '#e0502c', dorsale: [[0.46, 0.76, 3, 'epines'], [0.2, 0.4, 2.2]], deco: bandes('#43591f', 4, 2, 0.72) }),
-  goujon: (g) => { poisson(g, { l: 16, h: 2.7, dos: '#8a6f42', flanc: '#cdb482', nageoire: '#b0945e', q: ['fourche', 4, 3.4], deco: (x, y, t, v) => (v > 0.34 && v < 0.62 && x % 4 < 2 && t < 0.8 ? '#6d6a5a' : null) }); g.point(20, 14, '#8a6f42').point(19, 15, '#8a6f42'); },
+  goujon: (g) => { poisson(g, { l: 16, h: 2.7, dos: '#8a6f42', flanc: '#cdb482', nageoire: '#b0945e', q: ['fourche', 4, 3.4], deco: (x, y, t, v) => (v > 0.34 && v < 0.62 && x % 4 < 2 && t < 0.8 ? '#6d6a5a' : null), barbe: ['#8a6f42', 1] }); },
   rotengle: (g) => poisson(g, { forme: 'haut', l: 16, h: 5, dos: '#7a6a2c', flanc: '#e0bc50', ventre: '#fff0b4', nageoire: '#d9381f', dorsale: [[0.3, 0.52, 2.8]], deco: (x, y, t, v) => (v > 0.26 && v < 0.78 && t < 0.68 && (x + 2 * y) % 4 === 0 ? '#b8923a' : null) }),
   breme: (g) => poisson(g, { forme: 'bossu', l: 16, h: 6.2, dos: '#5f5a44', flanc: '#b4a87c', ventre: '#ece4c4', nageoire: '#6d6850', dorsale: [[0.36, 0.52, 3.4]], anale: [[0.12, 0.5, 2.4, 'longue']], q: ['fourche', 5, 5.4], deco: (x, y, t, v) => (v > 0.25 && v < 0.75 && t < 0.68 && (x + 2 * y) % 5 === 0 ? '#968a62' : null) }),
   chevesne: (g) => poisson(g, { l: 18, h: 3.9, dos: '#4f5a48', flanc: '#b0b696', nageoire: '#a86a4a', deco: (x, y, t, v) => (v > 0.22 && v < 0.75 && t < 0.72 && (x + y * 2) % 3 === 0 ? '#838a6e' : null) }),
@@ -205,24 +249,43 @@ const DESSINS = {
   perchesoleil: (g) => poisson(g, { forme: 'rond', l: 15, h: 5.6, dos: '#3f7a6a', flanc: '#e0a03a', ventre: '#ffc84a', nageoire: '#4a8a78', q: ['fourche', 4, 4], dorsale: [[0.18, 0.72, 2.4, 'epines']], deco: (x, y, t, v) => (t > 0.62 && t < 0.72 && v > 0.36 && v < 0.52 ? '#d9301c' : t > 0.54 && t < 0.62 && v > 0.32 && v < 0.52 ? '#23404a' : v < 0.8 && (x * 3 + y * 5) % 7 === 0 ? '#4aa8c0' : null), ouie: false }),
   brochet: (g) => { poisson(g, { forme: 'brochet', l: 20, h: 3.2, cx: 13.5, dos: '#4a6a34', flanc: '#8fae5a', ventre: '#e8e5c0', nageoire: '#a8743a', q: ['fourche', 4, 4], dorsale: [[0.1, 0.28, 2.8]], anale: [[0.1, 0.26, 2.6]], oeilEn: [0.78, 0.35], deco: (x, y, t, v) => (t < 0.74 && v > 0.2 && v < 0.75 && (x * 3 + y * 4) % 7 < 2 ? '#dcd88a' : null) }); g.rect(20, 13, 3, 1, '#5f7a3c'); },
   sandre: (g) => poisson(g, { forme: 'brochet', l: 18, h: 3.6, dos: '#5a6444', flanc: '#a9ab78', ventre: '#ece8cc', nageoire: '#8a8a58', dorsale: [[0.46, 0.7, 3, 'epines'], [0.18, 0.4, 2, 'longue']], deco: bandes('#474f34', 4, 1, 0.6), oeilEn: [0.8, 0.3] }),
-  lote: (g) => {
-    ruban(g, (t) => [2 + t * 17, 12.5 + Math.sin(t * 4.6 + 2.6) * 2.2 * (1 - t * 0.4), 1.5 + t * 2.3], '#5c5430', '#a8965a', '#e8dcae', (h, i, x, y, k) => { if (i % 6 === 0) h.point(x, y - k * 0.3, '#474020').point(x + 1, y - k * 0.3, '#474020').point(x + 1, y + k * 0.25, '#7a6e40'); if (i < 62) h.point(x, y - k - 0.6, i % 6 < 3 ? '#8a7e48' : '#6f6638'); });
-    g.point(21, 15, '#5c5430').point(21, 16, '#5c5430').rect(20, 14, 2, 1, '#6f6638').point(13, 15, '#6f6638').point(12, 16, '#6f6638'); oeil(g, 19, 11);
-  },
-  koi: (g) => { poisson(g, { forme: 'haut', l: 17, h: 4.6, dos: '#e8e0d4', flanc: '#fffaf2', ventre: 'v', nageoire: '#f2b8a4', q: ['fourche', 6, 5.4], dorsale: [[0.28, 0.66, 2.2, 'longue']], anale: [[0.2, 0.36, 2]], deco: (x, y) => (((x - 9) / 2.8) ** 2 + ((y - 10) / 2.4) ** 2 < 1 || ((x - 15) / 2.4) ** 2 + ((y - 9.5) / 2) ** 2 < 1 || ((x - 12) / 1.6) ** 2 + ((y - 14.5) / 1.4) ** 2 < 1 ? (y < 9 ? '#c9301c' : '#e8492c') : x === 18 && y < 11 ? '#f5903a' : null) }); g.point(21, 15, '#e8a890').point(20, 16, '#e8a890'); },
+  lote: (g) => poisson(g, { forme: 'brochet', l: 19, h: 3.4, cx: 14, dos: '#5c5430', flanc: '#a8965a', ventre: '#e8dcae', nageoire: '#7f7444', q: ['ronde', 4, 2.8], dorsale: [[0.6, 0.72, 1.8], [0.06, 0.54, 1.6, 'longue']], anale: [[0.06, 0.48, 1.6, 'longue']],
+    deco: (x, y, t, v) => (v < 0.62 && (x * 3 + y * 5) % 11 < 2 && t < 0.92 ? '#474020' : null), oeilEn: [0.84, 0.35], barbe: ['#474020', 1] }),
+  koi: (g) => { poisson(g, { forme: 'haut', l: 17, h: 4.6, dos: '#e8e0d4', flanc: '#fffaf2', ventre: 'v', nageoire: '#f2b8a4', q: ['fourche', 6, 5.4], dorsale: [[0.28, 0.66, 2.2, 'longue']], anale: [[0.2, 0.36, 2]], deco: (x, y) => (((x - 9) / 2.8) ** 2 + ((y - 10) / 2.4) ** 2 < 1 || ((x - 15) / 2.4) ** 2 + ((y - 9.5) / 2) ** 2 < 1 || ((x - 12) / 1.6) ** 2 + ((y - 14.5) / 1.4) ** 2 < 1 ? (y < 9 ? '#c9301c' : '#e8492c') : x === 18 && y < 11 ? '#f5903a' : null), barbe: ['#e8a890', 2] }); },
   anguille: (g) => { ruban(g, (t) => [2 + t * 19, 12.5 + Math.sin(t * 8 + 3.4) * 5 * (1 - t * 0.35), 0.9 + Math.min(1, t * 1.6) * 1.4], '#4a5236', '#7f8a54', '#dcd49a'); for (let i = 5; i < 60; i += 5) { const t = i / 90; g.point(2 + t * 19, 12.5 + Math.sin(t * 8 + 3.4) * 5 * (1 - t * 0.35) - 2, '#5f6a42'); } oeil(g, 20, 8); },
   combattant: (g) => {
-    const voile = (x, y) => ((x * 2 + y) % 5 === 0 ? '#d59af0' : (x + y) % 4 === 0 ? '#7430ac' : '#9a4fd0');
+    // des rayons qui s'ouvrent en éventail depuis le corps, et un ourlet clair
+    const voile = (x, y) => { const a = Math.atan2(y - 12, 15.5 - x), r = Math.hypot(x - 15.5, y - 12); return r > 13.4 ? '#d59af0' : Math.floor(a * 4.6 + 40.5) % 2 ? '#8a42c2' : '#a65ddc'; };
     for (let i = 0; i < 12; i++) { const h = 1.5 + 8.6 * Math.sqrt(i / 11) - (i > 9 ? (i - 9) * 1.3 : 0); for (let y = -Math.round(h); y <= Math.round(h + 1); y++) if (i < 9 || (y + 20) % 4 !== i % 2) g.point(11 - i, 12 + y, voile(11 - i, 12 + y)); }
     for (let x = 9; x < 18; x++) { const h = 6.5 - Math.abs(x - 11) * 0.7; for (let k = 0; k < h; k++) { g.point(x - Math.floor(k / 3), 9 - k, voile(x, 9 - k)); g.point(x - Math.floor(k / 2), 14 + k, voile(x, 14 + k)); } }
     poisson(g, { l: 14, h: 3.4, cx: 16, dos: '#2f3fa8', flanc: '#5f7ae8', ventre: '#a9b8ff', nageoire: '#7430ac', q: ['droite', 1, 1], dorsale: null, anale: null, pectorale: false, deco: (x, y, t, v) => (v > 0.3 && v < 0.8 && (x + y) % 3 === 0 && t < 0.66 ? '#8fa4ff' : null) }); g.point(17, 16, '#d59af0').point(16, 17, '#9a4fd0').point(16, 18, '#9a4fd0');
   },
   discus: (g) => poisson(g, { forme: 'rond', l: 17, h: 7.6, cx: 13, dos: '#c2622a', flanc: '#ef9a4a', ventre: '#ffc87a', nageoire: '#3f8ab0', q: ['droite', 3, 3.4], dorsale: [[0.12, 0.8, 1.8, 'longue']], anale: [[0.12, 0.74, 1.8, 'longue']], pectorale: false, ouie: false, oeilEn: [0.82, 0.2], deco: (x, y, t, v) => (Math.round(y + Math.sin(x / 2.2) * 1.3) % 4 === 0 && t < 0.92 ? '#58c0d8' : null) }),
   ombre: (g) => poisson(g, { l: 18, h: 3.6, cy: 14, dos: '#5a6a8a', flanc: '#aab8cc', nageoire: '#7a5a94', q: ['fourche', 5, 4.6], dorsale: [[0.3, 0.68, 6, 'voile'], [0.12, 0.18, 1.2]], deco: (x, y, t, v) => (v > 0.25 && v < 0.7 && (x * 3 + y * 5) % 9 === 0 ? '#3f4c68' : null) }),
-  axolotl: (g) => { queue(g, 'ronde', 8, 13, 7, 3, '#e88aa0', '#ffc0cc'); g.ellipse(10.5, 13.5, 6, 3, '#e88aa0').ellipse(10.8, 13.2, 5.4, 2.2, '#f8b4c0').ellipse(17, 12, 5, 4.2, '#e88aa0').ellipse(17.2, 11.7, 4.4, 3.5, '#f8b4c0').ellipse(17.6, 13.4, 3.4, 1.8, '#ffdbe0'); for (const [x, y, s] of [[13, 7, 0], [12, 9, 0], [11, 11, 0], [20, 6, 1], [22, 7, 1]]) { g.point(x, y, '#d94a72').point(x + (s ? 0 : -1), y - 1, '#d94a72').point(x + (s ? 1 : 1), y + 1, '#d94a72').point(x + (s ? 1 : -2), y - 2, '#f07a98'); } for (const x of [8, 13]) g.point(x, 16, '#e88aa0').point(x - 1, 17, '#e88aa0').point(x + 1, 17, '#e88aa0'); oeil(g, 15, 11); oeil(g, 19, 11); g.point(16, 14, '#c94a6a').point(17, 15, '#c94a6a').point(18, 15, '#c94a6a').point(19, 14, '#c94a6a'); },
-  silure: (g) => { poisson(g, { forme: 'tete', l: 19, h: 5.2, cx: 12.5, dos: '#414a44', flanc: '#7a8474', ventre: '#d9d6bc', nageoire: '#555e52', q: ['ronde', 3, 2.4], dorsale: [[0.58, 0.64, 1.8]], anale: [[0.04, 0.52, 1.6, 'longue']], oeilEn: [0.86, 0.35], deco: (x, y, t, v) => (v < 0.7 && (x * 5 + y * 7) % 9 < 2 ? '#5a6458' : null) }); g.point(21, 10, '#8a9484').point(22, 9, '#8a9484').point(23, 8, '#8a9484').point(21, 15, '#8a9484').point(22, 16, '#8a9484').point(23, 16, '#8a9484').point(20, 17, '#8a9484').point(20, 18, '#8a9484').rect(18, 14, 4, 1, '#414a44'); },
-  esturgeon: (g) => { poisson(g, { forme: 'brochet', l: 20, h: 3.2, cx: 13.5, dos: '#5c6470', flanc: '#98a2ac', ventre: '#f0ede2', nageoire: '#6b7480', q: ['lune', 4, 5.4], dorsale: [[0.12, 0.24, 2.6]], anale: [[0.12, 0.22, 2]], oeilEn: [0.84, 0.25], deco: (x, y, t, v) => (t < 0.76 && ((v < 0.24 && x % 3 === 0) || (v > 0.42 && v < 0.56 && x % 3 === 1)) ? '#f2f0e4' : null) }); for (const x of [18, 20]) g.point(x, 15, '#5c6470').point(x, 16, '#5c6470'); g.point(23, 11, '#5c6470'); },
-  arowana: (g) => { poisson(g, { forme: 'brochet', l: 19, h: 4.2, cx: 13, cy: 12, dos: '#a02a24', flanc: '#e0683a', ventre: '#ffc27a', nageoire: '#c23a28', q: ['ronde', 4, 3.6], dorsale: [[0.04, 0.4, 2.2, 'longue']], anale: [[0.04, 0.5, 2.2, 'longue']], oeilEn: [0.84, 0.35], deco: (x, y, t, v) => (t < 0.76 && v > 0.12 && v < 0.88 ? ((x + (Math.round(y) % 2 ? 2 : 0)) % 4 === 0 ? '#ffd06a' : (x + (Math.round(y) % 2 ? 2 : 0)) % 4 === 1 ? '#c94c2c' : null) : null) }); g.point(22, 14, '#e0683a').point(23, 15, '#e0683a').point(23, 13, '#e0683a'); },
+  axolotl: (g) => {
+    const f = '#dd7f98', m = '#f8b4c0', c = '#ffdbe0', b = '#d94a72';
+    queue(g, 'ronde', 8, 14, 7, 3, f, '#ffc0cc');
+    for (const [x0, y0, x1, y1] of [[14, 9, 11, 2], [13, 10, 7, 4], [12, 12, 5, 8], [19, 8, 20, 2], [20, 9, 23, 4]]) { trait(g, x0, y0, x1, y1, b); const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let i = 1; i <= n; i++) { const x = Math.round(x0 + ((x1 - x0) * i) / n), y = Math.round(y0 + ((y1 - y0) * i) / n); g.point(x, y - 1, i % 2 ? '#f58aa8' : b); } } // les branchies en plumet
+    for (const x of [7, 13, 18]) g.rect(x, 17, 2, 2, f).point(x + 2, 19, m).point(x, 19, m); // les petites pattes
+    g.ellipse(10.5, 14.4, 6.4, 3.3, f).ellipse(10.8, 14.1, 5.7, 2.4, m).ellipse(11, 15.6, 4.6, 1, c);
+    g.ellipse(17, 12, 5.4, 4.6, f).ellipse(17.2, 11.7, 4.7, 3.8, m).ellipse(17.4, 13.6, 3.9, 1.9, c);
+    oeil(g, 15, 11); oeil(g, 20, 11, -1); g.rect(16, 14, 3, 1, '#c94a6a').point(15, 13, '#c94a6a').point(19, 13, '#c94a6a').point(14, 13, '#f58aa8').point(20, 13, '#f58aa8');
+  },
+  silure: (g) => {
+    const c = '#2f3834';
+    poisson(g, { forme: 'tete', l: 18, h: 5.2, cx: 13, dos: '#3f4a48', flanc: '#75806f', ventre: '#ddd8bc', nageoire: '#56615a', q: ['ronde', 4, 3], dorsale: [[0.5, 0.6, 2.2]], anale: [[0.04, 0.5, 1.8, 'longue']], ouie: false,
+      deco: (x, y, t, v) => (v > 0.2 && v < 0.6 && (x * 5 + y * 3) % 13 < 2 && t < 0.7 ? '#4a5650' : null), oeilEn: [0.8, 0.45] });
+    trait(g, 17, 14, 21, 13, c); // la large bouche, et ses moustaches
+    trait(g, 20, 11, 21, 8, c); trait(g, 21, 8, 22, 6, c).point(23, 5, c);
+    g.rect(19, 15, 1, 3, c).point(20, 18, c).point(20, 19, c).rect(16, 16, 1, 3, c).point(17, 19, c);
+  },
+  esturgeon: (g) => {
+    poisson(g, { l: 17, h: 3.6, cx: 12, dos: '#5c6470', flanc: '#98a2ac', ventre: '#f0ede2', nageoire: '#6b7480', q: ['lune', 4, 6], dorsale: [[0.12, 0.28, 2.6]], anale: [[0.12, 0.24, 2]], oeilEn: [0.82, 0.3], barbe: ['#5c6470', 2],
+      deco: (x, y, t, v) => (t < 0.8 && v > 0.4 && v < 0.54 && x % 3 === 1 ? '#f2f0e4' : v < 0.42 && t < 0.8 ? (x % 3 === 0 ? '#4a525e' : '#77818c') : null) });
+    for (const x of [8, 11, 14]) g.point(x, 8 + (x === 8 ? 1 : 0), '#e4e2d6').point(x + 1, 8 + (x === 8 ? 1 : 0), '#b9bdb8'); // les plaques du dos
+    g.rect(19, 12, 4, 1, '#5c6470').rect(19, 13, 4, 1, '#98a2ac').point(23, 12, '#5c6470'); // le museau pointu, un peu relevé
+  },
+  arowana: (g) => { poisson(g, { forme: 'brochet', l: 19, h: 4.2, cx: 13, cy: 12, dos: '#a02a24', flanc: '#e0683a', ventre: '#ffc27a', nageoire: '#c23a28', q: ['ronde', 4, 3.6], dorsale: [[0.04, 0.4, 2.2, 'longue']], anale: [[0.04, 0.5, 2.2, 'longue']], oeilEn: [0.84, 0.35], deco: (x, y, t, v) => (t < 0.76 && v > 0.12 && v < 0.88 ? ((x + (Math.round(y) % 2 ? 2 : 0)) % 4 === 0 ? '#ffd06a' : (x + (Math.round(y) % 2 ? 2 : 0)) % 4 === 1 ? '#c94c2c' : null) : null) }); g.point(22, 13, '#e0683a').point(23, 14, '#e0683a').point(22, 12, '#e0683a').point(23, 11, '#e0683a'); },
   nenuphar: (g) => { poisson(g, { forme: 'haut', l: 16, h: 5, cy: 14, dos: '#2f7a4a', flanc: '#6cba6a', ventre: '#d8f0b4', nageoire: '#3f8f56', q: ['ronde', 5, 3.8], dorsale: null, deco: (x, y, t, v) => (t < 0.7 && v < 0.75 && (x - 12) % 4 === 0 && (y + x) % 2 ? '#4f9f58' : null) }); g.motif(7, 3, ['....p....', '.p.ppp.p.', '.pppfppp.', 'ppfpfpfpp', '.pfffffp.', '..pyyyp..'], { p: '#ee8ab0', f: '#ffd0e0', y: '#ffd23a' }); },
   luciole: (g) => { g.ellipse(7, 12, 6.8, 6.4, '#ffe066', 70).ellipse(7, 12, 5, 4.6, '#ffe066', 90); poisson(g, { l: 16, h: 4, cx: 13.5, dos: '#3f4a78', flanc: '#6a78ac', ventre: '#b4bce0', nageoire: '#4f5c8f', q: ['ronde', 4, 3], dorsale: [[0.4, 0.66, 2.4, 'voile']], deco: (x, y, t, v) => (t < 0.38 && v > 0.2 ? (t < 0.2 ? '#fff6b0' : '#ffe04a') : null) }); g.point(19, 7, '#4f5c8f').point(20, 6, '#4f5c8f').point(21, 5, '#ffe04a'); },
   citrouille: (g) => { queue(g, 'droite', 4, 13, 3, 3.6, '#3f7a34', '#6aa84a'); g.ellipse(12.5, 13, 9, 7, '#c4551a').ellipse(12.8, 12.7, 8.2, 6.2, '#e8802a').ellipse(12.5, 12.7, 2.4, 6.2, '#f5a04a').ellipse(18, 12.7, 1.4, 4.4, '#f5a04a').ellipse(6.8, 12.7, 1.3, 4.2, '#f5a04a'); g.motif(9, 2, ['..dd.', '...d.', '.HdHH', 'HHdH.', '.HHH.'], { d: '#4f7a30', H: '#7fb04a' }); g.rect(13, 16, 6, 1, '#8a3510').point(12, 15, '#8a3510').point(19, 15, '#8a3510').point(15, 16, '#ffe08a').point(17, 16, '#ffe08a').ellipse(9.5, 14, 1.4, 1, '#c4551a'); oeil(g, 14, 11); oeil(g, 18, 11); },

@@ -169,7 +169,7 @@ export function creerRendu(toile) {
         }
         continue;
       }
-      liste.push({ y: wy + (img.range?.dy ? 0.96 : 0.55), f() {
+      liste.push({ y: wy + (img.range?.dy > 0 ? 0.96 : img.range?.dy < 0 ? 0.2 : 0.55), f() {
         caseMonde(img, wx, wy, ef.s, ef.a, ef.dy);
         if (img.f === 'b' && img.type === 'moulin' && !img.echafaudage && ef.s === 1) ailes(wx, wy, moyeu(img.niveau), s, img.niveau > 7);
         if (img.helice && ef.s === 1) ailes(wx, wy, MOYEU_EOLIENNE, s, true);
@@ -754,7 +754,7 @@ export function creerRendu(toile) {
         for (const k in ile.cases) {
           const c = ile.cases[k], l = c.niveau > 0 && LUEURS[c.type];
           if (!l) continue;
-          const [x, y] = coord(k), r = l[0] * z * 1.25, cx = X(ox + x + 0.5 + (c.sous ? (auBord(ile, x, y)?.dx || 0) / 16 : 0)), cy = Y(oy + y + l[1]);
+          const [x, y] = coord(k), r = l[0] * z * 1.25, cx = X(ox + x + 0.5 + (auBord(ile, x, y)?.dx || 0) / 16), cy = Y(oy + y + l[1]);
           if (cx > -r && cy > -r && cx < toile.width + r && cy < toile.height + r) ctx.drawImage(lueur, cx - r, cy - r, r * 2, r * 2);
         }
       }
