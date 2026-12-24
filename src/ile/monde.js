@@ -550,10 +550,12 @@ export function creerRendu(toile) {
     // les cases proposées, avec la beauté qu'elles rapportent
     if (s.propositions) {
       const { n, gains, meilleur } = s.propositions;
+      // le chiffre n'aide que s'il change d'une case à l'autre ; des cases toutes petites : seulement les meilleures
+      const pareil = Math.min(...gains.values()) === meilleur, petites = z < 30 * dpr;
       for (const [k, g] of gains) {
         if (s.fantome && s.fantome.cle === k) continue;
         const r = contourCase(n, k, 'rgba(255, 255, 255, .95)', 2.5, [6, 5], 'rgba(255, 255, 255, .16)');
-        if (g !== null) badge(signe(g), r.x0 + r.l / 2, r.y0 + r.h / 2, g === meilleur && g > 0);
+        if (g && !pareil && (!petites || g === meilleur)) badge(signe(g), r.x0 + r.l / 2, r.y0 + r.h / 2, g === meilleur && g > 0);
       }
     }
     // la case choisie : un contour blanc qui respire

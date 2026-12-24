@@ -75,7 +75,7 @@ Pour une nouvelle version : refaire les mêmes étapes, le bouton s'appellera **
 - **Mon île** : c'est le cœur de l'appli. Elle prend **tout l'écran, à l'horizontale** (tournez le téléphone).
   - On se promène en faisant **glisser le doigt** ; on peut zoomer en écartant deux doigts.
   - **Construire** (en bas à droite) : choisissez un bâtiment, il apparaît sur l'île en transparence. Touchez une
-    case entourée (le chiffre, c'est la beauté gagnée ; la meilleure case est en or), puis la coche verte ✓.
+    case entourée (le chiffre, c'est la beauté gagnée ; la meilleure case est en or), puis la coche verte ✓, en bas à droite.
   - Dans « Construire », un onglet pour les **bâtiments**, un pour les **chemins** (barrières, haies, pont, rails…), un pour les **décorations** :
     elles sont rangées par familles. Partout, plusieurs cases par ligne, qui défilent de haut en bas. Une décoration se pose une seule fois ; un chemin reste
     en main pour continuer, jusqu'à la croix.

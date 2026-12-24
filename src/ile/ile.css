@@ -158,8 +158,9 @@ html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior:
 .hud-etiquette b { font-size: 1.25rem; }
 .hud-etiquette small { font-size: .95rem; color: #fff3b0; }
 
-/* poser : ✓ et ✗ à côté du fantôme, et le bandeau d'explication */
-.hud-valider { position: absolute; left: 0; top: 0; display: flex; gap: 10px; align-items: center; }
+/* poser : ✓ et ✗ en bas, là où ils ne couvrent aucune case, et le bandeau d'explication */
+.hud-valider { position: absolute; right: var(--bord-d); bottom: 8px; display: flex; gap: 14px; align-items: center; }
+.hud-valider.dessus { bottom: 90px; } /* agrandir : « Terminé » est dans le coin, on se met au-dessus */
 .hud-valider[hidden] { display: none; }
 .hud-bandeau {
   position: absolute; left: 50%; top: 8px; transform: translateX(-50%); max-width: calc(100% - 340px);

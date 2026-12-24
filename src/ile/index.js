@@ -59,6 +59,7 @@ const OUTILS = { abattre: S.outils.hache, casser: S.outils.pioche, planter: S.po
 const NOMS_TERRAIN = { herbe: 'Herbe libre', foret: 'Forêt', montagne: 'Rochers', etang: 'Étang', eau: 'Mer', buisson: 'Buisson sauvage', caillou: 'Cailloux' };
 /** De quoi bâtir tout de suite une cabane, une maison et un bout de chemin. */
 const BIENVENUE = { etoiles: 8, bois: 10 };
+const CASE_AU_DOIGT = 36; // pixels : en dessous, une case est difficile à viser
 const MARGES = { haut: 70, bas: 84, gauche: 8, droite: 8 }; // la place prise par l'interface autour du monde
 // pour cadrer une île : l'interface peut déborder un peu sur la mer, mais pas sur la terre
 const CADRE = { haut: 44, bas: 28, gauche: 120, droite: 160 };
@@ -337,7 +338,7 @@ function boucle(t) {
   if (perdue !== ui.perdue) { ui.perdue = perdue; $('.hud-hc', scene).classList.toggle('perdue', perdue); majRuban(); }
 }
 
-/** Le nom au-dessus de la case choisie, et les boutons ✓ ✗ à côté du fantôme : ils suivent la caméra. */
+/** Le nom au-dessus de la case choisie : il suit la caméra. (✓ et ✗ restent en bas : à côté du fantôme, ils couvraient les cases voisines.) */
 function placerEtiquettes() {
   const etiquette = $('#ile-etiquette', scene);
   const cible = ui.mode === 'libre' ? ui.selection : null;
@@ -345,19 +346,6 @@ function placerEtiquettes() {
     const [x, y] = coord(cible.cle), c = centreCase(E.iles[cible.n], cible.n, x, y);
     const p = versEcran(cam, c.x, c.y - 0.5);
     etiquette.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y - 12)}px) translate(-50%, -100%)`;
-  }
-  const valider = $('#ile-valider', scene);
-  const suivie = (ui.mode === 'poser' || ui.mode === 'deplacer') && ui.pose ? { n: ui.pose.n, cle: ui.pose.cle }
-    : ui.mode === 'agrandir' && ui.agrandirChoix ? { n: ui.agrandir, cle: ui.agrandirChoix } : null;
-  if (suivie) {
-    const [x, y] = coord(suivie.cle), c = centreCase(E.iles[suivie.n], suivie.n, x, y);
-    const p = versEcran(cam, c.x, c.y);
-    const l = valider.offsetWidth || 140, h = valider.offsetHeight || 64;
-    let px = p.x + cam.z * 0.55 + 10, py = p.y - h / 2;
-    if (px + l > cam.l - 8) px = p.x - cam.z * 0.55 - 10 - l;
-    px = Math.max(8, Math.min(cam.l - l - 8, px));
-    py = Math.max(MARGES.haut - 10, Math.min(cam.h - h - 8, py));
-    valider.style.transform = `translate(${Math.round(px)}px, ${Math.round(py)}px)`;
   }
 }
 
@@ -1035,9 +1023,15 @@ function entrerModePose(pose) {
   const nom = pose.genre === 'deplacer' ? `Déplacer : ${nomDe(pose.type)}` : nomDe(pose.type);
   $('#ile-bandeau', scene).innerHTML = `<b>${nom}</b><span>touchez une case entourée</span>`;
   $('#ile-bandeau', scene).hidden = false;
+  $('#ile-valider', scene).classList.remove('dessus');
   $('#ile-valider', scene).hidden = false;
   majValider();
-  volerVers(cameraPourIle(pose.n));
+  // déplacer sur une très grande île : on reste près de ce qu'on déplace, sinon les cases seraient trop petites pour le doigt
+  const toute = cameraPourIle(pose.n);
+  if (pose.genre === 'deplacer' && toute.z < CASE_AU_DOIGT) {
+    const [x, y] = coord(pose.cle), c = centreCase(E.iles[pose.n], pose.n, x, y), z = Math.max(cam.z, CASE_AU_DOIGT);
+    volerVers({ x: c.x, y: c.y + (MARGES.bas - MARGES.haut) / 2 / z, z });
+  } else volerVers(toute);
   ouvrirCouche();
 }
 function sortirModePose(dejaRetire = false) {
@@ -1247,6 +1241,7 @@ function toucherEnAgrandissant(sous) {
   if (ui.agrandirChoix === sous.cle) return acheter();
   ui.agrandirChoix = sous.cle;
   vibrer(6);
+  $('#ile-valider', scene).classList.add('dessus');
   $('#ile-valider', scene).hidden = false;
   majValider();
 }
