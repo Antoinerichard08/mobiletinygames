@@ -7,7 +7,11 @@
 import { moteur, lireAmbiance } from './ambiance.js';
 import { ecouter } from './evenements.js';
 
-export const MORCEAUX = { accueil: 'accueil-1.mp3', mahjong: 'mahjong-1.mp3', backgammon: 'backgammon-1.mp3' };
+/** Les trois premiers portent le nom de leur lieu ; les deux autres sont « Matin sur l'île » et « Grand large ». */
+export const MORCEAUX = {
+  accueil: 'accueil-1.mp3', mahjong: 'mahjong-1.mp3', backgammon: 'backgammon-1.mp3',
+  matin: 'matin-sur-l-ile-1.mp3', large: 'grand-large-1.mp3',
+};
 /**
  * Où l'on entend quoi : le premier morceau ouvre, les autres suivent. Si celui qui joue déjà est dans la liste, il continue.
  * Pour qu'un jeu ait son air à lui en venant de l'accueil, ne pas y mettre « accueil ». La nature s'ajoute sur la route et sur l'île (fonds.js).
@@ -17,14 +21,14 @@ export const LIEUX = {
   sudoku: ['accueil', 'backgammon'], // les deux, l'un après l'autre
   backgammon: ['backgammon'],
   mahjong: ['mahjong'],
-  solitaire: ['mahjong', 'backgammon'],
-  dames: ['backgammon', 'mahjong'],
-  bulles: ['accueil', 'mahjong'],
-  memory: ['mahjong', 'backgammon'],
-  puzzle: ['backgammon', 'accueil', 'mahjong'], // de longues séances : les trois
-  niveaux: ['accueil', 'backgammon', 'mahjong'],
-  ile: ['backgammon', 'mahjong'],
   musee: ['mahjong'],
+  ile: ['matin', 'large', 'backgammon'],
+  niveaux: ['large', 'matin', 'mahjong'],
+  solitaire: ['matin', 'mahjong'],
+  dames: ['large', 'backgammon'],
+  bulles: ['accueil', 'large'],
+  memory: ['mahjong', 'matin'],
+  puzzle: ['matin', 'backgammon', 'large', 'accueil', 'mahjong'], // de longues séances : les cinq
 };
 const FONDU = 4; // secondes avant la fin du morceau où commence le suivant
 const BOITE = 'moms-games-musiques';

@@ -19,7 +19,7 @@ test('chaque lieu a des morceaux qui existent, publiés avec le site mais pas t�
     poids += statSync(join(RACINE, f)).size;
     assert.doesNotMatch(readFileSync(join(RACINE, f)).subarray(0, 4096).toString('latin1'), /^ID3|suno|TPE1|TIT2/i, `${f} : pas d’étiquette personnelle`);
   }
-  assert.ok(poids < 9e6, `${poids} octets`);
+  assert.ok(poids < 15e6, `${poids} octets`);
 });
 
 test('le Sudoku alterne ses deux morceaux ; les autres reprennent le leur', () => {
