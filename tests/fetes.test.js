@@ -51,15 +51,38 @@ test('chaque cadeau appartient à une fête, et ne s’achète pas', () => {
   for (const f of FETES) for (const t of f.decors) { assert.equal(DECORS[t].fete, f.id); assert.deepEqual(DECORS[t].cout, {}); }
 });
 
-test('des parties pendant la fête font gagner les cadeaux, une fois chacun', () => {
-  const e = etatVide(), noel = d(2026, 12, 20), gagnes = [];
-  for (let k = 1; k <= 30; k++) { const t = noterFete(e, noel); if (t) gagnes.push([k, t]); }
-  assert.deepEqual(gagnes, PALIERS.map((n, i) => [n, ['cadeaux', 'traineau'][i % 2]]));
-  assert.deepEqual(e.fetes.stock, { cadeaux: 2, traineau: 2 });
-  assert.equal(avancement(e, feteDuJour(noel)).prochain, null);
+test('à Noël, huit cadeaux tous différents, chacun à son palier', () => {
+  const e = etatVide(), noel = d(2026, 12, 20), gagnes = [], fete = feteDuJour(noel);
+  for (let k = 1; k <= 60; k++) { const t = noterFete(e, noel); if (t) gagnes.push([k, t]); }
+  assert.equal(fete.decors.length, 8);
+  assert.deepEqual(gagnes, [2, 5, 9, 14, 19, 24, 30, 36].map((n, i) => [n, fete.decors[i]]));
+  assert.ok(Object.values(e.fetes.stock).every((n) => n === 1));
+  assert.equal(avancement(e, fete).prochain, null);
   assert.equal(noterFete(e, d(2026, 11, 20)), null);
-  assert.equal(cadeauxGagnes(e, 'noel'), 4);
+  assert.equal(cadeauxGagnes(e, 'noel'), 8);
   assert.equal(avancement(e, feteDuJour(d(2027, 12, 20))).prochain.reste, PALIERS[0], 'l’année d’après, on recommence');
+});
+
+test('une fête à un ou deux cadeaux garde ses quatre paliers', () => {
+  const e = etatVide(), jour = d(2026, 10, 30), gagnes = [];
+  for (let k = 1; k <= 30; k++) { const t = noterFete(e, jour); if (t) gagnes.push([k, t]); }
+  assert.deepEqual(gagnes, PALIERS.map((n, i) => [n, ['fantome', 'chaudron'][i % 2]]));
+});
+
+test('un Noël commencé avant la 1.2 (deux fois les deux mêmes cadeaux) continue avec les six nouveaux', () => {
+  const e = etatVide(), noel = d(2026, 12, 24), fete = feteDuJour(noel), gagnes = [];
+  e.fetes.faites[fete.cle] = { parties: 40, gagnes: 4 };
+  e.fetes.stock = { cadeaux: 1, traineau: 2 };
+  let a = avancement(e, fete);
+  assert.deepEqual(a.cadeaux.slice(0, 4).map((c) => c.type), ['cadeaux', 'traineau', 'cadeaux', 'traineau']);
+  assert.equal(a.prochain.reste, 1);
+  assert.ok(a.prochain.de < a.prochain.vers);
+  for (let k = 41; k <= 60; k++) { const t = noterFete(e, noel); if (t) gagnes.push([k, t]); }
+  assert.deepEqual(gagnes.map((g) => g[1]), fete.decors.slice(2));
+  assert.deepEqual(gagnes.map((g) => g[0]), [41, 42, 43, 44, 45, 48]);
+  a = avancement(e, fete);
+  assert.equal(a.prochain, null);
+  assert.deepEqual(e.fetes.stock, { cadeaux: 1, traineau: 2, renne: 1, painepices: 1, cassenoisette: 1, bouleneige: 1, trainnoel: 1, cheminee: 1 });
 });
 
 test('un cadeau se pose, se range et se repose, sans jamais se multiplier', () => {

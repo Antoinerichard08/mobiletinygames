@@ -45,7 +45,7 @@ import { SAISONS, saisonDe, saisonDuJour, nuit } from './saisons.js';
 import { camera, versEcran, versMonde, borner, zoomAutour, zoomPourVoir, centrePourVoir, entre } from './camera.js';
 import { rectIle, rectMonde, caseSous, ileProche, centreCase, surRocher, disposer, origine, ROCHER } from './plan.js';
 import { creerRendu } from './monde.js';
-import { peutTourner, peutDecaler, tourner, decaler, vueDe, VUES } from './vues.js';
+import { peutTourner, peutDecaler, tourner, decaler, vueDe, VUES, MODELES } from './vues.js';
 import { imageCase, imageType, morceaux, chargerPlanches, peindreSol, MARGE } from './peintre.js';
 import { creerVie, FLEURIS } from './vie.js';
 import { suivreGestes } from './gestes.js';
@@ -617,8 +617,12 @@ function capsules() {
 
 // ---------- Sélection et actions (en bas au centre) ----------
 
-function infosCase(n, k) {
+/** Des canards, un pont, un jet d'eau : l'étang reste là, dessous. On y pêche au premier toucher ; au deuxième, on s'occupe de la décoration. */
+const surEtang = (c) => DECORS[c?.type]?.sur === 'etang';
+
+function infosCase(n, k, dessus = false) {
   const ile = E.iles[n], [x, y] = coord(k), c = ile.cases[k], w = ile.travaux[k], t = maintenant();
+  if (surEtang(c) && !dessus) return { nom: NOMS_TERRAIN.etang, sous: `Touchez encore pour : ${minuscule(DECORS[c.type].nom)}` };
   if (c) {
     const def = BATIMENTS[c.type] || DECORS[c.type];
     let sous = BATIMENTS[c.type] ? `Niveau ${c.niveau} sur ${niveauMax(c.type)}` : `${pointsCase(ile, x, y)} de beauté`;
@@ -635,10 +639,12 @@ function infosCase(n, k) {
 }
 
 /** Les boutons ronds proposés pour la case choisie. */
-function actionsPour(n, k) {
+function actionsPour(n, k, dessus = false) {
   const ile = E.iles[n], [x, y] = coord(k), c = ile.cases[k], w = ile.travaux[k], t = maintenant();
   const out = [];
   const prix = prixFinir(ile, x, y, t);
+  const pecherEtang = { id: 'pecher:etang', texte: 'Pêcher', image: sprite(S.bouchon, 40), couleur: 'bleu' };
+  if (surEtang(c) && !dessus) return [pecherEtang, { id: 'dessus', texte: 'Décoration', image: sprite(S.decor[c.type], 40), couleur: 'orange' }];
   if (c) {
     const bat = BATIMENTS[c.type];
     out.push({ id: 'info', texte: 'Infos', icone: ICONE.info, couleur: 'bleu' });
@@ -652,7 +658,7 @@ function actionsPour(n, k) {
     if (bat && stock(ile, x, y, t) > 0) out.push({ id: 'ramasser', texte: 'Ramasser', icone: ICONE.panier, couleur: 'vert' });
     if (prix !== null) out.push({ id: 'finir', texte: 'Finir', icone: ICONE.eclair, couleur: 'violet', prix: { etoiles: prix } });
     if (TEINTABLES.includes(c.type) && c.niveau > 0 && Object.keys(TEINTES).some((k2) => k2 && teinteOuverte(E, k2))) out.push({ id: 'teinte', texte: 'Couleur', icone: ICONE.pinceau, couleur: 'orange' });
-    if (peutTourner(c.type)) out.push({ id: 'tourner', texte: 'Tourner', icone: ICONE.tourner, couleur: 'vert' });
+    if (peutTourner(c.type)) out.push({ id: 'tourner', texte: MODELES.includes(c.type) ? 'Changer' : 'Tourner', icone: ICONE.tourner, couleur: 'vert' });
     if (peutDecaler(c.type)) out.push({ id: 'decaler', texte: 'Décaler', icone: ICONE.decaler, couleur: 'vert' });
     out.push({ id: 'deplacer', texte: 'Déplacer', icone: ICONE.deplacer, couleur: 'bleu' });
     out.push({ id: 'retirer', texte: 'Retirer', icone: ICONE.poubelle, couleur: 'rouge' });
@@ -672,7 +678,7 @@ function actionsPour(n, k) {
     amenagement('creuser');
   } else if (terrain === 'foret') amenagement('abattre');
   else if (terrain === 'montagne') amenagement('casser');
-  else if (terrain === 'etang') { out.push({ id: 'pecher:etang', texte: 'Pêcher', image: sprite(S.bouchon, 40), couleur: 'bleu' }, { id: 'construire-ici', texte: 'Décorer', icone: ICONE.marteau, couleur: 'orange' }); amenagement('combler'); }
+  else if (terrain === 'etang') { out.push(pecherEtang, { id: 'construire-ici', texte: 'Décorer', icone: ICONE.marteau, couleur: 'orange' }); amenagement('combler'); }
   else if (terrain === 'buisson') amenagement('debroussailler');
   else if (terrain === 'caillou') amenagement('cailloux');
   else if (estCote(ile, x, y)) {
@@ -691,13 +697,13 @@ function majActions(seulementSiChange = false) {
     if (!boite.hidden || !etiquette.hidden) { boite.hidden = true; etiquette.hidden = true; signatureActions = ''; scene.classList.remove('choix-actif'); }
     return;
   }
-  const infos = infosCase(sel.n, sel.cle);
-  const actions = actionsPour(sel.n, sel.cle);
-  const sig = `${sel.n}|${sel.cle}|${JSON.stringify(actions)}|${etoilesTexte()}|${JSON.stringify(E.ressources)}`;
+  const infos = infosCase(sel.n, sel.cle, sel.dessus);
+  const actions = actionsPour(sel.n, sel.cle, sel.dessus);
+  const qui = `${sel.n}|${sel.cle}|${sel.dessus ? 1 : 0}|`, sig = `${qui}${JSON.stringify(actions)}|${etoilesTexte()}|${JSON.stringify(E.ressources)}`;
   etiquette.innerHTML = `<b>${infos.nom}</b>${infos.sous ? `<small>${infos.sous}</small>` : ''}`;
   etiquette.hidden = false;
   if (seulementSiChange && sig === signatureActions) return;
-  const nouveau = boite.hidden || !signatureActions.startsWith(`${sel.n}|${sel.cle}|`);
+  const nouveau = boite.hidden || !signatureActions.startsWith(qui);
   signatureActions = sig;
   if (nouveau) laisserArriver(250);
   boite.innerHTML = actions.map((a) => `
@@ -713,8 +719,8 @@ function majActions(seulementSiChange = false) {
   }
 }
 
-function choisir(n, k) {
-  ui.selection = { n, cle: k };
+function choisir(n, k, dessus = false) {
+  ui.selection = { n, cle: k, dessus };
   rendu.pop(n, k, 'choisi', temps);
   majActions();
   montrerCase(n, k);
@@ -773,7 +779,7 @@ async function toucher(p) {
     recolter(sous.n, sous.cle);
     return;
   }
-  if (ui.selection && ui.selection.n === sous.n && ui.selection.cle === sous.cle) return deselectionner();
+  if (ui.selection && ui.selection.n === sous.n && ui.selection.cle === sous.cle) return surEtang(c) && !ui.selection.dessus ? choisir(sous.n, sous.cle, true) : deselectionner();
   if (sous.n !== E.active) { E.active = sous.n; majRuban(); }
   vibrer(8);
   son.touche();
@@ -813,6 +819,7 @@ async function action(id) {
   const sel = ui.selection;
   if (!sel) return;
   const { n, cle: k } = sel, ile = E.iles[n], [x, y] = coord(k), t = maintenant();
+  if (id === 'dessus') return choisir(n, k, true);
   if (id === 'info') return fenetreInfo(n, k);
   if (id === 'teinte') return fenetreTeinte(n, k);
   if (id === 'recherche') return fenetreRecherche();
@@ -1078,7 +1085,7 @@ function commencerDeplacement(n, k) {
   const gains = gainsDeplacement(n, k);
   if (c.type === 'barriere' && gains.size < 2) return dire('Il faut d’abord un chemin libre : la barrière se pose sur ses bords.');
   const img = imageCase(E.iles[n], ...coord(k), maintenant());
-  entrerModePose({ genre: 'deplacer', type: c.type, n, de: k, sens: c.sens, gains, meilleur: Math.max(...gains.values()), cle: k, image: img });
+  entrerModePose({ genre: 'deplacer', type: c.type, n, de: k, sens: MODELES.includes(c.type) ? vueDe(E.iles[n], ...coord(k)) : c.sens, /* un sapin déplacé garde ses boules */ gains, meilleur: Math.max(...gains.values()), cle: k, image: img });
 }
 
 function toucherEnPose(sous) {
@@ -1131,7 +1138,7 @@ async function confirmerPose() {
     vibrer(15);
     vie.peupler(E);
     majHud();
-    choisir(p.n, p.cle);
+    choisir(p.n, p.cle, true);
     await annoncerDeblocages(avant);
     suivreRose();
     return;

@@ -10,9 +10,14 @@ export const VUES = {
   transat: ['o', 'n', 'e', 's'],
   charrette: ['e', 's', 'o'],
   barque: ['e', 'n', 'o'],
+  // plusieurs modèles : le jeu les alterne d'une case à l'autre, et on choisit le sien
+  noel: ['couleurs', 'argent', 'or', 'blanc'],
+  bonhomme: ['chapeau', 'bonnet', 'dame', 'famille'],
+  cadeaux: ['pile', 'ours', 'hotte', 'bleus'],
+  traineau: ['e', 'vo', 'o', 've'],
   // les autres n'ont qu'un côté : on les retourne comme dans un miroir
   ...Object.fromEntries(['panneau', 'champignons', 'citrouilles', 'pots', 'boite', 'nichoir', 'brouette', 'nain', 'balancoire', 'mare', 'coq', 'toboggan', 'niche', 'cabane', 'palmier',
-    'longuevue', 'licorne', 'gramophone', 'fanions', 'traineau', 'cadeaux', 'trophee', 'chevalet', 'lessive', 'statue', 'doree', 'rose', 'chatpierre', 'paon', 'panneaux', 'sable', 'lapin', 'epouvantail'].map((t) => [t, ['e', 'o']])),
+    'longuevue', 'licorne', 'gramophone', 'fanions', 'trophee', 'chevalet', 'lessive', 'statue', 'doree', 'rose', 'chatpierre', 'paon', 'panneaux', 'sable', 'lapin', 'epouvantail', 'renne', 'lutin', 'trainnoel', 'courrier', 'painepices'].map((t) => [t, ['e', 'o']])),
 };
 export const COLS_VUES = 16;
 /** Les cases de vues.png, par décoration ; la vue 0 n'y est pas. */
@@ -21,6 +26,8 @@ let rang = 0;
 for (const [type, vues] of Object.entries(VUES)) CASES_VUES[type] = vues.map((_, i) => (i ? [rang % COLS_VUES, Math.floor(rang++ / COLS_VUES)] : null));
 export const NB_VUES = rang;
 
+/** Les décorations à plusieurs modèles (« Changer » plutôt que « Tourner »). */
+export const MODELES = ['noel', 'bonhomme', 'cadeaux', 'traineau'];
 export const peutTourner = (type) => Boolean(VUES[type]);
 /** Un chemin, une haie, un nénuphar tiennent à leur case ; l'arche enjambe le chemin ; l'hélice de l'éolienne tourne à sa place. */
 export const peutDecaler = (type) => Boolean(DECORS[type]) && !DECORS[type].raccord && !DECORS[type].sur && !['arche', 'pont', 'eolienne'].includes(type);
@@ -30,6 +37,7 @@ export function vueDe(ile, x, y) {
   const c = ile.cases[cle(x, y)], vues = VUES[c?.type];
   if (!vues) return 0;
   if (c.sens !== undefined) return c.sens % vues.length;
+  if (MODELES.includes(c.type)) return (((x + 2 * y) % vues.length) + vues.length) % vues.length; // jamais deux pareils côte à côte
   const chemin = (a, b) => Boolean(alleeEn(ile, cle(x + a, y + b)));
   let vers = null;
   if (c.type === 'banc' || c.type === 'transat') {

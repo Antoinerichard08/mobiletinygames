@@ -17,7 +17,7 @@ export const T = {
 };
 
 /**
- * Planche « assets/ile/sprites.png » (16 × 18 cases, fond transparent), dessinée par scripts/generer-sprites.mjs :
+ * Planche « assets/ile/sprites.png » (16 × 19 cases, fond transparent), dessinée par scripts/generer-sprites.mjs :
  * villageois animés, animaux, chantiers, décor et outils, tous dans la palette de Tiny Islands et sans contour noir.
  */
 export const S = {
@@ -39,6 +39,7 @@ export const S = {
     pots: [0, 12], boite: [1, 12], nichoir: [2, 12], parasol: [3, 12], moulinet: [4, 12], brouette: [5, 12], vasque: [6, 12], nain: [7, 12], balancoire: [8, 12], tonnelle: [9, 12], mare: [10, 12], coq: [11, 12], toboggan: [12, 12], hamac: [13, 12], feu: [14, 12], lavande: [15, 12],
     tournesols: [0, 13], transat: [1, 13], jet: [2, 13], barque: [3, 13], velo: [4, 13], niche: [5, 13], lessive: [6, 13], sable: [7, 13], horloge: [8, 13], manege: [9, 13], cabane: [10, 13], palmier: [11, 13], chatpierre: [12, 13], paon: [13, 13], longuevue: [14, 13], lanternes: [15, 13],
     fontaine2: [0, 14], roue: [1, 14], minuscule: [2, 14], rose: [3, 14], etoiles: [4, 14], licorne: [5, 14], palette: [6, 14], aquarium: [7, 14], voliere: [8, 14], corbeille: [9, 14], chevalet: [10, 14], trophee: [0, 15],
+    renne: [0, 18], painepices: [1, 18], cassenoisette: [2, 18], bouleneige: [3, 18], trainnoel: [4, 18], cheminee: [5, 18], sucres: [6, 18], courrier: [7, 18], lutin: [8, 18],
   },
   // les collections (src/ile/nature.js ; les poissons ont leur planche, voir src/ile/poissons.js), et le petit matériel de la pêche et du potager
   nature: {

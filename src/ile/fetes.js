@@ -1,6 +1,6 @@
 // Les fêtes de l'année sur l'île : leurs dates, et les cadeaux qu'on y gagne en jouant.
 // Sans dépendance au navigateur (testé avec Node). La fenêtre et le mot de Rose sont dans calendrier.js, les effets dans monde.js.
-// État : e.fetes = { stock: { type: à poser }, faites: { 'noel:2026': { parties, gagnes } }, vues: { 'noel:2026': 1 }, recus, dit, essai? }.
+// État : e.fetes = { stock: { type: à poser }, faites: { 'noel:2026': { parties, gagnes, types } }, vues: { 'noel:2026': 1 }, recus, dit, essai? }.
 
 const jour = (a, m, j) => new Date(a, m - 1, j);
 const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -28,14 +28,22 @@ export const FETES = [
   { id: 'musique', nom: 'La fête de la musique', salut: 'Bonne fête de la musique !', effet: 'notes', decors: ['gramophone'], dates: (a) => [jour(a, 6, 17), jour(a, 6, 25)], mot: 'Vous entendez ? Tout le village joue ! J’ai retrouvé un vieux gramophone au grenier. Il est à vous si vous jouez aussi.' },
   { id: 'quatorze', nom: 'Le 14 juillet', salut: 'Vive le 14 juillet !', effet: 'tricolore', decors: ['fanions', 'lampions'], dates: (a) => [jour(a, 7, 8), jour(a, 7, 18)], mot: 'Ce soir, bal et feu d’artifice ! Il nous manque un mât tricolore et des lampions pour la place. Vous nous aidez à les gagner ?' },
   { id: 'halloween', nom: 'Halloween', salut: 'Bouh ! C’est Halloween !', effet: 'lueurs', decors: ['fantome', 'chaudron'], dates: (a) => [jour(a, 10, 22), jour(a, 11, 3)], mot: 'Bouh ! Je vous ai fait peur ? Un petit fantôme bien gentil cherche une maison, et mon chaudron aussi. Jouez pour les adopter !' },
-  { id: 'noel', nom: 'Noël', salut: 'Joyeux Noël !', effet: 'neige', decors: ['cadeaux', 'traineau'], dates: (a) => [jour(a, 12, 5), jour(a, 12, 28)], mot: 'Joyeux Noël ! Le Père Noël a garé son traîneau quelque part sur l’île, avec une montagne de cadeaux. Jouez quelques parties, ils sont pour vous !' },
+  { id: 'noel', nom: 'Noël', salut: 'Joyeux Noël !', effet: 'neige', decors: ['cadeaux', 'traineau', 'renne', 'painepices', 'cassenoisette', 'bouleneige', 'trainnoel', 'cheminee'], dates: (a) => [jour(a, 12, 5), jour(a, 12, 28)], mot: 'Joyeux Noël ! Le Père Noël a garé son traîneau quelque part sur l’île, avec huit cadeaux, tous différents. Jouez quelques parties, ils sont pour vous !' },
   { id: 'nouvelan', nom: 'Le Nouvel An', salut: 'Bonne année !', effet: 'feux', decors: ['fusees'], dates: (a) => [jour(a, 12, 29), jour(a + 1, 1, 8)], mot: 'Bonne année, et surtout bonne santé ! On tire les fusées depuis la plage : gagnez les vôtres en jouant.' },
 ];
 export const feteParId = (id) => FETES.find((f) => f.id === id) || null;
 
 /** Un cadeau après tant de parties finies (gagnées ou non) pendant la fête. */
 export const PALIERS = [2, 5, 9, 14];
-export const cadeauDuPalier = (fete, i) => fete.decors[i % fete.decors.length];
+const SUITE = [...PALIERS, 19, 24, 30, 36, 42, 48];
+/** Une grande fête a plus de cadeaux que de paliers : on les gagne tous, un de chaque. */
+export const grandeFete = (fete) => fete.decors.length > PALIERS.length;
+/** Ses cadeaux dans l'ordre, ceux déjà gagnés d'abord : [{ type, parties }]. s.types : ce qui a été gagné (avant la 1.2, les deux premiers à tour de rôle). */
+export function cadeauxDe(e, fete) {
+  const s = e.fetes.faites[fete.cle] || {}, gagnes = Array.from({ length: s.gagnes || 0 }, (_, i) => s.types?.[i] || fete.decors[i % Math.min(2, fete.decors.length)]);
+  const types = grandeFete(fete) ? [...gagnes, ...fete.decors.filter((t) => !gagnes.includes(t))] : PALIERS.map((_, i) => fete.decors[i % fete.decors.length]);
+  return types.map((type, i) => ({ type, parties: SUITE[i] }));
+}
 
 export const fetesNeuves = () => ({ stock: {}, faites: {}, vues: {}, recus: 0, dit: 0 });
 
@@ -60,8 +68,10 @@ export function calendrier(date) {
 /** Où en est-on dans cette fête : { parties, gagnes, prochain: { type, reste, de, vers } | null }. */
 export function avancement(e, fete) {
   const { parties = 0, gagnes = 0 } = e.fetes.faites[fete.cle] || {};
-  const prochain = gagnes < PALIERS.length ? { type: cadeauDuPalier(fete, gagnes), reste: PALIERS[gagnes] - parties, de: PALIERS[gagnes - 1] || 0, vers: PALIERS[gagnes] } : null;
-  return { parties, gagnes, prochain };
+  const cadeaux = cadeauxDe(e, fete), c = cadeaux[gagnes];
+  // si elle a déjà joué plus que le palier (des cadeaux ajoutés en cours de fête), la prochaine partie suffit
+  const vers = c && Math.max(c.parties, parties + 1), de = c && Math.min(parties, cadeaux[gagnes - 1]?.parties || 0);
+  return { parties, gagnes, cadeaux, prochain: c ? { type: c.type, reste: vers - parties, de, vers } : null };
 }
 
 /** Une partie vient de se finir : le cadeau gagné (son type), ou null. */
@@ -70,8 +80,10 @@ export function noterFete(e, date) {
   if (!fete) return null;
   const s = (e.fetes.faites[fete.cle] ||= { parties: 0, gagnes: 0 });
   s.parties++;
-  if (s.gagnes >= PALIERS.length || s.parties < PALIERS[s.gagnes]) return null;
-  const type = cadeauDuPalier(fete, s.gagnes++);
+  const cadeaux = cadeauxDe(e, fete), type = cadeaux[s.gagnes]?.type;
+  if (!type || s.parties < cadeaux[s.gagnes].parties) return null;
+  s.types = [...cadeaux.slice(0, s.gagnes).map((c) => c.type), type];
+  s.gagnes++;
   e.fetes.stock[type] = (e.fetes.stock[type] || 0) + 1;
   e.fetes.recus++;
   return type;

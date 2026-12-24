@@ -3,11 +3,13 @@
 import { Planche, trait } from './outils.mjs';
 import { VUES, CASES_VUES, COLS_VUES, NB_VUES } from '../../src/ile/vues.js';
 import { S } from '../../src/core/tuiles.js';
+import { VARIANTES } from './noel.mjs';
 
 const fleur = (g, x, y, c, coeur = 'Y') => g.point(x, y - 1, c).point(x - 1, y, c).point(x + 1, y, c).point(x, y + 1, c).point(x, y, coeur);
 const pneu = (g, y, h) => g.rect(7, y, 2, h, 'q').rect(8, y + 1, 1, h - 2, 'n');
 
 const VUES_DESSINS = {
+  ...VARIANTES,
   banc: {
     e: (g) => g.motif(4, 1, ['f......', 'yffff..', 'ye...f.', 'yeytyt.', 'yeytyt.', 'yeytyt.', 'yeytyt.', 'yeytyt.', 'yeytyt.', 'yffffff', 'yeytytf', 'ffzzzzf', 'f.....f', 'f.....f']),
     n: (g) => g.motif(2, 4, ['f..........j', 'fyyyyyyyyyyj', 'fttttttttttj', 'f..........j', 'fyyyyyyyyyyj', 'fttttttttttj', 'fzzzzzzzzzzj', 'f..........j', 'f..........j', 'f..........j']),
@@ -45,7 +47,7 @@ export function dessinerVues(sprites) {
   const miroir = (de, vers) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const p = de.lire(x, y); if (p[3]) vers.point(15 - x, y, p.slice(0, 3), p[3]); } };
   for (const [type, vues] of Object.entries(VUES)) {
     vues.forEach((vers, i) => { if (i && VUES_DESSINS[type]?.[vers]) VUES_DESSINS[type][vers](planche.case(...CASES_VUES[type][i])); });
-    const oppose = { e: 'o', o: 'e' };
+    const oppose = { e: 'o', o: 'e', ve: 'vo', vo: 've' };
     vues.forEach((vers, i) => { // le profil qui manque : l'autre, retourné
       if (!i || VUES_DESSINS[type]?.[vers]) return;
       const j = vues.indexOf(oppose[vers]);

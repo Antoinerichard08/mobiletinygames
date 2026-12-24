@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { etatVide, DECORS, cle, deplacer, passeEncore, auBord, beauteIle, retirer } from '../src/ile/regles.js';
-import { VUES, CASES_VUES, NB_VUES, COLS_VUES, vueDe, tourner, decaler, peutTourner, peutDecaler } from '../src/ile/vues.js';
+import { VUES, MODELES, CASES_VUES, NB_VUES, COLS_VUES, vueDe, tourner, decaler, peutTourner, peutDecaler } from '../src/ile/vues.js';
 import { imageCase, morceaux } from '../src/ile/peintre.js';
 import { S } from '../src/core/tuiles.js';
 import { lirePng } from '../scripts/png.mjs';
@@ -51,6 +51,17 @@ test('sans qu’on y touche, un banc regarde le chemin et une voiture le suit', 
   assert.equal(vers(2, 3), 'e');
   assert.equal(vers(4, 3), 'o');
   assert.equal(vers(3, 4), 's');
+});
+
+test('deux sapins décorés voisins ne se ressemblent pas, et on choisit le sien', () => {
+  const { ile } = terrain({ '3,3': 'noel', '4,3': 'noel', '3,4': 'noel', '4,4': 'noel', '2,3': 'noel' });
+  const v = (x, y) => vueDe(ile, x, y);
+  for (const [x, y] of [[4, 3], [2, 3], [3, 4]]) assert.notEqual(v(3, 3), v(x, y));
+  assert.equal(new Set([v(3, 3), v(4, 3), v(3, 4), v(4, 4)]).size, 4);
+  const avant = v(3, 3);
+  tourner(ile, '3,3');
+  assert.equal(v(3, 3), (avant + 1) % 4);
+  for (const t of MODELES) assert.equal(VUES[t].length, 4);
 });
 
 test('décaler : cinq places, puis on recommence ; sur un chemin on passe à côté, sauf si la décoration reste au milieu', () => {

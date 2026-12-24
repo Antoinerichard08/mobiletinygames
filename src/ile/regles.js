@@ -296,6 +296,9 @@ export const DECORS = {
   oeufs: { nom: 'Œufs de Pâques', beaute: 4, saison: 'printemps', aime: { fleurs: 1 }, cout: { etoiles: 2 }, chapitre: 2, desc: 'Au printemps seulement' },
   citrouilles: { nom: 'Citrouilles', beaute: 4, saison: 'automne', aime: { champ: 1 }, cout: { ble: 12, etoiles: 1 }, chapitre: 2, desc: 'En automne seulement' },
   bonhomme: { nom: 'Bonhomme de neige', beaute: 4, saison: 'hiver', aime: { maison: 1 }, cout: { etoiles: 2 }, chapitre: 2, desc: 'En hiver seulement' },
+  sucres: { nom: 'Sucres d’orge', beaute: 4, saison: 'hiver', aime: { painepices: 1, maison: 1 }, cout: { ble: 10, etoiles: 2 }, chapitre: 2, desc: 'En hiver seulement' },
+  courrier: { nom: 'Boîte du Père Noël', beaute: 4, saison: 'hiver', aime: { maison: 1, noel: 1 }, cout: { bois: 8, etoiles: 2 }, chapitre: 2, desc: 'En hiver seulement. Les lettres partent le soir même' },
+  lutin: { nom: 'Lutin farceur', beaute: 5, saison: 'hiver', aime: { cadeaux: 1, noel: 1 }, cout: { etoiles: 3 }, chapitre: 2, desc: 'En hiver seulement. Il a caché vos moufles' },
   noel: { nom: 'Sapin décoré', beaute: 5, saison: 'hiver', aime: { maison: 1, village: 1 }, cout: { bois: 10, etoiles: 3 }, chapitre: 2, desc: 'En hiver seulement' },
 
   // Les cadeaux des fêtes (fetes.js) : ils ne s'achètent pas, ils se gagnent en jouant pendant la fête. e.fetes.stock : ceux qui restent à poser.
@@ -313,6 +316,12 @@ export const DECORS = {
   chaudron: { nom: 'Chaudron magique', beaute: 10, fete: 'halloween', aime: { champignons: 1, foret: 1 }, cout: {}, desc: 'Ça bouillonne ! Une soupe aux orties ?' },
   traineau: { nom: 'Traîneau du Père Noël', beaute: 10, fete: 'noel', aime: { sapin: 1, bonhomme: 1 }, cout: {}, desc: 'Garé là, le temps d’un chocolat chaud' },
   cadeaux: { nom: 'Pile de cadeaux', beaute: 8, fete: 'noel', aime: { noel: 2, maison: 1 }, cout: {}, desc: 'À poser au pied d’un sapin décoré' },
+  renne: { nom: 'Renne au nez rouge', beaute: 9, fete: 'noel', aime: { traineau: 2, sapin: 1 }, cout: {}, desc: 'Il se repose avant la grande nuit' },
+  painepices: { nom: 'Maison en pain d’épices', beaute: 10, fete: 'noel', aime: { noel: 1, maison: 1 }, cout: {}, desc: 'Ne léchez pas les murs !' },
+  cassenoisette: { nom: 'Casse-noisette', beaute: 9, fete: 'noel', aime: { theatre: 1, noel: 1 }, cout: {}, desc: 'Il monte la garde devant les cadeaux' },
+  bouleneige: { nom: 'Boule à neige', beaute: 10, fete: 'noel', aime: { bonhomme: 1, paves: 1 }, cout: {}, desc: 'Tout un village sous le verre' },
+  trainnoel: { nom: 'Petit train de Noël', beaute: 10, fete: 'noel', aime: { gare: 1, cadeaux: 1 }, cout: {}, desc: 'Il livre les paquets, sans jamais dérailler' },
+  cheminee: { nom: 'Cheminée de Noël', beaute: 9, fete: 'noel', aime: { noel: 1, maison: 1 }, cout: {}, desc: 'Les chaussettes sont déjà accrochées' },
 
   // Les remerciements du musée (nature.js) : un par salle remplie. Ils se rangent dans la même réserve que les cadeaux des fêtes.
   aquarium: { nom: 'Grand aquarium', beaute: 14, musee: 'poisson', aime: { musee: 2, port: 1 }, cout: {}, desc: 'Tous les poissons de l’archipel y ont leur place' },
@@ -370,12 +379,13 @@ PAR_NIVEAU.forEach(([id, nom, beaute, aime, cout, desc, sur], i) => { DECORS[id]
 /** Un cadeau (d'une fête ou du musée) : il ne s'achète pas, il se gagne. */
 export const estCadeau = (type) => Boolean(DECORS[type]?.fete || DECORS[type]?.musee);
 export const ORDRE_DECORS = [
-  'chemin', 'barriere', 'fleurs', 'buisson', 'arbre', 'noel', 'bonhomme', 'oeufs', 'citrouilles', 'automne', 'sapin', 'champignons', 'ruche', 'puits', 'panneau',
+  'chemin', 'barriere', 'fleurs', 'buisson', 'arbre', 'noel', 'bonhomme', 'lutin', 'courrier', 'sucres', 'oeufs', 'citrouilles', 'automne', 'sapin', 'champignons', 'ruche', 'puits', 'panneau',
   'banc', 'tulipes', 'pont', 'nenuphars', 'lampadaire', 'paves', 'haie', 'rosiers', 'muret', 'charrette', 'epouvantail', 'statue',
   'topiaire', 'cerisier', 'pique', 'arche', 'kiosque', 'doree',
   ...DECORS_NIVEAU,
   'cadran', 'montgolfiere', 'rails', 'telegraphe', 'reverbere', 'auto', 'antenne', 'panneaux', 'eolienne', 'robot', 'bulle',
   'fusees', 'coeur', 'lapin', 'cloche', 'muguet', 'bouquet', 'balancelle', 'gramophone', 'fanions', 'lampions', 'fantome', 'chaudron', 'traineau', 'cadeaux',
+  'renne', 'painepices', 'cassenoisette', 'bouleneige', 'trainnoel', 'cheminee',
   'aquarium', 'trophee', 'voliere', 'corbeille', 'chevalet', 'palette',
 ];
 /** Le rayon « Chemins » : tout ce qui se pose à la suite (et le pont, qui les prolonge). On en garde un en main après l'avoir posé, pas les décorations. */
@@ -676,9 +686,11 @@ export function prochainPalier(e) {
 /** Points de beauté gagnés si l'on pose `type` en (x, y), voisins compris. */
 export function apercu(ile, x, y, type) {
   if (!peutPoser(ile, x, y, type)) return null;
-  const avant = beauteIle(ile);
-  return alEssai(ile, cle(x, y), { type, niveau: 1, sous: alleeEn(ile, cle(x, y)) }, () => beauteIle(ile)) - avant;
+  const avant = beauteAutour(ile, x, y);
+  return alEssai(ile, cle(x, y), { type, niveau: 1, sous: alleeEn(ile, cle(x, y)) }, () => beauteAutour(ile, x, y)) - avant;
 }
+/** Une case ne change que ses points et ceux de ses voisines : inutile de recompter toute l'île pour chaque case proposée. */
+const beauteAutour = (ile, x, y) => pointsCase(ile, x, y) + voisinsDe(x, y).reduce((s, [a, b]) => s + pointsCase(ile, a, b), 0);
 /** Ce que donnerait `f` si `c` était posé sur la case `k` ; puis tout est remis comme avant. */
 export function alEssai(ile, k, c, f) {
   const avant = ile.cases[k];

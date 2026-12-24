@@ -668,10 +668,12 @@ html.ile-ouverte, html.ile-ouverte body { overflow: hidden; overscroll-behavior:
 /* ---------- Les fêtes (calendrier.js) ---------- */
 .fete-cadeaux { display: flex; justify-content: center; gap: 22px; margin-top: 10px; text-align: center; }
 .fete-cadeaux > span { display: grid; justify-items: center; gap: 2px; }
+.fete-cadeaux.grande { display: grid; grid-template-columns: repeat(4, max-content); gap: 8px 18px; }
 .ile-scene .carnet-pages.mot-fete { grid-template-columns: 112px minmax(0, 1fr); }
 .fete-jour { background: #fff; border: 3px solid #ffd860; border-radius: 18px; padding: 10px 12px; display: grid; gap: 6px; }
 .fete-jour p, .fete-titre { margin: 0; }
 .fete-pas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.fete-pas.grande { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .fete-pas li { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: 12px; background: #f6ead0; font-size: .95rem; text-align: center; border: 2px solid transparent; }
 .fete-pas li > span { filter: grayscale(.85) opacity(.55); }
 .fete-pas li.la { border-color: #f0a000; background: #fff4cf; }

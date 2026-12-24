@@ -1,6 +1,8 @@
 // Les cadeaux des fêtes (rangées 9 et 10 de sprites.png) : chacun ne se gagne que pendant la sienne (voir src/ile/fetes.js).
 const BLEU = '#2f5fc4', BLEUC = '#5b8be6';
 
+export const traineau = (g, couleurs) => g.motif(0, 1, ['....YY..........', '..MMMYYSSS......', '..MvMMMSFS.R....', '.HHYHHPPYPPvR...', '.HHYHHPPYPPRR...', '.YYYYYPPYPP...M.', '.HHYHHPPYPP..MM.', 'M...........MMX.', 'MMMMMMMMMMMMMMX.', 'XMMYMMYMMYMMMX..', '.XMMMMMMMMMMX...', '..f...f...f...O.', '..f...f...f..OO.', 'OOOOOOOOOOOOOO..'], couleurs);
+
 export const FETES = {
   // Nouvel An : trois fusées dans leur caisse, et des étincelles
   fusees: [10, 9, (g) => g.motif(1, 0, ['..Y.....v.....', '.YvY...v.Y....', '..Y..x..v..S..', '....xxx...SSS.', '.P..uMu...uSu.', 'PPP.uuV...uVV.', 'uPu.MMX...SSE.', 'uVV.uuV...uVV.', 'PPL.uuV...uVV.', 'uVV..e.....e..', '.e...e.....e..', 'eyyyyyyyyyyyye', 'etyttyttyttyte', 'eyyyyyyyyyyyye', 'zttttttttttttz'])],
@@ -22,8 +24,8 @@ export const FETES = {
   // Halloween : un petit fantôme, un chaudron
   fantome: [12, 10, (g) => g.motif(2, 1, ['....vvvv....', '..vvvvvvVV..', '.vvvvvvvvVV.', '.vvEEvEEvVV.', '.vvEEvEEvVV.', '.vRvvvvvRVV.', '.vvvEEvvvVV.', 'vvvvEEvvvVVV', 'vvvvvvvvvVVV', '.vvvvvvvvVV.', '.vvvvvvvvVV.', '.vvvvvvvvVV.', '.vv.vvv.VV..', '..v..v...V..'])],
   chaudron: [13, 10, (g) => g.motif(1, 0, ['....1.....2...', '.......1......', '...2..121..1..', '......1.1.....', '..1121221121..', '.121v2112v121.', '4444444444444.', '.45333333334..', '453v333333334.', '4533333333334.', '4533333333334.', '.45333333334..', '.y4444444444y.', 'M.yxy4444yxy..', '.xYxOyMyOxYxM.', '..xOYxxxYOx...'], { 1: '#8fd05a', 2: '#c6f08a', 3: '#5c6478', 4: '#464d60', 5: '#8790a6' })],
-  // Noël : un traîneau plein, et une pile de cadeaux
-  traineau: [14, 10, (g) => g.motif(0, 1, ['....YY..........', '..MMMYYSSS......', '..MvMMMSFS.R....', '.HHYHHPPYPPvR...', '.HHYHHPPYPPRR...', '.YYYYYPPYPP...M.', '.HHYHHPPYPP..MM.', 'M...........MMX.', 'MMMMMMMMMMMMMMX.', 'XMMYMMYMMYMMMX..', '.XMMMMMMMMMMX...', '..f...f...f...O.', '..f...f...f..OO.', 'OOOOOOOOOOOOOO..'])],
+  // Noël : un traîneau plein, et une pile de cadeaux (les autres sont dans noel.mjs)
+  traineau: [14, 10, (g) => traineau(g)],
   cadeaux: [15, 10, (g) => g.motif(1, 0, ['.....Y..Y.....', '......YY......', '....SSYYSS....', '....SFYYSE....', '....SSYYSE....', '..vMMYYMMv....', '...vMvvMv.....', '..MMMvvMMX.Y.Y', '..MMMvvMMX..Y.', '..vvvvvvvvHHYH', '..MMMvvMMXHHYH', 'P.PMMvvMMXYYYY', '.PuuuPuuuVHHYd', '.uuuuPuuuVHHYd', '.PPPPPPPPPHHYd', '.uuuuPuuuVHHYd'])],
 };
 

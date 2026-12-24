@@ -4,7 +4,7 @@ import { $, pluriel } from '../core/outils.js';
 import { modeDev } from '../core/config.js';
 import { S, sprite } from '../core/tuiles.js';
 import { DECORS, cadeauxEnReserve } from './regles.js';
-import { PALIERS, feteDe, avancement, cadeauDuPalier, calendrier, cadeauxGagnes, essayerFete } from './fetes.js';
+import { feteDe, avancement, grandeFete, calendrier, cadeauxGagnes, essayerFete } from './fetes.js';
 import { portrait } from './rose.js';
 import { ICONE } from './icones.js';
 
@@ -27,16 +27,17 @@ export function creerCalendrier(o) {
   const cadeau = (type, taille) => sprite(S.decor[type], taille);
 
   /** Le premier jour, Rose explique. true si elle a quelque chose à dire. */
-  const aSaluer = () => { const f = enCours(); return Boolean(f) && !E().fetes.vues[f.cle]; };
+  const vue = (f) => (grandeFete(f) ? f.decors.length : 1); // de nouveaux cadeaux en cours de fête : elle le redit
+  const aSaluer = () => { const f = enCours(); return Boolean(f) && (E().fetes.vues[f.cle] || 0) < vue(f); };
   async function saluer() {
     const f = enCours();
     if (!f) return;
-    E().fetes.vues[f.cle] = 1;
+    E().fetes.vues[f.cle] = vue(f);
     o.sauver();
     o.confettis();
     const r = await o.fenetre({
       titre: f.salut, large: 'moyen', classe: 'carnet',
-      corps: `<div class="carnet-pages mot-fete"><div class="carnet-gauche">${portrait('rit', 96, true)}</div><div><p class="bulle-rose">${f.mot}</p><div class="fete-cadeaux">${f.decors.map((t) => `<span>${cadeau(t, 56)}<b>${DECORS[t].nom}</b></span>`).join('')}</div></div></div>`,
+      corps: `<div class="carnet-pages mot-fete"><div class="carnet-gauche">${portrait('rit', 96, true)}</div><div><p class="bulle-rose">${f.mot}</p><div class="fete-cadeaux${grandeFete(f) ? ' grande' : ''}">${f.decors.map((t) => (grandeFete(f) ? cadeau(t, 48) : `<span>${cadeau(t, 56)}<b>${DECORS[t].nom}</b></span>`)).join('')}</div></div></div>`,
       boutons: [{ id: 'voir', texte: 'Voir le calendrier', classe: 'orange' }, { id: 'jouer', texte: 'Jouer !', classe: 'vert' }],
     });
     if (r === 'voir') return ouvrir();
@@ -61,15 +62,15 @@ export function creerCalendrier(o) {
     let haut = '';
     if (f) {
       const a = avancement(e, f), part = a.prochain ? (a.parties - a.prochain.de) / (a.prochain.vers - a.prochain.de) : 1;
-      const pas = PALIERS.map((n, i) => { const t = cadeauDuPalier(f, i); return `<li class="${i < a.gagnes ? 'ok' : i === a.gagnes ? 'la' : ''}">${cadeau(t, 52)}<b>${i < a.gagnes ? ICONE.coche : pluriel(n, 'partie')}</b></li>`; }).join('');
-      haut = `<div class="fete-jour"><p><b>${f.salut}</b> ${f.essai ? '(essai)' : `Jusqu’au ${leJour(f.fin)}.`}</p><ol class="fete-pas">${pas}</ol>
+      const pas = a.cadeaux.map(({ type: t, parties: n }, i) => `<li class="${i < a.gagnes ? 'ok' : i === a.gagnes ? 'la' : ''}">${cadeau(t, 52)}<b>${i < a.gagnes ? ICONE.coche : pluriel(n, 'partie')}</b></li>`).join('');
+      haut = `<div class="fete-jour"><p><b>${f.salut}</b> ${f.essai ? '(essai)' : `Jusqu’au ${leJour(f.fin)}.`}</p><ol class="fete-pas${a.cadeaux.length > 4 ? ' grande' : ''}">${pas}</ol>
         <span class="but-jauge"><i style="width:${Math.round(part * 100)}%"></i></span><p>${phraseFete(e, f)}.</p></div>`;
     }
     const aPoser = Object.keys(DECORS).filter((t) => DECORS[t].fete && cadeauxEnReserve(e, t));
     const reserve = aPoser.length ? `<div class="fete-reserve"><b>À poser sur l’île</b><div>${aPoser.map((t) => `<button data-poser="${t}">${cadeau(t, 52)}<span>${DECORS[t].nom}${cadeauxEnReserve(e, t) > 1 ? ` × ${cadeauxEnReserve(e, t)}` : ''}</span></button>`).join('')}</div></div>` : '';
     const annee = calendrier(new Date()).map((x) => {
       const n = cadeauxGagnes(e, x.id);
-      return `<li class="${f && !f.essai && f.id === x.id ? 'la' : ''}"><span class="fete-images">${x.decors.map((t) => cadeau(t, 40)).join('')}</span><span class="fete-nom"><b>${x.nom}</b><small>${periode(x)}</small></span>
+      return `<li class="${f && !f.essai && f.id === x.id ? 'la' : ''}"><span class="fete-images">${x.decors.slice(0, 2).map((t) => cadeau(t, 40)).join('')}</span><span class="fete-nom"><b>${x.nom}</b><small>${periode(x)}</small></span>
         ${modeDev() ? `<button class="petit-bouton ${f?.essai && f.id === x.id ? 'gris' : 'violet'}" data-essai="${f?.essai && f.id === x.id ? '' : x.id}">${f?.essai && f.id === x.id ? 'Arrêter' : 'Essayer'}</button>` : n ? `<em>${pluriel(n, 'cadeau', 'cadeaux')}</em>` : ''}</li>`;
     }).join('');
     return `${haut}${reserve}<p class="fete-titre"><b>Le calendrier</b></p><p class="petit">Pendant chaque fête, vos parties font gagner des décorations qu’on ne trouve nulle part ailleurs.</p><ul class="fete-annee">${annee}</ul>`;
