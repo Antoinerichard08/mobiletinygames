@@ -303,6 +303,13 @@ export function dessinerBatiments() {
         vide = !plein;
       }
     }
+    // les miettes d'herbe autour des murs, des arbres et des rochers : blanchies elles aussi
+    const BRINS = { '4b692f': '#b9cbdc', '507032': '#c9d8e6' };
+    const brin = (x, y) => { if (x < 0 || y < 0 || x > 15 || y > 31) return null; const [a, b, d, o] = g.lire(x, y); return o > 200 ? BRINS[[a, b, d].map((n) => n.toString(16).padStart(2, '0')).join('')] : null; };
+    for (let x = 0; x < 16; x++) for (let y = 0; y < 32; y++) {
+      const teinte = brin(x, y);
+      if (teinte && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([i, j]) => brin(x + i, y + j)).length < 2) q.point(x, y, teinte);
+    }
   }
   neige.ecrire('batiments-neige.png');
   return p;
