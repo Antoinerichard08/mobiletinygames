@@ -5,7 +5,6 @@
 //   #/niveau/<n>  le jour n de la route (un jeu en mode défi)
 //   #/ile         Mon île (on construit avec ses étoiles)
 import { JEUX } from './registre.js';
-import { VERSION } from './version.js';
 import { $ } from './core/outils.js';
 import { victoires } from './core/stockage.js';
 import { fermerDialogue } from './core/dialogue.js';
@@ -216,7 +215,6 @@ function afficherAccueil() {
       <p class="titre-section">Jeux libres</p>
       <div class="tiles"></div>
       <button class="btn partage" id="partage">${ICONE_QR} Partager ou mettre à jour</button>
-      <p class="foot">Aucune publicité, aucun compte. Vos parties restent sur ce téléphone.<br>Seules les images du jeu Puzzle et les musiques sont téléchargées, au besoin, depuis le site de l’appli : sans identifiant ni envoi de données.<br>Graphismes de l’île : « Tiny Islands » par Majadroid.<br>Version ${VERSION}</p>
     </section>`;
   monIle.peindre($('.miniature', app));
   const tuiles = $('.tiles:not(.grandes)', app), attendus = attentes();

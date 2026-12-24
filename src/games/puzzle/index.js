@@ -118,7 +118,6 @@ function dessinerAccueil() {
       <p class="status pz-message" id="pz-message" aria-live="polite" hidden></p>
       <div class="pz-cartes">${etat.emplacements.map(carte).join('')}</div>
       <p class="pz-note">Les pièces se fabriquent à l’<b>Atelier du puzzle</b>, sur votre île (dès 15 de beauté). Chaque partie gagnée et chaque mission le font avancer. L’Aventure, les voisins et le musée en offrent aussi, et la <b>boutique</b> en vend contre des étoiles.</p>
-      <p class="pz-note petit">Seules les images des tableaux sont téléchargées, depuis le site de l’appli, sans identifiant ni envoi de données. Une fois reçues, elles restent sur ce téléphone.</p>
     </div>`;
   $$('.pz-carte', racine).forEach((el, n) => apparaitre(el, { delai: 40 + n * 50 }));
   $('#pz-biblio', racine).addEventListener('click', dessinerBibliotheque);

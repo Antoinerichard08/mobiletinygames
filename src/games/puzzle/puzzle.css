@@ -8,7 +8,6 @@
 .pz-solde b { font-size: 1.3rem; }
 .pz-aide { margin: 0; color: var(--ink); }
 .pz-note { margin: 0; color: var(--muted); font-size: 1rem; }
-.pz-note.petit { font-size: .95rem; }
 .pz-message:empty { display: none; }
 /* pendant l'assemblage, la ligne de message garde sa place : le tableau ne saute pas */
 .pz-assemblage .pz-message, .pz-assemblage .pz-message[hidden], .pz-assemblage .pz-message:empty { display: block; min-height: 1.5em; margin: 0; text-align: center; }
