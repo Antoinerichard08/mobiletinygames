@@ -228,7 +228,7 @@ src/games/<jeu>/index.js                  affichage et commandes du jeu
 src/games/<jeu>/moteur.js                 règles, IA, génération : sans navigateur, testé avec Node
 src/games/<jeu>/<jeu>.css                 styles propres au jeu
 assets/                                   polices, icônes (PWA et Android), tuiles et sprites de l'île (assets/ile)
-design/                                   logo source, carte du QR code, planches de cartes
+design/                                   logo source, carte du QR code, planches de cartes, images de présentation (store/)
 scripts/                                  serveur local, icônes, version, préparation du site
 tests/                                    tests Node (node:test)
 .github/workflows/                        publication GitHub Pages (et APK)
