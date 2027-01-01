@@ -33,11 +33,12 @@ const PASSAGE = new Set(['champ', 'fleurs', 'champignons', 'buisson', 'chemin', 
 
 /** Les lieux utiles d'une île. */
 function lieux(ile) {
-  const out = { terre: [], forets: [], chantiers: [], champs: [], maisons: [], cabanes: [] };
+  const terre = [], out = { promenade: [], forets: [], chantiers: [], champs: [], maisons: [], cabanes: [] };
   for (let y = ile.ext.y0; y <= ile.ext.y1; y++) for (let x = ile.ext.x0; x <= ile.ext.x1; x++) {
     if (!estTerre(ile, x, y)) continue; // une île de forme libre : son rectangle contient aussi de la mer
     const k = cle(x, y), c = ile.cases[k], t = terrainDe(ile, x, y);
-    out.terre.push([x, y]);
+    terre.push([x, y]);
+    if (marchable(ile, x, y)) out.promenade.push([x, y]); // là où l'on se promène : ni l'eau, ni la montagne, ni les bâtiments
     if (t === 'foret' && !c) out.forets.push([x, y]);
     if (c?.chantier || ile.travaux[k]) out.chantiers.push([x, y]);
     if (c && c.niveau > 0) {
@@ -46,8 +47,14 @@ function lieux(ile) {
       if (c.type === 'hameau') out.cabanes.push([x, y]);
     }
   }
+  // une île toute construite : au sec, sinon n'importe où
+  if (!out.promenade.length) out.promenade = terre.filter(([x, y]) => !eau(ile, x, y));
+  if (!out.promenade.length) out.promenade = terre;
   return out;
 }
+
+/** De l'eau (la mer, ou un étang sans pont) : personne n'y met les pieds. */
+const eau = (ile, x, y) => !estTerre(ile, x, y) || (terrainDe(ile, x, y) === 'etang' && ile.cases[cle(x, y)]?.type !== 'pont');
 
 const marchable = (ile, x, y) => {
   if (!estTerre(ile, x, y) || ile.travaux[cle(x, y)]) return false;
@@ -63,10 +70,11 @@ const barre = (ile, x, y, nx, ny) => {
   return Boolean(bordsFermes(ile, x, y)?.[de] || bordsFermes(ile, nx, ny)?.[vers]);
 };
 
-/** Chemin de case en case (largeur d'abord) ; la dernière case peut être un bâtiment. Sinon : en ligne brisée. */
+/** Chemin de case en case (largeur d'abord) ; la dernière case peut être un bâtiment. Sinon : en ligne brisée, ou null s'il faudrait traverser l'eau. */
 function chemin(ile, de, vers) {
   const [dx, dy] = de, [vx, vy] = vers;
   if (dx === vx && dy === vy) return [];
+  if (eau(ile, vx, vy)) return null;
   const precedent = new Map([[cle(dx, dy), null]]);
   const file = [[dx, dy]];
   while (file.length) {
@@ -89,7 +97,7 @@ function chemin(ile, de, vers) {
   let x = dx, y = dy;
   while (x !== vx) { x += Math.sign(vx - x); out.push([x, y]); }
   while (y !== vy) { y += Math.sign(vy - y); out.push([x, y]); }
-  return out;
+  return out.some(([a, b]) => eau(ile, a, b)) ? null : out;
 }
 
 /** Le plus grand groupe de rails qui se touchent. */
@@ -154,12 +162,12 @@ export function creerVie() {
         let h = garder('habitant', n, rang);
         if (h) { h.pris = true; h.metier = metier; h.variante = VARIANTE[metier]; h.chemin = []; h.etat = 'attend'; h.attente = hasard(0.1, 1); }
         else {
-          const [x, y] = L.maisons.length ? choisir(L.maisons) : choisir(L.terre);
+          const [x, y] = choisir(L.maisons.length ? L.maisons : L.promenade);
           h = nouvelEtre('habitant', n, x, y, { rang, metier, variante: VARIANTE[metier] });
         }
-        // quelqu'un resté sur une case devenue un bâtiment ressort à côté
+        // quelqu'un resté sur une case devenue de l'eau ressort au plus près
         const [cx, cy] = [Math.floor(h.x), Math.floor(h.y)];
-        if (!estTerre(ile, cx, cy)) { const [x, y] = choisir(L.terre); h.x = x + 0.5; h.y = y + 0.62; }
+        if (eau(ile, cx, cy)) { const [x, y] = plusProche(L.promenade, cx, cy); h.x = x + 0.5; h.y = y + 0.62; }
         suivants.push(h);
       }
       // animaux : moutons à la ferme, poules près de certaines maisons
@@ -214,24 +222,31 @@ export function creerVie() {
   function decider(h) {
     const ile = E.iles[h.n], L = lieux(ile);
     const x = Math.floor(h.x), y = Math.floor(h.y);
-    const aller = (cible, ensuite, duree) => { h.chemin = chemin(ile, [x, y], cible); h.ensuite = ensuite; h.duree = duree; h.etat = 'marche'; };
+    /** Part vers la case voulue ; faux si l'eau barre la route. */
+    const aller = (cible, ensuite, duree) => {
+      const route = chemin(ile, [x, y], cible);
+      if (!route) return false;
+      Object.assign(h, { chemin: route, ensuite, duree, etat: 'marche' });
+      return true;
+    };
     if (L.chantiers.length && (h.metier === 'macon' || Math.random() < 0.2)) {
       const c = plusProche(L.chantiers, x, y);
-      h.regarde = c;
-      return aller(aCote(ile, ...c), 'travaille', hasard(3, 6));
+      if (aller(aCote(ile, ...c), 'travaille', hasard(3, 6))) { h.regarde = c; return; }
     }
     if (h.metier === 'bucheron' && L.forets.length && !h.charge) {
       const arbre = plusProche(L.forets, x, y);
-      h.regarde = arbre;
-      return aller(aCote(ile, ...arbre), 'coupe', hasard(2.5, 4));
+      if (aller(aCote(ile, ...arbre), 'coupe', hasard(2.5, 4))) { h.regarde = arbre; return; }
     }
     if (h.metier === 'bucheron' && h.charge) {
       const maison = plusProche(L.cabanes.length ? L.cabanes : L.maisons, x, y) || [x, y];
-      return aller(maison, 'depose', 0.6);
+      if (aller(maison, 'depose', 0.6)) return;
     }
-    if (h.metier === 'paysanne' && L.champs.length) return aller(choisir(L.champs), 'travaille', hasard(2.5, 5));
-    const but = Math.random() < 0.35 && L.maisons.length ? choisir(L.maisons) : choisir(L.terre);
-    return aller(but, 'attend', hasard(1, 3));
+    if (h.metier === 'paysanne' && L.champs.length && aller(choisir(L.champs), 'travaille', hasard(2.5, 5))) return;
+    for (let essai = 0; essai < 4; essai++) {
+      if (aller(choisir(Math.random() < 0.35 && L.maisons.length ? L.maisons : L.promenade), 'attend', hasard(1, 3))) return;
+    }
+    h.etat = 'attend'; // de l'eau tout autour : on reste là un moment
+    h.attente = hasard(1, 3);
   }
 
   function majHabitant(h, dt) {
@@ -253,7 +268,7 @@ export function creerVie() {
     // animaux : de petits tours autour de la maison
     const ile = E.iles[h.n];
     const [x, y] = aCote(ile, ...h.maison);
-    h.chemin = chemin(ile, [Math.floor(h.x), Math.floor(h.y)], [x, y]).slice(0, 2);
+    h.chemin = (chemin(ile, [Math.floor(h.x), Math.floor(h.y)], [x, y]) || []).slice(0, 2);
     h.ensuite = 'broute';
     h.duree = hasard(1.5, 4);
     h.etat = 'marche';

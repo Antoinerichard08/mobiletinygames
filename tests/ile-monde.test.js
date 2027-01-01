@@ -295,6 +295,53 @@ test('vie : les habitants restent sur la terre et un bâtisseur va au chantier',
   assert.equal(habitants().length, habitants().length, 'repeupler sans changement ne bouge rien');
 });
 
+test('vie : personne ne marche sur l’eau, sauf sur un pont', async () => {
+  const { creerVie } = await import('../src/ile/vie.js');
+  // « ~ » étang, « = » pont, « M » maison, « C » chantier, « F » ferme, « T » forêt, « H » cabane, « ^ » montagne, « . » herbe
+  const TYPES = { M: 'maison', F: 'ferme', H: 'hameau', '=': 'pont', C: 'champ' };
+  const ile = (...lignes) => {
+    const e = etatVide(), i = e.iles[0];
+    Object.assign(i, { terre: {}, terrain: {}, cases: {}, travaux: {} });
+    lignes.forEach((l, y) => [...l].forEach((c, x) => {
+      const k = cle(x, y);
+      i.terre[k] = 1;
+      if (c === '~' || c === '=') i.terrain[k] = 'etang';
+      if (c === 'T') i.terrain[k] = 'foret';
+      if (c === '^') i.terrain[k] = 'montagne';
+      if (TYPES[c]) i.cases[k] = { type: TYPES[c], niveau: c === 'C' ? 0 : 2, chantier: c === 'C' ? { debut: T0, fin: T0 + 1e9 } : null };
+    }));
+    majExt(i);
+    return e;
+  };
+  const mouille = (i, a) => { const k = cle(Math.floor(a.x), Math.floor(a.y)); return !i.terre[k] || (i.terrain[k] === 'etang' && i.cases[k]?.type !== 'pont'); };
+  const cartes = {
+    'un étang et son pont': ['M...F', '~~=~~', '.~..T', 'H.M.C'],
+    'une rivière sans pont': ['M.F..', '~~~~~', 'H.T.C'],
+    'que de l’eau autour des maisons': ['~~~~~', '~M~H~', '~~~~~'],
+    'que de l’eau': ['~~~', '~~~'],
+  };
+  for (const [nom, carte] of Object.entries(cartes)) {
+    const e = ile(...carte), i = e.iles[0], vie = creerVie(), vus = new Set();
+    vie.peupler(e);
+    for (let t = 0; t < 4000; t++) {
+      vie.maj(0.1, { x0: -10, y0: -10, x1: 10, y1: 10 });
+      for (const a of vie.entites) {
+        if (!['habitant', 'mouton', 'poule', 'chat'].includes(a.genre)) continue;
+        if (a.genre === 'habitant') vus.add(cle(Math.floor(a.x), Math.floor(a.y)));
+        if (nom !== 'que de l’eau') assert.equal(mouille(i, a), false, `${nom} : ${a.genre} ${a.metier || ''} sur l’eau en ${a.x}, ${a.y}`);
+      }
+    }
+    if (nom === 'un étang et son pont') assert.ok(vus.has('2,1'), 'on passe toujours par le pont');
+  }
+  // on creuse sous leurs pieds : ils ressortent au sec
+  const e = ile('M....', '.....', '.....'), i = e.iles[0], vie = creerVie();
+  vie.peupler(e);
+  for (let t = 0; t < 300; t++) vie.maj(0.1, { x0: -10, y0: -10, x1: 10, y1: 10 });
+  for (const k of Object.keys(i.terre)) if (!i.cases[k] && k !== '4,2') i.terrain[k] = 'etang';
+  vie.peupler(e);
+  for (const a of vie.entites.filter((x) => x.genre === 'habitant')) assert.equal(mouille(i, a), false, 'au sec');
+});
+
 test('buissons et cailloux : il y en a au départ, ils repoussent sans tout envahir, et rapportent un peu', () => {
   const e = etatVide();
   const ile = e.iles[0];
